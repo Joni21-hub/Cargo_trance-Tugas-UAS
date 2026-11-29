@@ -44,7 +44,8 @@ class ShipmentApiEndpointsTest extends TestCase
         $shipment = Shipment::first();
         $shipment->update(['container_number' => 'CSQU3054383']);
 
-        $response = $this->getJson('/api/v1/shipments?container_number=CSQU3054383');
+        $response = $this->actingAs($this->operator)
+            ->getJson('/api/v1/shipments?container_number=CSQU3054383');
 
         $response->assertStatus(200)
             ->assertJson([
@@ -63,7 +64,8 @@ class ShipmentApiEndpointsTest extends TestCase
         $shipment = Shipment::first();
         $shipment->update(['container_number' => 'MSKU9012348']);
 
-        $response = $this->getJson('/api/v1/shipments/MSKU9012348');
+        $response = $this->actingAs($this->operator)
+            ->getJson('/api/v1/shipments/MSKU9012348');
 
         $response->assertStatus(200)
             ->assertJson([
@@ -82,7 +84,8 @@ class ShipmentApiEndpointsTest extends TestCase
     {
         $shipment = Shipment::has('trackingEvents')->firstOrFail();
 
-        $response = $this->getJson("/api/v1/shipments/{$shipment->id}/tracking");
+        $response = $this->actingAs($this->operator)
+            ->getJson("/api/v1/shipments/{$shipment->id}/tracking");
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -113,7 +116,11 @@ class ShipmentApiEndpointsTest extends TestCase
             'expected_arrival' => Carbon::now()->addDays(15)->toDateTimeString(),
         ];
 
-        $response = $this->postJson('/api/v1/shipments', $payload);
+        // Guest and regular customer are rejected from creating official manifest
+        $this->postJson('/api/v1/shipments', $payload)->assertStatus(401);
+        $this->actingAs($this->customer)->postJson('/api/v1/shipments', $payload)->assertStatus(403);
+
+        $response = $this->actingAs($this->operator)->postJson('/api/v1/shipments', $payload);
 
         $response->assertStatus(201)
             ->assertJson([
@@ -149,7 +156,11 @@ class ShipmentApiEndpointsTest extends TestCase
             'expected_arrival' => Carbon::now()->addDays(15)->toDateTimeString(),
         ];
 
-        $response = $this->postJson('/api/v1/shipments', $payload);
+        // Guest and regular customer are rejected from creating official manifest
+        $this->postJson('/api/v1/shipments', $payload)->assertStatus(401);
+        $this->actingAs($this->customer)->postJson('/api/v1/shipments', $payload)->assertStatus(403);
+
+        $response = $this->actingAs($this->operator)->postJson('/api/v1/shipments', $payload);
 
         $response->assertStatus(422)
             ->assertJson([

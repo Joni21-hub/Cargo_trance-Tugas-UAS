@@ -221,4 +221,77 @@ class MeridianEnterpriseModulesTest extends TestCase
 
         $this->assertEquals(2, SupportTicket::count());
     }
+
+    public function test_buyer_cannot_call_shipper_only_pickup_or_add_coffee_products_and_admin_can_manage_customer_types(): void
+    {
+        $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
+        $admin = User::where('email', 'admin@cargotrace.com')->firstOrFail();
+        $belawan = Location::where('code', 'IDBLW')->firstOrFail();
+
+        $this->assertTrue($buyer->isBuyer());
+        $this->assertFalse($buyer->isShipper());
+
+        // Buyer cannot create a shipper pickup inspection request
+        $this->actingAs($buyer)->postJson('/api/v1/pickup-requests', [
+            'branch_location_id' => $belawan->id,
+            'pickup_city' => 'Medan',
+            'pickup_address' => 'Jl. Test',
+            'commodity_summary' => 'Kopi Test',
+        ])->assertStatus(403);
+
+        // Buyer cannot add a coffee listing to Nusantara Directory
+        $this->actingAs($buyer)->postJson('/api/v1/export-products', [
+            'name' => 'Unauthorized Buyer Coffee',
+            'island' => 'Sumatra',
+            'region' => 'Aceh',
+            'bean_type' => 'Arabika',
+        ])->assertStatus(403);
+
+        // Admin can provision explicit buyer & update customer_type to shipper
+        $created = $this->actingAs($admin)->postJson('/api/v1/admin/users', [
+            'name' => 'Roastery Berlin GmbH',
+            'email' => 'berlin@roastery.de',
+            'password' => 'secret123',
+            'role' => 'customer',
+            'customer_type' => 'buyer',
+            'country' => 'Jerman',
+        ])->assertStatus(201)
+          ->assertJsonPath('data.role', 'customer')
+          ->assertJsonPath('data.customer_type', 'buyer');
+
+        $newUserId = $created->json('data.id');
+        $this->actingAs($admin)->putJson("/api/v1/admin/users/{$newUserId}", [
+            'role' => 'customer',
+            'customer_type' => 'shipper',
+        ])->assertStatus(200)
+          ->assertJsonPath('data.customer_type', 'shipper');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $newUserId,
+            'role' => 'customer',
+            'customer_type' => 'shipper',
+        ]);
+    }
+
+    public function test_shipper_can_register_universal_non_coffee_export_and_import_commodities(): void
+    {
+        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $tokyo = Location::where('code', 'JPTYO')->firstOrFail();
+
+        $res = $this->actingAs($shipper)->postJson('/api/v1/export-products', [
+            'name' => 'Mesin Pengemasan Industri Otomatis (Impor Jepang)',
+            'island' => 'Internasional',
+            'region' => 'Osaka, Jepang',
+            'origin_location_id' => $tokyo->id,
+            'bean_type' => 'Manufaktur & Mesin',
+            'process_method' => 'ISO 9001 Factory Crate',
+            'supply_capacity' => '5 Unit / Bulan',
+            'tasting_notes' => 'Tegangan 380V 3-phase, kemasan peti kayu ekspor',
+            'description' => 'Solusi pengadaan & pengiriman mesin pabrik melalui pihak ketiga Meridian.',
+        ]);
+
+        $res->assertStatus(201)
+            ->assertJsonPath('data.island', 'Internasional')
+            ->assertJsonPath('data.bean_type', 'Manufaktur & Mesin');
+    }
 }

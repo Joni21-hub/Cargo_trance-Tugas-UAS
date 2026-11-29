@@ -109,7 +109,7 @@ class UasRoadmapModulesTest extends TestCase
     public function test_full_escrow_wallet_exception_investigation_and_notifications_flow(): void
     {
         $operator = User::where('role', 'operator')->firstOrFail();
-        $shipper = User::where('email', 'customer@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
         $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
         $carrier = Carrier::firstOrFail();
         $origin = Location::where('code', 'IDTPR')->firstOrFail();
@@ -218,5 +218,175 @@ class UasRoadmapModulesTest extends TestCase
             'action' => 'DEMO_TIME_TRAVEL',
             'model_id' => $shipment->id,
         ]);
+    }
+
+    public function test_alias_buyer_is_hidden_from_bootstrap_and_normalized_on_shipment_creation(): void
+    {
+        $operator = User::where('role', 'operator')->firstOrFail();
+        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $canonicalBuyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
+        $aliasBuyer = User::where('email', 'buyer@gmail.com')->firstOrFail();
+
+        // 1. Bootstrap customers list must exclude un-loggable alias accounts
+        $bootstrap = $this->actingAs($operator)->getJson('/api/v1/bootstrap')->assertStatus(200);
+        $emails = collect($bootstrap->json('data.customers'))->pluck('email')->all();
+        $this->assertContains('buyer@cargotrace.com', $emails);
+        $this->assertNotContains('buyer@gmail.com', $emails);
+        $this->assertNotContains('shipper@gmail.com', $emails);
+        $this->assertNotContains('customer@cargotrace.com', $emails);
+
+        // 2. Creating a shipment with alias buyer_id automatically normalizes to canonical buyer
+        $origin = Location::where('code', 'IDBLW')->firstOrFail();
+        $dest = Location::where('code', 'USJFK')->firstOrFail();
+        $carrier = Carrier::where('transport_mode', 'SEA')->firstOrFail();
+
+        $createRes = $this->actingAs($operator)->postJson('/api/v1/shipments', [
+            'customer_id' => $shipper->id,
+            'buyer_id' => $aliasBuyer->id,
+            'carrier_id' => $carrier->id,
+            'origin_location_id' => $origin->id,
+            'destination_location_id' => $dest->id,
+            'cargo_description' => 'Kaleng Ekspor (500 Koli)',
+            'weight_kg' => 18500,
+            'expected_departure' => now()->addDay()->toDateString(),
+            'expected_arrival' => now()->addDays(18)->toDateString(),
+            'contract_amount_usd' => 100000,
+        ])->assertStatus(201);
+
+        $createRes->assertJsonPath('data.buyer_id', $canonicalBuyer->id)
+            ->assertJsonPath('data.escrow.buyer_id', $canonicalBuyer->id)
+            ->assertJsonPath('data.escrow.status', 'PENDING_DEPOSIT');
+
+        // 3. Logging in with buyer@gmail.com sees the shipment & pending escrow immediately
+        $this->postJson('/api/v1/login', [
+            'email' => 'buyer@gmail.com',
+            'password' => 'password',
+        ])->assertStatus(200)
+          ->assertJsonPath('data.user.id', $canonicalBuyer->id);
+
+        $listRes = $this->getJson('/api/v1/shipments')->assertStatus(200);
+        $trackingNumbers = collect($listRes->json('data.data'))->pluck('tracking_number')->all();
+        $this->assertContains($createRes->json('data.tracking_number'), $trackingNumbers);
+
+        // 4. Shipper/Buyer owner can run demo time-travel on own shipment, while unrelated customer gets 403
+        $createdId = $createRes->json('data.id');
+        $this->actingAs($shipper)->postJson('/api/v1/demo/time-travel', [
+            'shipment_id' => $createdId,
+            'hours' => 72,
+        ])->assertStatus(200)
+          ->assertJsonPath('data.shipment.status', 'IN_TRANSIT')
+          ->assertJsonPath('data.shipment.simulated_days_elapsed', 3);
+
+        // Rewind back 1 day (Kemarin = -24 hours)
+        $this->actingAs($shipper)->postJson('/api/v1/demo/time-travel', [
+            'shipment_id' => $createdId,
+            'hours' => -24,
+        ])->assertStatus(200)
+          ->assertJsonPath('data.shipment.simulated_days_elapsed', 2);
+
+        $otherBuyer = User::where('email', 'buyer.tokyo@cargotrace.com')->firstOrFail();
+        $this->actingAs($otherBuyer)->postJson('/api/v1/demo/time-travel', [
+            'shipment_id' => $createdId,
+            'hours' => 24,
+        ])->assertStatus(403);
+    }
+
+    public function test_unique_buyer_id_lookup_and_official_port_release_document_download(): void
+    {
+        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
+        $otherBuyer = User::where('email', 'buyer.tokyo@cargotrace.com')->firstOrFail();
+        $operator = User::where('role', 'operator')->firstOrFail();
+        $origin = Location::where('code', 'IDTPR')->firstOrFail();
+        $dest = Location::where('code', 'USLAX')->firstOrFail();
+        $carrier = Carrier::where('transport_mode', 'SEA')->firstOrFail();
+
+        $buyerCode = $buyer->member_code;
+        $shipperCode = $shipper->member_code;
+        $this->assertStringStartsWith('MRD-BYR-', (string) $buyerCode);
+        $this->assertStringStartsWith('MRD-SHP-', (string) $shipperCode);
+
+        // 1. Regular customer bootstrap does NOT expose global customers list
+        $shipperBoot = $this->actingAs($shipper)->getJson('/api/v1/bootstrap')->assertStatus(200);
+        $this->assertSame([], $shipperBoot->json('data.customers'));
+        $this->assertSame($shipperCode, $shipperBoot->json('data.user.member_code'));
+
+        // 2. Shipper looks up Buyer by official MRD-BYR-XXXX code
+        $this->actingAs($shipper)
+            ->getJson("/api/v1/users/lookup-member?code={$buyerCode}&type=buyer")
+            ->assertStatus(200)
+            ->assertJsonPath('data.id', $buyer->id)
+            ->assertJsonPath('data.member_code', $buyerCode);
+
+        // Looking up a Shipper ID when expecting type=buyer fails with 404
+        $this->actingAs($shipper)
+            ->getJson("/api/v1/users/lookup-member?code={$shipperCode}&type=buyer")
+            ->assertStatus(404);
+
+        // 3. Shipper creates Pickup Request using buyer_code (no dropdown buyer_id needed)
+        $pkpRes = $this->actingAs($shipper)->postJson('/api/v1/pickup-requests', [
+            'buyer_code' => $buyerCode,
+            'branch_location_id' => $origin->id,
+            'destination_location_id' => $dest->id,
+            'pickup_city' => 'Jakarta Utara',
+            'pickup_address' => 'Kawasan Berikat Nusantara Blok C4',
+            'target_days' => 18,
+            'agreed_escrow_usd' => 15000,
+            'commodity_summary' => 'Furnitur Jati Ekspor (200 Koli)',
+        ])->assertStatus(201);
+        $pkpRes->assertJsonPath('data.buyer_id', $buyer->id);
+
+        // 4. Operator creates official Shipment using customer_code & buyer_code
+        $shipRes = $this->actingAs($operator)->postJson('/api/v1/shipments', [
+            'pickup_request_id' => $pkpRes->json('data.id'),
+            'customer_code' => $shipperCode,
+            'buyer_code' => $buyerCode,
+            'carrier_id' => $carrier->id,
+            'origin_location_id' => $origin->id,
+            'destination_location_id' => $dest->id,
+            'container_number' => 'CSQU3054383',
+            'seal_number' => 'SEAL-TPR-7788',
+            'cargo_description' => 'Furnitur Jati Ekspor (200 Koli)',
+            'weight_kg' => 12400,
+            'volume_cbm' => 44.5,
+            'contract_amount_usd' => 15000,
+            'expected_departure' => now()->addDay()->toDateString(),
+            'expected_arrival' => now()->addDays(18)->toDateString(),
+        ])->assertStatus(201);
+
+        $shipmentId = $shipRes->json('data.id');
+        $trackingNumber = $shipRes->json('data.tracking_number');
+
+        // 5. Before Escrow is deposited, Buyer cannot download the Port Release Document yet (403 locked)
+        $this->actingAs($buyer)
+            ->get("/shipments/{$shipmentId}/release-document")
+            ->assertStatus(403);
+
+        // 6. Buyer tops up & pays Escrow -> Port Release Document unlocks & auto-issues official number!
+        $this->actingAs($buyer)->postJson('/api/v1/wallet/topup', ['amount_usd' => 20000])->assertStatus(201);
+        $this->actingAs($buyer)->postJson("/api/v1/shipments/{$shipmentId}/escrow/deposit")->assertStatus(200);
+
+        $freshShipment = Shipment::findOrFail($shipmentId);
+        $this->assertNotEmpty($freshShipment->release_document_number);
+
+        // 7. Buyer opens & downloads Official Port Release Document (A4 Delivery Order & Telex Release)
+        $docView = $this->actingAs($buyer)->get("/shipments/{$shipmentId}/release-document");
+        $docView->assertStatus(200);
+        $docView->assertSee('SURAT PERINTAH PENYERAHAN', false);
+        $docView->assertSee($buyerCode, false);
+        $docView->assertSee('SEAL-TPR-7788', false);
+        $docView->assertSee($trackingNumber, false);
+
+        $docDownload = $this->actingAs($buyer)->get("/shipments/{$shipmentId}/release-document?download=1");
+        $docDownload->assertStatus(200);
+        $this->assertStringContainsString(
+            'attachment; filename="Surat-Pengambilan-Pelabuhan-',
+            (string) $docDownload->headers->get('Content-Disposition')
+        );
+
+        // 8. Unrelated third-party Buyer is strictly forbidden (403)
+        $this->actingAs($otherBuyer)
+            ->get("/shipments/{$shipmentId}/release-document")
+            ->assertStatus(403);
     }
 }
