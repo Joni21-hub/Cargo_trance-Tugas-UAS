@@ -34,6 +34,13 @@ class AdminController extends BaseApiController
         $onTimeRate = $totalShipments > 0
             ? round((($totalShipments - $delayed) / $totalShipments) * 100, 1)
             : 100.0;
+        $delayRate = $totalShipments > 0
+            ? round(($delayed / $totalShipments) * 100, 1)
+            : 0.0;
+        $shipmentsWithException = Shipment::whereHas('exceptions')->count();
+        $exceptionRate = $totalShipments > 0
+            ? round(($shipmentsWithException / $totalShipments) * 100, 1)
+            : 0.0;
 
         $byStatus = Shipment::selectRaw('status, count(*) as total')
             ->groupBy('status')
@@ -52,6 +59,8 @@ class AdminController extends BaseApiController
                 'delayed' => $delayed,
                 'open_exceptions' => $openExceptions,
                 'on_time_rate' => $onTimeRate,
+                'delay_rate' => $delayRate,
+                'exception_rate' => $exceptionRate,
                 'total_users' => User::count(),
                 'verified_users' => User::where('is_verified', true)->count(),
                 'total_carriers' => Carrier::count(),
@@ -72,9 +81,14 @@ class AdminController extends BaseApiController
     public function users(): JsonResponse
     {
         $users = User::with('branchLocation:id,code,name,island,type')
-            ->select('id', 'name', 'email', 'phone', 'company_name', 'address', 'city', 'country', 'identity_number', 'bio', 'is_verified', 'verified_at', 'role', 'location_id', 'wallet_balance_usd', 'created_at')
+            ->select('id', 'name', 'email', 'phone', 'company_name', 'address', 'city', 'country', 'identity_number', 'bio', 'is_verified', 'verified_at', 'role', 'customer_type', 'location_id', 'wallet_balance_usd', 'created_at')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->map(function (User $u) {
+                $arr = $u->toArray();
+                $arr['customer_type'] = $u->effectiveCustomerType();
+                return $arr;
+            });
 
         return $this->sendResponse($users, 'Users retrieved successfully');
     }
@@ -120,7 +134,8 @@ class AdminController extends BaseApiController
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
-            'role' => ['required', 'in:admin,operator,customer,surveyor'],
+            'role' => ['required', 'in:admin,operator,customer,surveyor,shipper,buyer'],
+            'customer_type' => ['nullable', 'in:shipper,buyer'],
             'location_id' => ['nullable', 'exists:locations,id'],
             'phone' => ['nullable', 'string', 'max:40'],
             'company_name' => ['nullable', 'string', 'max:160'],
@@ -137,18 +152,30 @@ class AdminController extends BaseApiController
         }
 
         $data = $validator->validated();
-        $isVerified = array_key_exists('is_verified', $data) ? (bool) $data['is_verified'] : ($data['role'] !== 'customer');
+        $role = $data['role'];
+        $customerType = $data['customer_type'] ?? null;
+        if (in_array($role, ['shipper', 'buyer'], true)) {
+            $customerType = $role;
+            $role = 'customer';
+        } elseif ($role === 'customer') {
+            $customerType = $customerType ?: 'shipper';
+        } else {
+            $customerType = null;
+        }
+
+        $isVerified = array_key_exists('is_verified', $data) ? (bool) $data['is_verified'] : ($role !== 'customer');
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'role' => $data['role'],
+            'role' => $role,
+            'customer_type' => $customerType,
             'location_id' => $data['location_id'] ?? null,
             'phone' => $data['phone'] ?? null,
             'company_name' => $data['company_name'] ?? null,
             'address' => $data['address'] ?? null,
             'city' => $data['city'] ?? null,
-            'country' => $data['country'] ?? 'Indonesia',
+            'country' => $data['country'] ?? ($customerType === 'buyer' ? null : 'Indonesia'),
             'identity_number' => $data['identity_number'] ?? null,
             'is_verified' => $isVerified,
             'verified_at' => $isVerified ? now() : null,
@@ -164,13 +191,14 @@ class AdminController extends BaseApiController
             'new_values' => [
                 'email' => $user->email,
                 'role' => $user->role,
+                'customer_type' => $user->customer_type,
                 'location_id' => $user->location_id,
             ],
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
         return $this->sendResponse(
-            $user->load('branchLocation:id,code,name')->only('id', 'name', 'email', 'role', 'location_id', 'branchLocation', 'wallet_balance_usd', 'created_at'),
+            $user->load('branchLocation:id,code,name')->only('id', 'name', 'email', 'role', 'customer_type', 'location_id', 'branchLocation', 'wallet_balance_usd', 'created_at'),
             'Pengguna baru berhasil ditambahkan oleh Admin',
             201
         );
@@ -190,7 +218,8 @@ class AdminController extends BaseApiController
         $validator = Validator::make($request->all(), [
             'name' => ['sometimes', 'required', 'string', 'max:120'],
             'email' => ['sometimes', 'required', 'email', 'max:150', 'unique:users,email,' . $user->id],
-            'role' => ['sometimes', 'required', 'in:admin,operator,customer,surveyor'],
+            'role' => ['sometimes', 'required', 'in:admin,operator,customer,surveyor,shipper,buyer'],
+            'customer_type' => ['nullable', 'in:shipper,buyer'],
             'location_id' => ['nullable', 'exists:locations,id'],
             'phone' => ['nullable', 'string', 'max:40'],
             'company_name' => ['nullable', 'string', 'max:160'],
@@ -207,12 +236,22 @@ class AdminController extends BaseApiController
         }
 
         $data = $validator->validated();
-        $oldValues = $user->only('name', 'email', 'role', 'location_id', 'phone', 'company_name', 'is_verified');
+        $oldValues = $user->only('name', 'email', 'role', 'customer_type', 'location_id', 'phone', 'company_name', 'is_verified');
 
-        foreach (['name', 'email', 'role', 'phone', 'company_name', 'address', 'city', 'country', 'identity_number'] as $f) {
+        if (isset($data['role']) && in_array($data['role'], ['shipper', 'buyer'], true)) {
+            $data['customer_type'] = $data['role'];
+            $data['role'] = 'customer';
+        }
+
+        foreach (['name', 'email', 'role', 'customer_type', 'phone', 'company_name', 'address', 'city', 'country', 'identity_number'] as $f) {
             if (array_key_exists($f, $data)) {
                 $user->{$f} = $data[$f];
             }
+        }
+        if ($user->role !== 'customer') {
+            $user->customer_type = null;
+        } elseif (!in_array($user->customer_type, ['shipper', 'buyer'], true)) {
+            $user->customer_type = $user->effectiveCustomerType() ?? 'shipper';
         }
         if (array_key_exists('location_id', $data)) {
             $user->location_id = $data['location_id'] ?: null;
@@ -232,12 +271,12 @@ class AdminController extends BaseApiController
             'model_type' => User::class,
             'model_id' => $user->id,
             'old_values' => $oldValues,
-            'new_values' => $user->only('name', 'email', 'role', 'location_id'),
+            'new_values' => $user->only('name', 'email', 'role', 'customer_type', 'location_id'),
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
         return $this->sendResponse(
-            $user->load('branchLocation:id,code,name')->only('id', 'name', 'email', 'role', 'location_id', 'branchLocation', 'wallet_balance_usd'),
+            $user->load('branchLocation:id,code,name')->only('id', 'name', 'email', 'role', 'customer_type', 'location_id', 'branchLocation', 'wallet_balance_usd'),
             'Data pengguna berhasil diperbarui oleh Admin'
         );
     }
@@ -253,15 +292,26 @@ class AdminController extends BaseApiController
         }
 
         $validator = Validator::make($request->all(), [
-            'role' => ['required', 'in:admin,operator,customer,surveyor'],
+            'role' => ['required', 'in:admin,operator,customer,surveyor,shipper,buyer'],
+            'customer_type' => ['nullable', 'in:shipper,buyer'],
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validasi gagal', $validator->errors(), 422);
         }
 
+        $validated = $validator->validated();
         $oldRole = $user->role;
-        $user->role = $validator->validated()['role'];
+        $oldType = $user->customer_type;
+        if (in_array($validated['role'], ['shipper', 'buyer'], true)) {
+            $user->role = 'customer';
+            $user->customer_type = $validated['role'];
+        } else {
+            $user->role = $validated['role'];
+            $user->customer_type = $user->role === 'customer'
+                ? ($validated['customer_type'] ?? $user->effectiveCustomerType() ?? 'shipper')
+                : null;
+        }
         $user->save();
 
         AuditLog::create([
@@ -269,12 +319,12 @@ class AdminController extends BaseApiController
             'action' => 'ADMIN_UPDATE_USER_ROLE',
             'model_type' => User::class,
             'model_id' => $user->id,
-            'old_values' => ['role' => $oldRole],
-            'new_values' => ['role' => $user->role],
+            'old_values' => ['role' => $oldRole, 'customer_type' => $oldType],
+            'new_values' => ['role' => $user->role, 'customer_type' => $user->customer_type],
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
-        return $this->sendResponse($user->only('id', 'name', 'email', 'role', 'location_id'), 'Peran pengguna diperbarui');
+        return $this->sendResponse($user->only('id', 'name', 'email', 'role', 'customer_type', 'location_id'), 'Peran pengguna diperbarui');
     }
 
     /**

@@ -23,6 +23,12 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
+# SQLite local database files (never commit user/runtime data)
+/database/*.sqlite
+/database/*.sqlite-*
+*.sqlite
+*.sqlite3
+
 # Private keys, SSH keys & Oracle Cloud secrets
 *.pem
 *.key

@@ -20,7 +20,26 @@ class TrackingEventService
      */
     public function recordEvent(Shipment $shipment, array $data, ?int $userId = null): TrackingEvent
     {
-        return DB::transaction(function () use ($shipment, $data, $userId) {
+        if (in_array($shipment->status, ['DELIVERED', 'CANCELLED'], true)) {
+            throw new \DomainException("Tidak dapat mencatat tracking event baru karena pengiriman sudah berstatus terminal ({$shipment->status}).");
+        }
+
+        $incomingTime = isset($data['event_time']) && $data['event_time']
+            ? \Carbon\Carbon::parse($data['event_time'])
+            : now();
+
+        $lastEvent = TrackingEvent::where('shipment_id', $shipment->id)
+            ->orderByDesc('event_time')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($lastEvent && $lastEvent->event_time && $incomingTime->lt($lastEvent->event_time)) {
+            throw new \DomainException(
+                "Urutan waktu kronologis tidak valid: waktu event ({$incomingTime->toDateTimeString()}) tidak boleh lebih awal dari checkpoint terakhir ({$lastEvent->event_time->toDateTimeString()})."
+            );
+        }
+
+        return DB::transaction(function () use ($shipment, $data, $userId, $incomingTime) {
             $location = Location::find($data['location_id']);
 
             $event = TrackingEvent::create([
@@ -29,7 +48,7 @@ class TrackingEventService
                 'latitude' => $data['latitude'] ?? $location?->latitude,
                 'longitude' => $data['longitude'] ?? $location?->longitude,
                 'event_type' => $data['event_type'],
-                'event_time' => $data['event_time'] ?? now(),
+                'event_time' => $incomingTime,
                 'remarks' => $data['remarks'] ?? null,
                 'created_by' => $userId,
             ]);

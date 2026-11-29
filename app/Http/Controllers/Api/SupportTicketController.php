@@ -24,7 +24,7 @@ class SupportTicketController extends BaseApiController
     {
         $user = $request->user();
         $query = SupportTicket::with([
-            'user:id,name,email,role,phone,company_name,is_verified',
+            'user:id,name,email,role,customer_type,phone,company_name,is_verified',
             'replier:id,name,email',
         ]);
 
@@ -66,7 +66,7 @@ class SupportTicketController extends BaseApiController
             'user_id' => $user?->id,
             'guest_name' => $user ? $user->name : ($data['guest_name'] ?? 'Pengunjung Publik'),
             'guest_contact' => $user ? ($user->phone ?: $user->email) : ($data['guest_contact'] ?? '-'),
-            'user_role' => $user ? $user->role : 'public',
+            'user_role' => $user ? $user->effectiveRole() : 'public',
             'category' => $data['category'] ?? 'UMUM',
             'subject' => trim($data['subject']),
             'message' => trim($data['message']),
@@ -85,7 +85,7 @@ class SupportTicketController extends BaseApiController
         }
 
         return $this->sendResponse(
-            $ticket->load('user:id,name,email,role,phone,company_name'),
+            $ticket->load('user:id,name,email,role,customer_type,phone,company_name'),
             'Pesan bantuan berhasil dikirim ke Administrator. Admin akan segera membalas laporan Anda.',
             201
         );
@@ -142,7 +142,7 @@ class SupportTicketController extends BaseApiController
         ]);
 
         return $this->sendResponse(
-            $ticket->fresh(['user:id,name,email,role,phone,company_name', 'replier:id,name,email']),
+            $ticket->fresh(['user:id,name,email,role,customer_type,phone,company_name', 'replier:id,name,email']),
             'Balasan Admin berhasil dikirim ke pengguna.'
         );
     }

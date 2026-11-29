@@ -2,15 +2,68 @@
 
 namespace App\Models;
 
+use App\Notifications\MeridianResetPasswordNotification;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
+    public const LOGIN_ALIAS_MAP = [
+        'shipper@gmail.com' => 'shipper@cargotrace.com',
+        'customer@gmail.com' => 'shipper@cargotrace.com',
+        'customer@cargotrace.com' => 'shipper@cargotrace.com',
+        'buyer@gmail.com' => 'buyer@cargotrace.com',
+        'operator@gmail.com' => 'operator@cargotrace.com',
+        'admin@gmail.com' => 'admin@cargotrace.com',
+    ];
+
+    /**
+     * @return list<string>
+     */
+    public static function aliasEmails(): array
+    {
+        return array_keys(self::LOGIN_ALIAS_MAP);
+    }
+
+    /**
+     * Resolve alias demo user IDs to their canonical loginable account ID.
+     */
+    public static function resolveCanonicalUserId(?int $userId): ?int
+    {
+        if (!$userId) {
+            return null;
+        }
+
+        $user = self::select('id', 'email')->find($userId);
+        if (!$user) {
+            return $userId;
+        }
+
+        $normalized = strtolower(trim((string) $user->email));
+        $canonicalEmail = self::LOGIN_ALIAS_MAP[$normalized] ?? null;
+        if (!$canonicalEmail) {
+            return $userId;
+        }
+
+        $canonicalId = self::where('email', $canonicalEmail)->value('id');
+
+        return $canonicalId ? (int) $canonicalId : $userId;
+    }
+
+    /**
+     * Semua email/notifikasi ke pengguna dirender dalam Bahasa Indonesia.
+     */
+    public function preferredLocale(): string
+    {
+        return 'id';
+    }
+
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -31,6 +84,7 @@ class User extends Authenticatable
         'verified_at',
         'password',
         'role',
+        'customer_type',
         'location_id',
         'wallet_balance_usd',
     ];
@@ -44,6 +98,94 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
+
+    protected $appends = [
+        'member_code',
+    ];
+
+    public function getMemberCodeAttribute(): ?string
+    {
+        $id = $this->attributes['id'] ?? null;
+        if (!$id) {
+            return null;
+        }
+
+        $role = $this->attributes['role'] ?? 'customer';
+        if ($role === 'admin') {
+            $prefix = 'MRD-ADM-';
+        } elseif ($role === 'operator') {
+            $prefix = 'MRD-OPR-';
+        } else {
+            $cType = $this->attributes['customer_type'] ?? null;
+            if (!in_array($cType, ['shipper', 'buyer'], true)) {
+                $email = strtolower((string) ($this->attributes['email'] ?? ''));
+                $cType = str_contains($email, 'buyer') ? 'buyer' : 'shipper';
+            }
+            $prefix = $cType === 'buyer' ? 'MRD-BYR-' : 'MRD-SHP-';
+        }
+
+        return $prefix . str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Find a canonical user by their unique Member ID (e.g. MRD-BYR-0005, BYR-0005, MRD-SHP-0017),
+     * numeric ID, or exact email, optionally enforcing customer_type ('buyer' or 'shipper').
+     */
+    public static function findMemberByCode(?string $rawInput, ?string $expectedCustomerType = null): ?self
+    {
+        $clean = trim((string) $rawInput);
+        if ($clean === '') {
+            return null;
+        }
+
+        $user = null;
+        $prefixMatched = null;
+
+        if (str_contains($clean, '@')) {
+            $lower = strtolower($clean);
+            $mapped = self::LOGIN_ALIAS_MAP[$lower] ?? $lower;
+            $user = self::with('branchLocation:id,code,name,island,type')
+                ->whereRaw('LOWER(email) = ?', [$mapped])
+                ->first();
+        } elseif (preg_match('/^(?:MRD[-_\s]?)?(BYR|SHP|OPR|ADM)[-_\s]?0*(\d+)$/i', $clean, $m)) {
+            $prefixMatched = strtoupper($m[1]);
+            $canonicalId = self::resolveCanonicalUserId((int) $m[2]);
+            $user = $canonicalId
+                ? self::with('branchLocation:id,code,name,island,type')->find($canonicalId)
+                : null;
+        } elseif (preg_match('/^#?0*(\d+)$/', $clean, $m)) {
+            $canonicalId = self::resolveCanonicalUserId((int) $m[1]);
+            $user = $canonicalId
+                ? self::with('branchLocation:id,code,name,island,type')->find($canonicalId)
+                : null;
+        }
+
+        if (!$user) {
+            return null;
+        }
+
+        if ($prefixMatched === 'BYR' && !$user->isBuyer()) {
+            return null;
+        }
+        if ($prefixMatched === 'SHP' && !$user->isShipper()) {
+            return null;
+        }
+        if ($prefixMatched === 'OPR' && !$user->isOperator()) {
+            return null;
+        }
+        if ($prefixMatched === 'ADM' && !$user->isAdmin()) {
+            return null;
+        }
+
+        if ($expectedCustomerType === 'buyer' && !$user->isBuyer()) {
+            return null;
+        }
+        if ($expectedCustomerType === 'shipper' && !$user->isShipper()) {
+            return null;
+        }
+
+        return $user;
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -76,6 +218,36 @@ class User extends Authenticatable
         return $this->role === 'customer';
     }
 
+    public function effectiveCustomerType(): ?string
+    {
+        if (!$this->isCustomer()) {
+            return null;
+        }
+
+        if (in_array($this->customer_type, ['shipper', 'buyer'], true)) {
+            return $this->customer_type;
+        }
+
+        return str_contains(strtolower((string) $this->email), 'buyer') ? 'buyer' : 'shipper';
+    }
+
+    public function isShipper(): bool
+    {
+        return $this->isCustomer() && $this->effectiveCustomerType() === 'shipper';
+    }
+
+    public function isBuyer(): bool
+    {
+        return $this->isCustomer() && $this->effectiveCustomerType() === 'buyer';
+    }
+
+    public function effectiveRole(): string
+    {
+        return $this->isCustomer()
+            ? ($this->effectiveCustomerType() ?? 'shipper')
+            : (string) $this->role;
+    }
+
     public function isSurveyor(): bool
     {
         return $this->role === 'surveyor';
@@ -91,6 +263,19 @@ class User extends Authenticatable
         return $this->belongsTo(Location::class, 'location_id');
     }
 
+    /**
+     * Send Indonesian password reset notification with web SPA reset URL.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $resetUrl = url('/reset-password?' . http_build_query([
+            'token' => (string) $token,
+            'email' => (string) $this->email,
+        ]));
+
+        $this->notify(new MeridianResetPasswordNotification((string) $token, $resetUrl));
+    }
+
     public function appNotifications()
     {
         return $this->hasMany(AppNotification::class, 'user_id')->latest();
@@ -99,6 +284,23 @@ class User extends Authenticatable
     public function walletMutations()
     {
         return $this->hasMany(WalletMutation::class, 'user_id')->latest();
+    }
+
+    public function bankAccounts()
+    {
+        return $this->hasMany(UserBankAccount::class, 'user_id')
+            ->orderByDesc('is_primary')
+            ->orderByDesc('id');
+    }
+
+    public function walletTopups()
+    {
+        return $this->hasMany(WalletTopup::class, 'user_id')->latest();
+    }
+
+    public function walletWithdrawals()
+    {
+        return $this->hasMany(WalletWithdrawal::class, 'user_id')->latest();
     }
 
     public function exportProducts()

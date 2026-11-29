@@ -12,7 +12,7 @@ class ExportProductController extends BaseApiController
 {
     /**
      * GET /api/v1/export-products
-     * Nusantara Coffee Directory (Non-Marketplace: NO price column; Buyer negotiates directly via Chat).
+     * Universal Export/Import Commodity Directory (Non-Marketplace: NO price column; Buyer negotiates via Chat).
      */
     public function index(Request $request): JsonResponse
     {
@@ -43,29 +43,35 @@ class ExportProductController extends BaseApiController
                 $q->where('name', 'like', "%{$s}%")
                   ->orWhere('region', 'like', "%{$s}%")
                   ->orWhere('island', 'like', "%{$s}%")
-                  ->orWhere('tasting_notes', 'like', "%{$s}%");
+                  ->orWhere('bean_type', 'like', "%{$s}%")
+                  ->orWhere('tasting_notes', 'like', "%{$s}%")
+                  ->orWhere('description', 'like', "%{$s}%");
             });
         }
 
         $products = $query->orderBy('island')->orderBy('name')->get();
 
-        return $this->sendResponse($products, 'Direktori kopi Nusantara berhasil dimuat');
+        return $this->sendResponse($products, 'Direktori komoditas ekspor & impor berhasil dimuat');
     }
 
     /**
      * POST /api/v1/export-products
-     * Shipper or Admin adds a coffee commodity entry to the Nusantara Directory (no pricing).
+     * Shipper or Admin adds an export/import commodity entry to the Directory (no pricing).
      */
     public function store(Request $request): JsonResponse
     {
         $user = $request->user();
 
+        if ($user && $user->isBuyer()) {
+            return $this->sendError('Fitur tambah komoditas khusus untuk akun Pengirim (Shipper) atau Administrator.', null, 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:160'],
-            'island' => ['required', 'in:Sumatra,Jawa,Kalimantan,Sulawesi,Papua'],
+            'island' => ['required', 'in:Sumatra,Jawa,Kalimantan,Sulawesi,Papua,Internasional'],
             'region' => ['required', 'string', 'max:160'],
             'origin_location_id' => ['nullable', 'exists:locations,id'],
-            'bean_type' => ['required', 'in:Arabika,Robusta,Liberika,Campuran'],
+            'bean_type' => ['required', 'string', 'max:60'],
             'process_method' => ['nullable', 'string', 'max:100'],
             'altitude_mdpl' => ['nullable', 'string', 'max:80'],
             'tasting_notes' => ['nullable', 'string', 'max:255'],
@@ -74,7 +80,7 @@ class ExportProductController extends BaseApiController
         ]);
 
         if ($validator->fails()) {
-            return $this->sendError('Validasi produk gagal', $validator->errors(), 422);
+            return $this->sendError('Validasi komoditas gagal', $validator->errors(), 422);
         }
 
         $data = $validator->validated();
@@ -97,7 +103,7 @@ class ExportProductController extends BaseApiController
 
         return $this->sendResponse(
             $product->load(['shipper:id,name,email,phone,company_name,city,country,is_verified', 'originLocation:id,code,name,island,type']),
-            'Komoditas kopi berhasil ditambahkan ke Direktori Nusantara',
+            'Komoditas berhasil ditambahkan ke Direktori Meridian',
             201
         );
     }
@@ -109,7 +115,7 @@ class ExportProductController extends BaseApiController
     {
         $product = ExportProduct::find($id);
         if (!$product) {
-            return $this->sendError('Produk kopi tidak ditemukan', null, 404);
+            return $this->sendError('Komoditas tidak ditemukan', null, 404);
         }
 
         $user = $request->user();
@@ -119,10 +125,10 @@ class ExportProductController extends BaseApiController
 
         $validator = Validator::make($request->all(), [
             'name' => ['sometimes', 'required', 'string', 'max:160'],
-            'island' => ['sometimes', 'required', 'in:Sumatra,Jawa,Kalimantan,Sulawesi,Papua'],
+            'island' => ['sometimes', 'required', 'in:Sumatra,Jawa,Kalimantan,Sulawesi,Papua,Internasional'],
             'region' => ['sometimes', 'required', 'string', 'max:160'],
             'origin_location_id' => ['nullable', 'exists:locations,id'],
-            'bean_type' => ['sometimes', 'required', 'in:Arabika,Robusta,Liberika,Campuran'],
+            'bean_type' => ['sometimes', 'required', 'string', 'max:60'],
             'process_method' => ['nullable', 'string', 'max:100'],
             'altitude_mdpl' => ['nullable', 'string', 'max:80'],
             'tasting_notes' => ['nullable', 'string', 'max:255'],
@@ -132,14 +138,14 @@ class ExportProductController extends BaseApiController
         ]);
 
         if ($validator->fails()) {
-            return $this->sendError('Validasi pembaruan produk gagal', $validator->errors(), 422);
+            return $this->sendError('Validasi pembaruan komoditas gagal', $validator->errors(), 422);
         }
 
         $product->update($validator->validated());
 
         return $this->sendResponse(
             $product->fresh(['shipper:id,name,email,phone,company_name,city,country,is_verified', 'originLocation:id,code,name,island,type']),
-            'Data komoditas kopi berhasil diperbarui'
+            'Data komoditas berhasil diperbarui'
         );
     }
 
@@ -150,7 +156,7 @@ class ExportProductController extends BaseApiController
     {
         $product = ExportProduct::find($id);
         if (!$product) {
-            return $this->sendError('Produk kopi tidak ditemukan', null, 404);
+            return $this->sendError('Komoditas tidak ditemukan', null, 404);
         }
 
         $user = $request->user();
@@ -160,6 +166,6 @@ class ExportProductController extends BaseApiController
 
         $product->delete();
 
-        return $this->sendResponse(null, 'Komoditas kopi berhasil dihapus dari direktori');
+        return $this->sendResponse(null, 'Komoditas berhasil dihapus dari direktori');
     }
 }

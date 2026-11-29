@@ -82,6 +82,48 @@ class ProfileController extends BaseApiController
     }
 
     /**
+     * GET /api/v1/users/lookup-member?code=MRD-BYR-0005&type=buyer
+     * Privacy-preserving exact ID lookup for Buyer / Shipper without exposing global customer lists.
+     */
+    public function lookupMember(Request $request): JsonResponse
+    {
+        $code = trim((string) $request->query('code', ''));
+        $type = $request->query('type');
+        $expectedType = in_array($type, ['buyer', 'shipper'], true) ? $type : null;
+
+        if ($code === '') {
+            return $this->sendError('Masukkan kode ID terlebih dahulu (contoh: MRD-BYR-0005).', null, 422);
+        }
+
+        $member = User::findMemberByCode($code, $expectedType);
+        if (!$member) {
+            $label = $expectedType === 'shipper'
+                ? 'ID Pengirim (Shipper)'
+                : ($expectedType === 'buyer' ? 'ID Buyer' : 'ID Pengguna');
+            $example = $expectedType === 'shipper' ? 'MRD-SHP-0004' : 'MRD-BYR-0005';
+
+            return $this->sendError(
+                "{$label} '{$code}' tidak ditemukan di sistem. Pastikan format ID sesuai (contoh: {$example}).",
+                null,
+                404
+            );
+        }
+
+        return $this->sendResponse([
+            'id' => $member->id,
+            'member_code' => $member->member_code,
+            'name' => $member->name,
+            'company_name' => $member->company_name,
+            'city' => $member->city,
+            'country' => $member->country,
+            'phone' => $member->phone,
+            'role' => $member->role,
+            'customer_type' => $member->effectiveCustomerType(),
+            'is_verified' => (bool) $member->is_verified,
+        ], 'Identitas pengguna berhasil ditemukan.');
+    }
+
+    /**
      * GET /api/v1/operators
      * Public directory of regional branch operators across the 5 major Indonesian islands.
      */
@@ -100,9 +142,11 @@ class ProfileController extends BaseApiController
     {
         return [
             'id' => $u->id,
+            'member_code' => $u->member_code,
             'name' => $u->name,
             'email' => $u->email,
             'role' => $u->role,
+            'customer_type' => $u->effectiveCustomerType(),
             'phone' => $u->phone,
             'company_name' => $u->company_name,
             'address' => $u->address,

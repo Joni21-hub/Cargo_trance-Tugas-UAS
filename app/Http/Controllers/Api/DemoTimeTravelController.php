@@ -30,7 +30,7 @@ class DemoTimeTravelController extends BaseApiController
 
         $validator = Validator::make($request->all(), [
             'shipment_id' => ['required', 'exists:shipments,id'],
-            'hours' => ['required', 'integer', 'min:1', 'max:720'],
+            'hours' => ['required', 'integer', 'min:-720', 'max:720', 'not_in:0'],
         ]);
 
         if ($validator->fails()) {
@@ -43,17 +43,37 @@ class DemoTimeTravelController extends BaseApiController
         /** @var Shipment $shipment */
         $shipment = Shipment::findOrFail($data['shipment_id']);
 
+        $authUser = $request->user();
+        if ($authUser && $authUser->role === 'customer') {
+            if ((int) $shipment->customer_id !== (int) $authUser->id && (int) $shipment->buyer_id !== (int) $authUser->id) {
+                return $this->sendError('Forbidden: Anda hanya dapat menjalankan simulasi waktu pada pengiriman milik Anda sendiri.', null, 403);
+            }
+        }
+
         if (in_array($shipment->status, ['DELIVERED', 'CANCELLED'], true)) {
             return $this->sendError('Simulasi waktu tidak berlaku untuk pengiriman yang sudah selesai/dibatalkan.', null, 422);
         }
 
-        // Shift expected_departure & expected_arrival backward to simulate time passing cleanly
+        // Shift expected_departure & expected_arrival backward (+hours = besok) or forward (-hours = kemarin)
         $oldExpectedArrival = $shipment->expected_arrival?->toDateTimeString();
         $shipment->expected_departure = Carbon::parse($shipment->expected_departure)->subHours($hours);
         $shipment->expected_arrival = Carbon::parse($shipment->expected_arrival)->subHours($hours);
-        $shipment->simulated_days_elapsed = (int) ($shipment->simulated_days_elapsed ?? 0) + max(1, (int) round($hours / 24));
-        if (in_array($shipment->status, ['CONFIRMED', 'BOOKED', 'PICKED_UP'], true)) {
-            $shipment->status = 'IN_TRANSIT';
+
+        $absDays = max(1, (int) round(abs($hours) / 24));
+        if ($hours > 0) {
+            $shipment->simulated_days_elapsed = (int) ($shipment->simulated_days_elapsed ?? 0) + $absDays;
+            if (in_array($shipment->status, ['CREATED', 'CONFIRMED', 'BOOKED', 'PICKED_UP'], true)) {
+                $shipment->status = 'IN_TRANSIT';
+            }
+        } else {
+            $shipment->simulated_days_elapsed = max(0, (int) ($shipment->simulated_days_elapsed ?? 0) - $absDays);
+            if ($shipment->simulated_days_elapsed === 0 && Carbon::parse($shipment->expected_departure)->isFuture()) {
+                $hasDeparted = $shipment->trackingEvents()->whereIn('event_type', ['DEPARTURE', 'IN_TRANSIT_CHECKPOINT', 'ARRIVAL', 'OUT_FOR_DELIVERY'])->exists();
+                if (!$hasDeparted && $shipment->status === 'IN_TRANSIT') {
+                    $hasShipperConfirm = $shipment->trackingEvents()->where('event_type', 'CONFIRMED_BY_SHIPPER')->exists();
+                    $shipment->status = $hasShipperConfirm ? 'CONFIRMED' : 'CREATED';
+                }
+            }
         }
         $shipment->save();
 
@@ -63,7 +83,7 @@ class DemoTimeTravelController extends BaseApiController
 
         if ($overdueHours > 0) {
             $shipment->calculated_eta = now()->addHours(max(1, (int) $shipment->activeExceptions()->sum('impact_hours')));
-            $shipment->delay_hours = max((int) $shipment->delay_hours, $overdueHours);
+            $shipment->delay_hours = $hours > 0 ? max((int) $shipment->delay_hours, $overdueHours) : $overdueHours;
             $shipment->is_delayed = $shipment->delay_hours >= $thresholdHours;
             $shipment->save();
         } else {
@@ -87,7 +107,7 @@ class DemoTimeTravelController extends BaseApiController
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
-        if ($shipment->is_delayed) {
+        if ($hours > 0 && $shipment->is_delayed) {
             $this->notificationService->notifyParties(
                 $shipment,
                 'DELAY_WARNING',
@@ -96,9 +116,13 @@ class DemoTimeTravelController extends BaseApiController
             );
         }
 
+        $msg = $hours < 0
+            ? 'Simulasi mundur ke kemarin (-' . abs($hours) . ' jam) berhasil dijalankan.'
+            : "Simulasi maju ke besok (+{$hours} jam) berhasil dijalankan.";
+
         return $this->sendResponse([
-            'shipment' => $shipment->load(['carrier', 'customer', 'buyer', 'originLocation', 'destinationLocation', 'currentLocation', 'escrow']),
+            'shipment' => $shipment->load(['carrier', 'customer', 'buyer', 'originLocation', 'destinationLocation', 'currentLocation', 'escrow', 'trackingEvents.location']),
             'hours_advanced' => $hours,
-        ], "Simulasi waktu maju +{$hours} jam berhasil dijalankan.");
+        ], $msg);
     }
 }

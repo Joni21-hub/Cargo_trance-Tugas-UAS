@@ -2,10 +2,34 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use App\Rules\Iso6346Rule;
 
 class StoreShipmentRequest extends BaseApiRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $merge = [];
+
+        if ($this->filled('customer_code') && !$this->filled('customer_id')) {
+            $shipper = User::findMemberByCode((string) $this->input('customer_code'), 'shipper');
+            if ($shipper) {
+                $merge['customer_id'] = $shipper->id;
+            }
+        }
+
+        if ($this->filled('buyer_code') && !$this->filled('buyer_id')) {
+            $buyer = User::findMemberByCode((string) $this->input('buyer_code'), 'buyer');
+            if ($buyer) {
+                $merge['buyer_id'] = $buyer->id;
+            }
+        }
+
+        if (!empty($merge)) {
+            $this->merge($merge);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -30,6 +54,30 @@ class StoreShipmentRequest extends BaseApiRequest
                 },
             ],
             'container_number' => ['nullable', 'string', 'max:20', new Iso6346Rule()],
+            'customer_code' => [
+                'nullable',
+                'string',
+                'max:120',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (is_string($value) && trim($value) !== '' && !$this->filled('customer_id')) {
+                        if (!User::findMemberByCode($value, 'shipper')) {
+                            $fail("ID Pengirim '{$value}' tidak ditemukan di sistem.");
+                        }
+                    }
+                },
+            ],
+            'buyer_code' => [
+                'nullable',
+                'string',
+                'max:120',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (is_string($value) && trim($value) !== '' && !$this->filled('buyer_id')) {
+                        if (!User::findMemberByCode($value, 'buyer')) {
+                            $fail("ID Buyer '{$value}' tidak ditemukan di sistem.");
+                        }
+                    }
+                },
+            ],
             'customer_id' => ['required', 'exists:users,id'],
             'buyer_id' => ['nullable', 'exists:users,id'],
             'carrier_id' => ['required', 'exists:carriers,id'],

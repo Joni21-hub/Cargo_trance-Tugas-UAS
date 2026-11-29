@@ -24,8 +24,8 @@ class ChatController extends BaseApiController
         $me = $request->user();
 
         $messages = ChatMessage::with([
-            'sender:id,name,email,role,company_name,phone,city,is_verified',
-            'recipient:id,name,email,role,company_name,phone,city,is_verified',
+            'sender:id,name,email,role,customer_type,company_name,phone,city,is_verified',
+            'recipient:id,name,email,role,customer_type,company_name,phone,city,is_verified',
             'shipment:id,tracking_number,cargo_description',
             'exportProduct:id,name,island,region',
         ])
@@ -58,13 +58,16 @@ class ChatController extends BaseApiController
             }
         }
 
-        // Also include key contacts so user can initiate chat easily
+        // Also include key contacts so user can initiate chat easily (exclude un-loggable alias duplicates)
         $contacts = User::where('id', '!=', $me->id)
+            ->whereNotIn('email', User::aliasEmails())
             ->whereIn('role', ['customer', 'operator', 'admin'])
-            ->select('id', 'name', 'email', 'role', 'company_name', 'phone', 'city', 'country', 'is_verified', 'location_id')
+            ->select('id', 'name', 'email', 'role', 'customer_type', 'company_name', 'phone', 'city', 'country', 'is_verified', 'location_id')
             ->with('branchLocation:id,code,name,island')
             ->orderBy('role')
+            ->orderBy('customer_type')
             ->orderBy('id')
+            ->limit(30)
             ->get();
 
         return $this->sendResponse([
@@ -82,8 +85,8 @@ class ChatController extends BaseApiController
         $me = $request->user();
 
         $query = ChatMessage::with([
-            'sender:id,name,email,role,company_name,is_verified',
-            'recipient:id,name,email,role,company_name,is_verified',
+            'sender:id,name,email,role,customer_type,company_name,is_verified',
+            'recipient:id,name,email,role,customer_type,company_name,is_verified',
             'exportProduct:id,name,island,region',
             'shipment:id,tracking_number',
         ]);
@@ -160,7 +163,7 @@ class ChatController extends BaseApiController
         }
 
         return $this->sendResponse(
-            $chat->load(['sender:id,name,email,role,company_name,is_verified', 'recipient:id,name,email,role,company_name,is_verified']),
+            $chat->load(['sender:id,name,email,role,customer_type,company_name,is_verified', 'recipient:id,name,email,role,customer_type,company_name,is_verified']),
             'Pesan terkirim',
             201
         );

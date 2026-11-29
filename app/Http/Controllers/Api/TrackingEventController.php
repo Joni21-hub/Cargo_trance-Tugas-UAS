@@ -6,6 +6,7 @@ use App\Http\Requests\StoreTrackingEventRequest;
 use App\Models\Shipment;
 use App\Services\TrackingEventService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class TrackingEventController extends BaseApiController
 {
@@ -35,7 +36,12 @@ class TrackingEventController extends BaseApiController
         } catch (\DomainException $e) {
             return $this->sendError($e->getMessage(), null, 422);
         } catch (\Throwable $e) {
-            return $this->sendError('Failed to record tracking event: ' . $e->getMessage(), null, 500);
+            Log::error('Failed to record tracking event', [
+                'shipment_id' => $shipment->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $this->sendError('Internal server error while recording tracking checkpoint.', null, 500);
         }
     }
 }

@@ -24,7 +24,8 @@ class DashboardController extends BaseApiController
      */
     public function bootstrap(Request $request): JsonResponse
     {
-        $user = $request->user();
+        /** @var User|null $user */
+        $user = $request->user() ?? \Illuminate\Support\Facades\Auth::guard('sanctum')->user();
         if ($user) {
             $user->loadMissing('branchLocation:id,code,name,island,type');
         }
@@ -35,10 +36,20 @@ class DashboardController extends BaseApiController
             ->orderBy('name')
             ->get();
         $carriers = Carrier::where('is_active', true)->orderBy('transport_mode')->orderBy('name')->get();
-        $customers = User::where('role', 'customer')
-            ->select('id', 'name', 'email', 'role', 'phone', 'company_name', 'address', 'city', 'country', 'identity_number', 'is_verified')
-            ->orderBy('id')
-            ->get();
+        $canViewCustomerDirectory = $user && ($user->isAdmin() || $user->isOperator());
+        $customers = $canViewCustomerDirectory
+            ? User::where('role', 'customer')
+                ->whereNotIn('email', User::aliasEmails())
+                ->select('id', 'name', 'email', 'role', 'customer_type', 'phone', 'company_name', 'address', 'city', 'country', 'identity_number', 'is_verified')
+                ->orderBy('id')
+                ->get()
+                ->map(function (User $u) {
+                    $arr = $u->toArray();
+                    $arr['customer_type'] = $u->effectiveCustomerType();
+                    $arr['member_code'] = $u->member_code;
+                    return $arr;
+                })
+            : collect();
         $operators = User::where('role', 'operator')
             ->with('branchLocation:id,code,name,island,type')
             ->select('id', 'name', 'email', 'role', 'phone', 'company_name', 'address', 'city', 'location_id', 'is_verified')
@@ -53,12 +64,19 @@ class DashboardController extends BaseApiController
             });
         }
 
+        $totalShipCount = (clone $shipQuery)->count();
+        $delayedShipCount = (clone $shipQuery)->where('is_delayed', true)->count();
+        $withExceptionCount = (clone $shipQuery)->whereHas('exceptions')->count();
+
         $stats = [
-            'total_shipments' => (clone $shipQuery)->count(),
+            'total_shipments' => $totalShipCount,
             'pending_confirmation' => (clone $shipQuery)->where('status', 'CREATED')->count(),
             'in_transit' => (clone $shipQuery)->whereIn('status', ['CONFIRMED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT'])->count(),
             'delivered' => (clone $shipQuery)->where('status', 'DELIVERED')->count(),
-            'delayed' => (clone $shipQuery)->where('is_delayed', true)->count(),
+            'delayed' => $delayedShipCount,
+            'on_time_rate' => $totalShipCount > 0 ? round((($totalShipCount - $delayedShipCount) / $totalShipCount) * 100, 1) : 100.0,
+            'delay_rate' => $totalShipCount > 0 ? round(($delayedShipCount / $totalShipCount) * 100, 1) : 0.0,
+            'exception_rate' => $totalShipCount > 0 ? round(($withExceptionCount / $totalShipCount) * 100, 1) : 0.0,
             'open_exceptions' => ShipmentException::whereIn('status', ['OPEN', 'INVESTIGATING', 'UNDER_INVESTIGATION'])->count(),
             'pending_pickups' => PickupRequest::whereIn('status', ['PENDING_INSPECTION', 'OPERATOR_DISPATCHED'])->count(),
             'open_tickets' => SupportTicket::whereIn('status', ['OPEN', 'IN_PROGRESS'])->count(),
@@ -75,9 +93,11 @@ class DashboardController extends BaseApiController
         return $this->sendResponse([
             'user' => $user ? [
                 'id' => $user->id,
+                'member_code' => $user->member_code,
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'customer_type' => $user->effectiveCustomerType(),
                 'phone' => $user->phone,
                 'company_name' => $user->company_name,
                 'address' => $user->address,
@@ -108,7 +128,7 @@ class DashboardController extends BaseApiController
      */
     public function auditLogs(): JsonResponse
     {
-        $logs = AuditLog::with('user:id,name,email,role')
+        $logs = AuditLog::with('user:id,name,email,role,customer_type')
             ->latest()
             ->limit(60)
             ->get();

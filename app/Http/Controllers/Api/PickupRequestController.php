@@ -24,11 +24,11 @@ class PickupRequestController extends BaseApiController
     {
         $user = $request->user();
         $query = PickupRequest::with([
-            'shipper:id,name,email,phone,company_name,address,city,country,is_verified',
-            'buyer:id,name,email,phone,company_name,city,country,is_verified',
+            'shipper:id,name,email,role,customer_type,phone,company_name,address,city,country,is_verified',
+            'buyer:id,name,email,role,customer_type,phone,company_name,city,country,is_verified',
             'branchLocation:id,code,name,island,type,latitude,longitude',
             'destinationLocation:id,code,name,island,type,country,latitude,longitude',
-            'assignedOperator:id,name,email,phone',
+            'assignedOperator:id,name,email,role,phone',
             'shipment:id,tracking_number,status',
         ]);
 
@@ -58,8 +58,13 @@ class PickupRequestController extends BaseApiController
     {
         $user = $request->user();
 
+        if ($user && $user->isBuyer()) {
+            return $this->sendError('Fitur panggil penjemputan Operator hanya untuk akun Pengirim (Shipper).', null, 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'buyer_id' => ['nullable', 'exists:users,id'],
+            'buyer_code' => ['nullable', 'string', 'max:120'],
             'branch_location_id' => ['required', 'exists:locations,id'],
             'destination_location_id' => ['nullable', 'exists:locations,id'],
             'pickup_city' => ['required', 'string', 'max:120'],
@@ -79,6 +84,21 @@ class PickupRequestController extends BaseApiController
 
         $data = $validator->validated();
 
+        $resolvedBuyerId = null;
+        if (!empty($data['buyer_code'])) {
+            $matchedBuyer = User::findMemberByCode((string) $data['buyer_code'], 'buyer');
+            if (!$matchedBuyer) {
+                return $this->sendError(
+                    "ID Buyer '{$data['buyer_code']}' tidak ditemukan. Pastikan kode ID Buyer benar (contoh: MRD-BYR-0005).",
+                    ['buyer_code' => ['ID Buyer tidak ditemukan di sistem.']],
+                    422
+                );
+            }
+            $resolvedBuyerId = $matchedBuyer->id;
+        } elseif (!empty($data['buyer_id'])) {
+            $resolvedBuyerId = User::resolveCanonicalUserId((int) $data['buyer_id']);
+        }
+
         // Smart routing rule: if target_days <= 7 days, auto-recommend AIR (Pesawat), else SEA (Kapal)
         $targetDays = isset($data['target_days']) ? (int) $data['target_days'] : null;
         $mode = $data['preferred_mode'] ?? (($targetDays !== null && $targetDays <= 7) ? 'AIR' : 'SEA');
@@ -96,7 +116,7 @@ class PickupRequestController extends BaseApiController
         $pickup = PickupRequest::create([
             'request_code' => 'PKP-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4)),
             'shipper_id' => $user->id,
-            'buyer_id' => $data['buyer_id'] ?? null,
+            'buyer_id' => $resolvedBuyerId,
             'branch_location_id' => $data['branch_location_id'],
             'destination_location_id' => $data['destination_location_id'] ?? null,
             'pickup_city' => $data['pickup_city'],
@@ -219,34 +239,9 @@ class PickupRequestController extends BaseApiController
             return [$lat, $lng];
         }
 
-        $c = strtolower($city);
-        $presets = [
-            'lhokseumawe' => [5.1801, 97.1507],
-            'takengon' => [4.6295, 96.8458],
-            'gayo' => [4.6295, 96.8458],
-            'aceh' => [5.5483, 95.3238],
-            'curup' => [-3.4658, 102.5210],
-            'bengkulu' => [-3.7928, 102.2608],
-            'medan' => [3.5952, 98.6722],
-            'lintong' => [2.2562, 98.8590],
-            'bandung' => [-6.9175, 107.6191],
-            'jakarta' => [-6.2088, 106.8456],
-            'surabaya' => [-7.2575, 112.7521],
-            'kayong' => [-1.2535, 109.9541],
-            'pontianak' => [-0.0263, 109.3425],
-            'kapuas' => [0.8594, 112.9275],
-            'toraja' => [-3.0815, 119.8606],
-            'enrekang' => [-3.5620, 119.7760],
-            'mamasa' => [-2.9367, 119.3831],
-            'makassar' => [-5.1477, 119.4327],
-            'wamena' => [-4.0982, 138.9478],
-            'jayapura' => [-2.5916, 140.6690],
-        ];
-
-        foreach ($presets as $key => $coords) {
-            if (str_contains($c, $key)) {
-                return $coords;
-            }
+        $geo = app(\App\Services\GeocodingService::class)->geocode($city);
+        if ($geo['found'] && $geo['latitude'] !== null && $geo['longitude'] !== null) {
+            return [(float) $geo['latitude'], (float) $geo['longitude']];
         }
 
         return [null, null];

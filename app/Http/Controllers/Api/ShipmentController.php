@@ -9,6 +9,7 @@ use App\Models\Carrier;
 use App\Models\PickupRequest;
 use App\Models\Shipment;
 use App\Models\TrackingEvent;
+use App\Models\User;
 use App\Services\EscrowService;
 use App\Services\EtaCalculationService;
 use App\Services\NotificationService;
@@ -231,6 +232,13 @@ class ShipmentController extends BaseApiController
     {
         $data = $request->validated();
 
+        if (!empty($data['customer_id'])) {
+            $data['customer_id'] = User::resolveCanonicalUserId((int) $data['customer_id']);
+        }
+        if (!empty($data['buyer_id'])) {
+            $data['buyer_id'] = User::resolveCanonicalUserId((int) $data['buyer_id']);
+        }
+
         if (empty($data['tracking_number'])) {
             $data['tracking_number'] = 'MRD-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
         }
@@ -248,7 +256,7 @@ class ShipmentController extends BaseApiController
         $itemsData = $data['items'] ?? null;
         $contractAmountUsd = (float) ($data['contract_amount_usd'] ?? 0);
         $pickupRequestId = $data['pickup_request_id'] ?? null;
-        unset($data['items'], $data['contract_amount_usd'], $data['pickup_request_id']);
+        unset($data['items'], $data['contract_amount_usd'], $data['pickup_request_id'], $data['customer_code'], $data['buyer_code']);
 
         if (empty($data['transport_mode'])) {
             $carrier = Carrier::find($data['carrier_id']);
@@ -258,6 +266,14 @@ class ShipmentController extends BaseApiController
         if (!empty($data['verification_checklist']) && is_array($data['verification_checklist'])) {
             $data['verification_checklist']['verified_by'] = auth()->user()?->name ?? 'Operator Cabang';
             $data['verification_checklist']['verified_at'] = now()->toDateTimeString();
+        }
+
+        if (!empty($data['pickup_address']) && (empty($data['pickup_latitude']) || empty($data['pickup_longitude']))) {
+            $geo = app(\App\Services\GeocodingService::class)->geocode((string) $data['pickup_address']);
+            if ($geo['found']) {
+                $data['pickup_latitude'] = $geo['latitude'];
+                $data['pickup_longitude'] = $geo['longitude'];
+            }
         }
 
         $shipment = Shipment::create($data);
@@ -447,7 +463,10 @@ class ShipmentController extends BaseApiController
         }
 
         $authUser = $request->user();
-        if ($authUser && $authUser->role === 'customer' && (int) $shipment->customer_id !== (int) $authUser->id) {
+        if (!$authUser) {
+            return $this->sendError('Unauthenticated.', null, 401);
+        }
+        if ($authUser->role === 'customer' && (int) $shipment->customer_id !== (int) $authUser->id) {
             return $this->sendError('Forbidden: Hanya Shipper pemilik kargo ini yang berhak mengonfirmasi.', null, 403);
         }
 
@@ -509,7 +528,10 @@ class ShipmentController extends BaseApiController
         }
 
         $authUser = $request->user();
-        if ($authUser && $authUser->role === 'customer' && (int) $shipment->buyer_id !== (int) $authUser->id) {
+        if (!$authUser) {
+            return $this->sendError('Unauthenticated.', null, 401);
+        }
+        if ($authUser->role === 'customer' && (int) $shipment->buyer_id !== (int) $authUser->id) {
             return $this->sendError('Forbidden: Hanya Buyer penerima pengiriman ini yang dapat mengonfirmasi tiba.', null, 403);
         }
 
@@ -598,7 +620,10 @@ class ShipmentController extends BaseApiController
 
         $data = $validator->validated();
         $prefix = $data['release_document_type'] === 'AIR_WAYBILL' ? 'AWB' : 'EBL';
-        $docNum = $shipment->release_document_number ?: ($prefix . '-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5)));
+        $existing = (string) ($shipment->release_document_number ?? '');
+        $docNum = ($existing !== '' && str_starts_with($existing, $prefix . '-'))
+            ? $existing
+            : ($prefix . '-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5)));
 
         $shipment->update([
             'release_document_number' => $docNum,

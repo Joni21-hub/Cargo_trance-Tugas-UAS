@@ -157,4 +157,47 @@ class Shipment extends Model
     {
         return $this->hasMany(ShipmentException::class)->whereIn('status', ['OPEN', 'INVESTIGATING', 'UNDER_INVESTIGATION']);
     }
+
+    /**
+     * Determine if this shipment is eligible to generate/download the Official Port Release Document.
+     */
+    public function isEligibleForReleaseDocument(): bool
+    {
+        if ($this->status === 'CANCELLED') {
+            return false;
+        }
+
+        if (!empty($this->release_document_number)) {
+            return true;
+        }
+
+        $escrow = $this->relationLoaded('escrow') ? $this->escrow : $this->escrow()->first();
+        if ($escrow && (float) $escrow->amount_usd > 0) {
+            return in_array($escrow->status, ['HELD_IN_ESCROW', 'RELEASED'], true);
+        }
+
+        return in_array($this->status, ['CONFIRMED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED'], true);
+    }
+
+    /**
+     * Automatically stamp an official Release Document number & issue timestamp if eligible and not yet issued.
+     */
+    public function ensureReleaseDocumentIssued(): self
+    {
+        if (empty($this->release_document_number)) {
+            $mode = $this->transport_mode ?: ($this->carrier?->transport_mode ?: 'SEA');
+            $type = $mode === 'AIR' ? 'AIR_WAYBILL' : 'TELEX_RELEASE';
+            $prefix = $type === 'AIR_WAYBILL' ? 'AWB' : 'EBL';
+            $datePart = $this->created_at ? $this->created_at->format('Ymd') : date('Ymd');
+            $hashPart = strtoupper(substr(md5($this->id . '|' . $this->tracking_number), 0, 5));
+
+            $this->update([
+                'release_document_number' => "{$prefix}-{$datePart}-{$hashPart}",
+                'release_document_type' => $this->release_document_type ?: $type,
+                'release_issued_at' => $this->release_issued_at ?: now(),
+            ]);
+        }
+
+        return $this;
+    }
 }
