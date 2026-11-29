@@ -13,16 +13,13 @@
       <nav class="sidebar-nav" id="sidebar-nav"></nav>
 
       <div class="sidebar-footer">
-        <button type="button" class="btn btn-outline btn-sm" style="width:100%;justify-content:center;" onclick="MeridianApp.openMapModal()">
-          Buka Peta Rute 3D
-        </button>
         <button type="button" class="btn btn-soft-primary btn-sm" style="width:100%;justify-content:center;" onclick="MeridianApp.openHelpModal()">
           Bantuan Admin
         </button>
       </div>
     </aside>
 
-    <!-- KOLOM KANAN UTAMA (100% LEBAR KERJA FOKUS — TANPA BOLA BUMI MENIMPA FORM) -->
+    <!-- KOLOM KANAN UTAMA -->
     <div class="console-body">
       <header class="console-header">
         <div class="console-header-left">
@@ -34,8 +31,8 @@
         </div>
 
         <div class="console-header-right">
-          <button type="button" id="ws-btn-map-top" class="btn btn-outline btn-sm" onclick="MeridianApp.openMapModal()">
-            Peta 3D
+          <button type="button" id="ws-btn-member-id" class="btn btn-outline btn-sm mono hidden" onclick="MeridianApp.copyMyMemberId()" title="Klik untuk menyalin Kode ID Resmi Anda">
+            ID: —
           </button>
           <button type="button" id="ws-btn-help-top" class="btn btn-soft-primary btn-sm" onclick="MeridianApp.openHelpModal()">
             Bantuan Admin
@@ -58,6 +55,34 @@
           </button>
         </div>
       </header>
+
+      <!-- BOLA DUNIA 3D KOTAK TANPA BINGKAI + PANEL RUTE DI PINGGIR SAAT PENGIRIMAN DIKLIK -->
+      <section id="ws-inline-globe-wrap" class="ws-inline-globe-wrap hidden">
+        <div id="ws-inline-globe-card" class="ws-inline-globe-card">
+          <div class="ws-globe-floating-top">
+            <div class="ws-inline-globe-kicker">
+              <span class="ws-globe-dot"></span>
+              <span id="ws-globe-kicker-text">BOLA DUNIA 3D</span>
+            </div>
+            <div class="ws-inline-globe-actions">
+              <div class="btn-group">
+                <button type="button" id="btn-inline-layer-sat" class="btn btn-sm btn-dark-accent" onclick="MeridianGlobe.setLayerMode('satellite')">Satelit Bumi</button>
+                <button type="button" id="btn-inline-layer-osm" class="btn btn-sm btn-dark-glass" onclick="MeridianGlobe.setLayerMode('osm')">Peta Terang</button>
+              </div>
+              <button type="button" id="btn-toggle-inline-globe" class="btn btn-sm btn-dark-glass" onclick="MeridianApp.toggleInlineGlobeCollapse()">Sembunyikan</button>
+            </div>
+          </div>
+
+          <div id="ws-inline-globe-stage" class="ws-inline-globe-stage">
+            <div id="ws-inline-globe-map" class="ws-inline-globe-canvas"></div>
+          </div>
+
+          <div id="ws-inline-globe-body" class="ws-globe-split">
+            <!-- PANEL RUTE & ARTI GARIS DI PINGGIR (HANYA MUNCUL SAAT PENGIRIMAN DIKLIK) -->
+            <aside id="ws-globe-side-panel" class="ws-globe-side-panel surface-card hidden"></aside>
+          </div>
+        </div>
+      </section>
 
       <!-- KONTEN UTAMA FULL-SCREEN (DINAMIS PER PERAN & TAB) -->
       <main class="console-main" id="console-main"></main>

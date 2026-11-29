@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>MERIDIAN — Pelacakan Kargo Ekspor &amp; Rekening Jaminan Nusantara</title>
+  <title>MERIDIAN — Solusi Pihak Ketiga Ekspor, Impor &amp; Rekening Jaminan</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none'%3E%3Ccircle cx='14' cy='14' r='11.25' stroke='%230f172a' stroke-width='2'/%3E%3Cellipse cx='14' cy='14' rx='5.2' ry='11.25' stroke='%230f172a' stroke-width='1.5' opacity='0.6'/%3E%3Cpath d='M4.2 17.5C8.4 13.8 14.8 11.4 23.8 10.5' stroke='%230284c7' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='20.4' cy='11.1' r='2.3' fill='%230284c7'/%3E%3C/svg%3E">
 
   <!-- Tipografi: Plus Jakarta Sans + JetBrains Mono -->
@@ -17,9 +17,18 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.css" crossorigin="">
 
   <!-- Meridian Clean Daylight Enterprise Design System -->
-  <link rel="stylesheet" href="/assets/css/meridian.css?v=20261123c">
+  <link rel="stylesheet" href="/assets/css/meridian.css?v={{ @filemtime(public_path('assets/css/meridian.css')) ?: '20261125g' }}">
+
+  <!-- Beranda Publik & Auth: Cosmic Glass Design System -->
+  <link rel="stylesheet" href="/assets/css/home-cosmic.css?v={{ @filemtime(public_path('assets/css/home-cosmic.css')) ?: '20261125g' }}">
+
+  <!-- Authentic Liquid Glass UI Layer (Refractive Glass, Specular Rim, Floating Docks) -->
+  <link rel="stylesheet" href="/assets/css/liquid-glass.css?v={{ @filemtime(public_path('assets/css/liquid-glass.css')) ?: '20261128a' }}">
 </head>
 <body>
+  <!-- LATAR ALAM SEMESTA BERBINTANG (Beranda & Halaman Masuk/Daftar) -->
+  <canvas id="cosmic-starfield" aria-hidden="true"></canvas>
+
   <!-- 1. BERANDA PUBLIK & PELACAKAN RESI INSTAN -->
   @include('partials.home')
 
@@ -42,7 +51,6 @@
             <button type="button" id="btn-layer-osm" class="btn btn-sm btn-primary" onclick="MeridianGlobe.setLayerMode('osm')">Peta Terang</button>
             <button type="button" id="btn-layer-sat" class="btn btn-sm btn-outline" onclick="MeridianGlobe.setLayerMode('satellite')">Satelit Bumi</button>
           </div>
-          <button type="button" class="btn btn-sm btn-outline" onclick="MeridianGlobe.resetView()">Reset Bumi</button>
           <button type="button" class="btn btn-sm btn-danger-soft" onclick="MeridianApp.closeMapModal()">Tutup Peta</button>
         </div>
       </div>
@@ -78,11 +86,12 @@
     };
   </script>
 
-  <!-- MapLibre GL JS v5 -->
+  <!-- MapLibre GL JS v5 & Chart.js v4 -->
   <script src="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin=""></script>
 
   <!-- Meridian Multimodal Map Engine & Full-Screen App -->
-  <script src="/assets/js/globe-engine.js?v=20261125a"></script>
-  <script src="/assets/js/meridian-app.js?v=20261125a"></script>
+  <script src="/assets/js/globe-engine.js?v={{ @filemtime(public_path('assets/js/globe-engine.js')) ?: '20261125g' }}"></script>
+  <script src="/assets/js/meridian-app.js?v={{ @filemtime(public_path('assets/js/meridian-app.js')) ?: '20261125g' }}"></script>
 </body>
 </html>

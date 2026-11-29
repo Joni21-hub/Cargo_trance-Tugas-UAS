@@ -25,7 +25,19 @@ window.MeridianApp = (function () {
     exportProducts: [],
     supportTickets: [],
     notifications: [],
-    wallet: { balance_usd: 0, mutations: [] },
+    wallet: {
+      balance_usd: 0,
+      exchange_rate_idr: 16200,
+      supported_banks: [],
+      bank_accounts: [],
+      pending_topups: [],
+      topups: [],
+      withdrawals: [],
+      mutations: [],
+      escrows: [],
+    },
+    walletTab: null,
+    afterQrisEscrowShipmentId: null,
     chatThreads: [],
     chatContacts: [],
     chatMessages: [],
@@ -45,13 +57,23 @@ window.MeridianApp = (function () {
     adminTab: 'overview',
     operatorTab: 'pickups',
     shipperTab: 'shipments',
-    buyerTab: 'directory',
+    buyerTab: 'orders',
     operatorBranchOnly: false,
     coffeeIslandFilter: 'ALL',
     coffeeSearch: '',
     searchQuery: '',
+    filterStatus: '',
+    filterCarrier: '',
+    filterOrigin: '',
+    filterDest: '',
+    filterDelayed: '',
+    sortOption: 'created_at:desc',
+    shipmentPage: 1,
+    shipmentPerPage: 15,
+    shipmentMeta: { current_page: 1, last_page: 1, total: 0 },
     prefillPickupId: null,
     utilityDrawer: null,
+    inlineGlobeCollapsed: false,
   };
 
   /* ========================================================================
@@ -111,10 +133,54 @@ window.MeridianApp = (function () {
   const ROLE_ID = {
     admin: 'Administrator',
     operator: 'Operator Cabang',
+    shipper: 'Pengirim (Shipper)',
+    buyer: 'Pembeli (Buyer)',
     customer: 'Pengirim / Pembeli',
     surveyor: 'Pemeriksa Mutu',
     public: 'Pengunjung Publik',
   };
+
+  function getUserCustomerType(u) {
+    if (!u || u.role !== 'customer') return null;
+    if (u.customer_type === 'shipper' || u.customer_type === 'buyer') return u.customer_type;
+    return (u.email || '').toLowerCase().includes('buyer') ? 'buyer' : 'shipper';
+  }
+
+  function getEffectiveRole(u) {
+    if (!u) return 'public';
+    if (u.role === 'customer') return getUserCustomerType(u) || 'shipper';
+    return u.role || 'public';
+  }
+
+  function formatUserRole(u) {
+    if (!u) return '';
+    const eff = getEffectiveRole(u);
+    return ROLE_ID[eff] || ROLE_ID[u.role] || u.role || '';
+  }
+
+  function userRoleBadge(u) {
+    const eff = getEffectiveRole(u);
+    const cls = eff === 'admin'
+      ? 'badge-indigo'
+      : eff === 'operator'
+        ? 'badge-sky'
+        : eff === 'buyer'
+          ? 'badge-ok'
+          : eff === 'shipper'
+            ? 'badge-warn'
+            : 'badge-neutral';
+    return `<span class="badge ${cls}">${esc(formatUserRole(u))}</span>`;
+  }
+
+  function getShippersList() {
+    const list = state.customers.filter(c => getUserCustomerType(c) === 'shipper');
+    return list.length > 0 ? list : state.customers;
+  }
+
+  function getBuyersList() {
+    const list = state.customers.filter(c => getUserCustomerType(c) === 'buyer');
+    return list.length > 0 ? list : state.customers;
+  }
 
   /* ========================================================================
      UTILITIES & API FETCH CLIENT
@@ -236,14 +302,173 @@ window.MeridianApp = (function () {
   }
 
   /* ========================================================================
+     OFFICIAL UNIQUE MEMBER ID (MRD-BYR-XXXX / MRD-SHP-XXXX) & LOOKUP HELPERS
+     ======================================================================== */
+  function formatMemberCode(u) {
+    if (!u || !u.id) return '';
+    if (u.member_code) return String(u.member_code);
+    const pad = String(u.id).padStart(4, '0');
+    if (u.role === 'admin') return `MRD-ADM-${pad}`;
+    if (u.role === 'operator') return `MRD-OPR-${pad}`;
+    return getUserCustomerType(u) === 'buyer' ? `MRD-BYR-${pad}` : `MRD-SHP-${pad}`;
+  }
+
+  function formatMemberIdLabel(u) {
+    if (!u) return 'ID';
+    if (u.role === 'admin') return 'ID Admin';
+    if (u.role === 'operator') return 'ID Operator';
+    return getUserCustomerType(u) === 'buyer' ? 'ID Buyer' : 'ID Shipper';
+  }
+
+  async function copyMemberCode(code) {
+    const clean = String(code || '').trim();
+    if (!clean) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(clean);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = clean;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      toast(`Kode ${clean} berhasil disalin ke papan klip!`, 'ok');
+    } catch {
+      toast(`Kode ID: ${clean}`, 'info');
+    }
+  }
+
+  function copyMyMemberId() {
+    if (!state.user) return;
+    copyMemberCode(formatMemberCode(state.user));
+  }
+
+  function isReleaseDocReady(s) {
+    if (!s || s.status === 'CANCELLED') return false;
+    if (s.release_document_number) return true;
+    if (s.escrow && Number(s.escrow.amount_usd || 0) > 0) {
+      return ['HELD_IN_ESCROW', 'RELEASED'].includes(s.escrow.status);
+    }
+    return ['CONFIRMED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED'].includes(s.status);
+  }
+
+  function renderMemberVerifiedCardHtml(member, expectedType = 'buyer') {
+    if (!member || !member.id) {
+      const ex = expectedType === 'shipper' ? 'MRD-SHP-0004' : 'MRD-BYR-0005';
+      const roleName = expectedType === 'shipper' ? 'Pengirim (Shipper)' : 'Pembeli (Buyer)';
+      return `
+        <div class="member-hint-card">
+          Masukkan kode <strong>ID ${roleName}</strong> resmi (contoh: <span class="mono">${ex}</span>) hasil kesepakatan di Obrolan (Chat), lalu klik <strong>Cek ID</strong>.
+        </div>`;
+    }
+    const code = formatMemberCode(member);
+    const locParts = [member.city, member.country].filter(Boolean).join(', ');
+    return `
+      <div class="member-verified-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <span class="mono" style="font-weight:800;color:#6ee7b7;">&#10003; ID DITEMUKAN &middot; ${esc(code)}</span>
+          ${member.is_verified ? '<span class="verified-badge">Terverifikasi Admin</span>' : '<span class="badge badge-neutral">Terdaftar</span>'}
+        </div>
+        <div style="font-weight:800;font-size:13.5px;color:#ffffff;">${esc(member.name)}</div>
+        <div class="muted-sm" style="color:#cbd5e1;">
+          ${esc(member.company_name || 'Akun Resmi Meridian')}${locParts ? ' &middot; ' + esc(locParts) : ''}
+        </div>
+      </div>`;
+  }
+
+  const memberLookupTimers = {};
+  async function lookupMemberInput(prefix, expectedType = 'buyer', immediate = false) {
+    const codeEl = document.getElementById(`${prefix}-code`);
+    const idEl = document.getElementById(prefix);
+    const previewEl = document.getElementById(`${prefix}-preview`);
+    if (!codeEl || !previewEl) return;
+
+    clearTimeout(memberLookupTimers[prefix]);
+    const raw = codeEl.value.trim();
+
+    if (!raw) {
+      if (idEl) idEl.value = '';
+      previewEl.innerHTML = renderMemberVerifiedCardHtml(null, expectedType);
+      return;
+    }
+
+    const execute = async () => {
+      const currentVal = codeEl.value.trim();
+      if (!currentVal) return;
+      previewEl.innerHTML = `<div class="member-hint-card">Memeriksa kode <strong class="mono">${esc(currentVal.toUpperCase())}</strong> di server Meridian...</div>`;
+      try {
+        const res = await api(`/api/v1/users/lookup-member?code=${encodeURIComponent(currentVal)}&type=${encodeURIComponent(expectedType)}`);
+        const u = res.data;
+        if (idEl) idEl.value = String(u.id);
+        if (immediate && u.member_code) {
+          codeEl.value = u.member_code;
+        }
+        previewEl.innerHTML = renderMemberVerifiedCardHtml(u, expectedType);
+      } catch (err) {
+        if (idEl) idEl.value = '';
+        previewEl.innerHTML = `<div class="member-error-card">&#9888; ${esc(err.message || 'Kode ID tidak ditemukan.')}</div>`;
+      }
+    };
+
+    if (immediate) {
+      await execute();
+    } else {
+      if (idEl) idEl.value = '';
+      if (raw.length < 4 && !/^\d+$/.test(raw)) {
+        previewEl.innerHTML = renderMemberVerifiedCardHtml(null, expectedType);
+        return;
+      }
+      memberLookupTimers[prefix] = setTimeout(execute, 280);
+    }
+  }
+
+  function selectMemberQuickChip(prefix, code, expectedType = 'buyer') {
+    const codeEl = document.getElementById(`${prefix}-code`);
+    if (!codeEl) return;
+    codeEl.value = code;
+    lookupMemberInput(prefix, expectedType, true);
+  }
+
+  async function startChatByCode(e) {
+    e.preventDefault();
+    const inp = document.getElementById('chat-lookup-code');
+    const code = (inp?.value || '').trim();
+    if (!code) return;
+    try {
+      const res = await api(`/api/v1/users/lookup-member?code=${encodeURIComponent(code)}`);
+      const peer = res.data;
+      if (peer.id === state.user?.id) {
+        toast('Itu adalah Kode ID akun Anda sendiri.', 'info');
+        return;
+      }
+      if (!state.chatContacts.some(c => c.id === peer.id)) {
+        state.chatContacts.unshift(peer);
+      }
+      if (inp) inp.value = '';
+      await selectChatPeer(peer.id);
+      toast(`Terhubung ke obrolan dengan ${peer.name} (${formatMemberCode(peer)}).`, 'ok');
+    } catch (err) {
+      toast(err.message, 'err');
+    }
+  }
+
+  function openCreatePickupForPeer(peerId) {
+    const peer = state.chatContacts.find(c => c.id === Number(peerId))
+      || state.chatThreads.find(t => t.peer?.id === Number(peerId))?.peer
+      || null;
+    openCreatePickupModal(null, peer);
+  }
+
+  /* ========================================================================
      BOOTSTRAP & DATA LOADERS
      ======================================================================== */
   function resolveHomeWorkspaceForUser(user) {
     if (!user) return 'login';
     if (user.role === 'admin') return 'admin';
     if (user.role === 'operator') return 'operator';
-    if ((user.email || '').toLowerCase().includes('buyer')) return 'buyer';
-    return 'shipper';
+    return getUserCustomerType(user) === 'buyer' ? 'buyer' : 'shipper';
   }
 
   async function loadBootstrap() {
@@ -265,10 +490,23 @@ window.MeridianApp = (function () {
   async function loadRoleShipments() {
     if (state.page === 'track' && !state.user) {
       state.shipments = [];
+      state.shipmentMeta = { current_page: 1, last_page: 1, total: 0 };
       return;
     }
-    const params = new URLSearchParams({ per_page: '50' });
+    const [sortBy, sortDir] = (state.sortOption || 'created_at:desc').split(':');
+    const params = new URLSearchParams({
+      per_page: String(state.shipmentPerPage || 15),
+      page: String(state.shipmentPage || 1),
+      sort_by: sortBy || 'created_at',
+      sort_dir: sortDir || 'desc',
+    });
     if (state.searchQuery.trim()) params.set('search', state.searchQuery.trim());
+    if (state.filterStatus) params.set('status', state.filterStatus);
+    if (state.filterCarrier) params.set('carrier_id', state.filterCarrier);
+    if (state.filterOrigin) params.set('origin_location_id', state.filterOrigin);
+    if (state.filterDest) params.set('destination_location_id', state.filterDest);
+    if (state.filterDelayed !== '') params.set('is_delayed', state.filterDelayed);
+
     if (state.page === 'shipper' && state.user) params.set('customer_id', state.user.id);
     else if (state.page === 'buyer' && state.user) params.set('buyer_id', state.user.id);
     else if (state.page === 'operator' && state.operatorBranchOnly && state.user?.location_id) {
@@ -277,9 +515,14 @@ window.MeridianApp = (function () {
 
     const res = await api('/api/v1/shipments?' + params.toString());
     state.shipments = res.data?.data || res.data || [];
+    state.shipmentMeta = {
+      current_page: Number(res.data?.current_page || 1),
+      last_page: Number(res.data?.last_page || 1),
+      total: Number(res.data?.total ?? state.shipments.length),
+    };
     if (state.selectedShipment) {
       const fresh = state.shipments.find(s => s.id === state.selectedShipment.id);
-      if (fresh) state.selectedShipment = fresh;
+      state.selectedShipment = fresh || null;
     }
   }
 
@@ -396,8 +639,19 @@ window.MeridianApp = (function () {
         toast('Halaman Operator khusus petugas cabang.', 'err');
         return navigate(own, '/' + own);
       }
+      if (page === 'shipper' && state.user.role === 'customer' && getUserCustomerType(state.user) === 'buyer') {
+        toast('Akun Anda terdaftar sebagai Pembeli (Buyer). Dialihkan ke Portal Pembeli.', 'info');
+        return navigate('buyer', '/buyer');
+      }
+      if (page === 'buyer' && state.user.role === 'customer' && getUserCustomerType(state.user) === 'shipper') {
+        toast('Akun Anda terdaftar sebagai Pengirim (Shipper). Dialihkan ke Portal Pengirim.', 'info');
+        return navigate('shipper', '/shipper');
+      }
     }
 
+    if (state.page !== page && page !== 'track') {
+      state.selectedShipment = null;
+    }
     state.page = page;
     closeUtilityDrawer();
     if (urlPath && window.location.pathname !== urlPath) {
@@ -405,15 +659,22 @@ window.MeridianApp = (function () {
     }
 
     const isWorkspace = ['admin', 'operator', 'shipper', 'buyer', 'track'].includes(page);
+    const isAuthPage = ['login', 'register', 'forgot-password', 'reset-password'].includes(page);
+    document.getElementById('cosmic-starfield')?.classList.remove('hidden');
     document.getElementById('page-home')?.classList.toggle('hidden', page !== 'home');
-    document.getElementById('page-auth')?.classList.toggle('hidden', !['login', 'register'].includes(page));
+    document.getElementById('page-auth')?.classList.toggle('hidden', !isAuthPage);
     document.getElementById('page-workspace')?.classList.toggle('hidden', !isWorkspace);
 
     if (page === 'home') {
       renderHomeSummary();
       setTimeout(() => window.MeridianGlobe.initHeroGlobe('hero-globe-map', state.locations), 50);
-    } else if (page === 'login' || page === 'register') {
-      switchAuthTab(page === 'register' ? 'register' : 'login');
+    } else if (isAuthPage) {
+      if (page === 'forgot-password') switchAuthTab('forgot', opts);
+      else if (page === 'reset-password') switchAuthTab('reset', opts);
+      else switchAuthTab(page === 'register' ? 'register' : 'login', opts);
+      if (window.MeridianGlobe?.initStarfield) {
+        window.MeridianGlobe.initStarfield('cosmic-starfield');
+      }
     } else if (isWorkspace) {
       if (page === 'track' && opts.trackingNumber) {
         await performPublicTrackLookup(opts.trackingNumber);
@@ -437,9 +698,9 @@ window.MeridianApp = (function () {
     const elCarriers = document.getElementById('home-stat-carriers');
     const elCoffee = document.getElementById('home-stat-coffee');
     const elShip = document.getElementById('home-stat-shipments');
-    if (elPorts) elPorts.textContent = String(state.locations.length);
-    if (elCarriers) elCarriers.textContent = String(state.carriers.length);
-    if (elCoffee) elCoffee.textContent = String(state.stats.coffee_products ?? 9);
+    if (elPorts) elPorts.textContent = String(state.locations.length).padStart(2, '0');
+    if (elCarriers) elCarriers.textContent = String(state.carriers.length).padStart(2, '0');
+    if (elCoffee) elCoffee.textContent = String(state.stats.coffee_products ?? 9).padStart(2, '0');
     if (elShip) elShip.textContent = String(state.stats.total_shipments ?? 0);
 
     document.getElementById('nav-btn-signin')?.classList.toggle('hidden', !!state.user);
@@ -451,11 +712,12 @@ window.MeridianApp = (function () {
         const isAir = l.type === 'AIRPORT';
         return `
           <tr>
-            <td class="mono" style="font-weight:700;color:var(--primary);">${esc(l.code)}</td>
-            <td style="font-weight:600;">${esc(l.name)}</td>
-            <td><span class="badge ${l.island === 'Internasional' ? 'badge-neutral' : 'badge-sky'}">${esc(l.island || l.country)}</span></td>
-            <td><span class="badge ${isAir ? 'badge-indigo' : 'badge-ok'}">${isAir ? 'Bandara Pesawat' : 'Pelabuhan Kapal'}</span></td>
-            <td>${esc(l.country)}</td>
+            <td><span class="tag-mono">${esc(l.code)}</span></td>
+            <td class="ch-td-name">${esc(l.name)}</td>
+            <td class="ch-td-body">${esc(l.island || l.country)}</td>
+            <td><span class="tag-mono ${isAir ? 'tag-mode-air' : 'tag-mode-sea'}">${isAir ? 'Bandara Pesawat' : 'Pelabuhan Kapal'}</span></td>
+            <td class="ch-td-body">${esc(l.country)}</td>
+            <td class="ch-td-coord">${Number(l.latitude).toFixed(4)}, ${Number(l.longitude).toFixed(4)}</td>
           </tr>`;
       }).join('');
     }
@@ -474,7 +736,10 @@ window.MeridianApp = (function () {
       state.selectedShipment = res.data;
       state.shipments = [res.data];
       renderWorkspace();
-      window.MeridianGlobe.syncWorkspaceData(state.locations, state.shipments, state.selectedShipment);
+      setTimeout(() => {
+        window.MeridianGlobe.syncWorkspaceData(state.locations, state.shipments, state.selectedShipment);
+        window.MeridianGlobe.focusShipment(state.selectedShipment);
+      }, 80);
     } catch (e) {
       state.selectedShipment = null;
       state.shipments = [];
@@ -486,20 +751,206 @@ window.MeridianApp = (function () {
   /* ========================================================================
      PAGE 2: AUTHENTICATION (PURE ENTERPRISE LOGIN & REGISTER)
      ======================================================================== */
-  function switchAuthTab(tab) {
-    const isReg = tab === 'register';
-    document.getElementById('tab-auth-login')?.classList.toggle('active', !isReg);
+  function switchAuthTab(tab, opts = {}) {
+    const mode = ['login', 'register', 'forgot', 'reset'].includes(tab) ? tab : 'login';
+    const isLogin = mode === 'login';
+    const isReg = mode === 'register';
+    const isForgot = mode === 'forgot';
+    const isReset = mode === 'reset';
+
+    document.getElementById('auth-main-tabs')?.classList.toggle('hidden', isForgot || isReset);
+    document.getElementById('tab-auth-login')?.classList.toggle('active', isLogin);
     document.getElementById('tab-auth-register')?.classList.toggle('active', isReg);
-    document.getElementById('form-login')?.classList.toggle('hidden', isReg);
+    document.getElementById('form-login')?.classList.toggle('hidden', !isLogin);
     document.getElementById('form-register')?.classList.toggle('hidden', !isReg);
+    document.getElementById('form-forgot-password')?.classList.toggle('hidden', !isForgot);
+    document.getElementById('form-reset-password')?.classList.toggle('hidden', !isReset);
     document.getElementById('auth-error-box')?.classList.add('hidden');
+    if (!opts.keepNotice) {
+      document.getElementById('auth-success-box')?.classList.add('hidden');
+    }
+    if (!isForgot) {
+      document.getElementById('forgot-dev-preview')?.classList.add('hidden');
+    }
+
+    const titleEl = document.getElementById('auth-page-title');
+    const subEl = document.getElementById('auth-page-sub');
+    const titles = {
+      login: 'Masuk ke Meridian',
+      register: 'Daftar Akun Meridian',
+      forgot: 'Lupa Kata Sandi',
+      reset: 'Atur Ulang Kata Sandi',
+    };
+    const subs = {
+      login: 'Masukkan email dan kata sandi akun Anda untuk membuka ruang kerja sesuai peran.',
+      register: 'Pilih peran akun Anda (Pengirim atau Pembeli) dan lengkapi identitas untuk verifikasi Admin.',
+      forgot: 'Masukkan alamat email akun terdaftar untuk menerima tautan & token pemulihan kata sandi.',
+      reset: 'Masukkan email, token pemulihan, dan kata sandi baru akun Meridian Anda.',
+    };
+    if (titleEl) titleEl.textContent = titles[mode];
+    if (subEl) subEl.textContent = subs[mode];
+
+    if (isForgot) {
+      const loginEmail = (document.getElementById('login-email')?.value || '').trim();
+      const forgotInp = document.getElementById('forgot-email');
+      if (forgotInp && !forgotInp.value.trim() && loginEmail) {
+        forgotInp.value = loginEmail;
+      }
+    }
+
+    if (isReset) {
+      const params = new URLSearchParams(window.location.search);
+      const emailVal = (opts.email ?? params.get('email') ?? document.getElementById('forgot-email')?.value ?? '').trim();
+      const tokenVal = (opts.token ?? params.get('token') ?? '').trim();
+      const resetEmailInp = document.getElementById('reset-email');
+      const resetTokenInp = document.getElementById('reset-token');
+      if (resetEmailInp && emailVal) resetEmailInp.value = emailVal;
+      if (resetTokenInp && tokenVal) resetTokenInp.value = tokenVal;
+    }
+
+    const countryInp = document.getElementById('reg-country');
+    if (countryInp && !countryInp.dataset.boundInput) {
+      countryInp.dataset.boundInput = '1';
+      countryInp.addEventListener('input', () => {
+        countryInp.dataset.autofilled = '0';
+      });
+    }
+
+    // Pastikan kolom sandi kembali tertutup saat berpindah tab
+    ['login-password', 'reg-password', 'reg-password-confirmation', 'reset-password', 'reset-password-confirmation'].forEach(id => {
+      const inp = document.getElementById(id);
+      if (inp && inp.type !== 'password') {
+        const btn = inp.parentElement?.querySelector('.btn-password-toggle');
+        togglePasswordVisibility(id, btn);
+      }
+    });
   }
 
-  function showAuthError(msg) {
+  function selectRegisterRole(type) {
+    if (type !== 'shipper' && type !== 'buyer') return;
+    const isShipper = type === 'shipper';
+    const hiddenInp = document.getElementById('reg-customer-type');
+    if (hiddenInp) hiddenInp.value = type;
+
+    const grid = document.querySelector('#reg-role-field .role-choice-grid');
+    grid?.classList.remove('needs-choice');
+    document.getElementById('auth-error-box')?.classList.add('hidden');
+
+    const cardShipper = document.getElementById('role-card-shipper');
+    const cardBuyer = document.getElementById('role-card-buyer');
+    const chkShipper = document.getElementById('role-check-shipper');
+    const chkBuyer = document.getElementById('role-check-buyer');
+
+    cardShipper?.classList.toggle('selected-shipper', isShipper);
+    cardShipper?.setAttribute('aria-checked', isShipper ? 'true' : 'false');
+    if (chkShipper) chkShipper.textContent = isShipper ? '✓ Dipilih' : 'Pilih';
+
+    cardBuyer?.classList.toggle('selected-buyer', !isShipper);
+    cardBuyer?.setAttribute('aria-checked', !isShipper ? 'true' : 'false');
+    if (chkBuyer) chkBuyer.textContent = !isShipper ? '✓ Dipilih' : 'Pilih';
+
+    const hintEl = document.getElementById('reg-role-hint');
+    if (hintEl) {
+      hintEl.className = 'role-choice-hint ' + (isShipper ? 'is-shipper' : 'is-buyer');
+      hintEl.innerHTML = isShipper
+        ? '<strong>Ruang Kerja: Portal Pengirim (Shipper)</strong> — Kelola katalog ekspor/impor Anda, panggil cek fisik Operator cabang &amp; terima pencairan Rekening Jaminan.'
+        : '<strong>Ruang Kerja: Portal Pembeli (Buyer)</strong> — Jelajahi katalog komoditas lintas negara, negosiasi langsung di Chat &amp; kelola Rekening Jaminan.';
+    }
+
+    const lblComp = document.getElementById('lbl-reg-company');
+    const inpComp = document.getElementById('reg-company');
+    const inpCity = document.getElementById('reg-city');
+    const inpCountry = document.getElementById('reg-country');
+    const lblId = document.getElementById('lbl-reg-identity');
+    const inpId = document.getElementById('reg-identity');
+    const btn = document.getElementById('btn-register-submit');
+
+    if (lblComp) lblComp.textContent = isShipper ? 'Nama Perusahaan / Produsen / Eksportir' : 'Nama Perusahaan / Importir / Distributor';
+    if (inpComp) inpComp.placeholder = isShipper ? 'PT / CV / Pabrik / Koperasi Pemasok' : 'Cth: PT / LLC / Global Importers';
+    if (inpCity) inpCity.placeholder = isShipper ? 'Cth: Jakarta / Bandung / Surabaya / Medan' : 'Cth: Los Angeles / Rotterdam / Jakarta';
+    if (inpCountry) {
+      const auto = inpCountry.dataset.autofilled === '1' || !inpCountry.value.trim();
+      if (isShipper && auto) {
+        inpCountry.value = 'Indonesia';
+        inpCountry.dataset.autofilled = '1';
+      } else if (!isShipper && inpCountry.dataset.autofilled === '1') {
+        inpCountry.value = '';
+      }
+      inpCountry.placeholder = isShipper ? 'Indonesia' : 'Cth: Amerika Serikat / Belanda / Jepang';
+    }
+    if (lblId) lblId.textContent = isShipper ? 'Nomor Identitas / NIB / NPWP (Untuk Verifikasi Admin)' : 'Nomor Identitas Usaha / Tax ID / EIN (Untuk Verifikasi Admin)';
+    if (inpId) inpId.placeholder = isShipper ? 'Opsional: NIB / NPWP / Izin Ekspor' : 'Opsional: EIN / KVK / Tax ID / Izin Impor';
+
+    if (btn) {
+      btn.textContent = isShipper ? 'Daftar Sebagai Pengirim (Shipper)' : 'Daftar Sebagai Pembeli (Buyer)';
+      btn.classList.toggle('btn-primary', isShipper);
+      btn.classList.toggle('btn-ok', !isShipper);
+    }
+  }
+
+  function showAuthError(msg, errors = null) {
     const box = document.getElementById('auth-error-box');
     if (!box) return;
-    box.textContent = msg;
+
+    const translateAuthText = (txt) => {
+      if (!txt) return '';
+      const str = String(txt);
+      if (str.includes('has already been taken')) return 'Email ini sudah terdaftar. Silakan gunakan email lain atau masuk ke akun Anda.';
+      if (str.includes('confirmation does not match')) return 'Konfirmasi kata sandi tidak cocok.';
+      if (str.includes('must be at least 6 characters')) return 'Kata sandi minimal 6 karakter.';
+      if (str.includes('Invalid email or password')) return 'Email atau kata sandi tidak sesuai.';
+      return str;
+    };
+
+    let innerHtml = '';
+    if (errors && typeof errors === 'object') {
+      const messages = [];
+      Object.keys(errors).forEach(k => {
+        const item = errors[k];
+        if (Array.isArray(item)) {
+          item.forEach(m => messages.push(translateAuthText(m)));
+        } else if (typeof item === 'string') {
+          messages.push(translateAuthText(item));
+        }
+      });
+      if (messages.length > 0) {
+        innerHtml = `<div style="font-weight:700;margin-bottom:6px;">Pendaftaran belum dapat diproses:</div><ul style="margin:0;padding-left:18px;line-height:1.5;">${messages.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`;
+      }
+    }
+
+    if (!innerHtml) {
+      innerHtml = `<div>${esc(translateAuthText(msg))}</div>`;
+    }
+
+    box.innerHTML = innerHtml;
     box.classList.remove('hidden');
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const isPassword = input.type === 'password';
+    input.type = isPassword ? 'text' : 'password';
+    if (btn) {
+      btn.classList.toggle('is-visible', isPassword);
+      btn.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
+      const openIcon = btn.querySelector('.eye-open');
+      const closedIcon = btn.querySelector('.eye-closed');
+      if (openIcon && closedIcon) {
+        if (isPassword) {
+          openIcon.classList.add('hidden');
+          closedIcon.classList.remove('hidden');
+          btn.setAttribute('aria-label', 'Sembunyikan kata sandi');
+          btn.setAttribute('title', 'Sembunyikan kata sandi');
+        } else {
+          openIcon.classList.remove('hidden');
+          closedIcon.classList.add('hidden');
+          btn.setAttribute('aria-label', 'Lihat kata sandi');
+          btn.setAttribute('title', 'Lihat kata sandi');
+        }
+      }
+    }
   }
 
   async function handleLoginSubmit(e) {
@@ -523,25 +974,164 @@ window.MeridianApp = (function () {
 
   async function handleRegisterSubmit(e) {
     e.preventDefault();
+    const customerType = (document.getElementById('reg-customer-type')?.value || '').trim();
+    if (customerType !== 'shipper' && customerType !== 'buyer') {
+      const grid = document.querySelector('#reg-role-field .role-choice-grid');
+      grid?.classList.add('needs-choice');
+      const hintEl = document.getElementById('reg-role-hint');
+      if (hintEl) {
+        hintEl.className = 'role-choice-hint is-error';
+        hintEl.textContent = 'Wajib pilih salah satu: Pengirim (Shipper) atau Pembeli (Buyer) sebelum mendaftar.';
+      }
+      showAuthError('Silakan pilih terlebih dahulu apakah Anda mendaftar sebagai Pengirim (Shipper) atau Pembeli (Buyer).');
+      document.getElementById('reg-role-field')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const pwd = (document.getElementById('reg-password')?.value || '');
+    const pwdConfirm = (document.getElementById('reg-password-confirmation')?.value || '');
+
+    if (!pwd) {
+      showAuthError('Kata sandi wajib diisi.');
+      document.getElementById('reg-password')?.focus();
+      return;
+    }
+    if (pwd.length < 6) {
+      showAuthError('Kata sandi minimal 6 karakter.');
+      document.getElementById('reg-password')?.focus();
+      return;
+    }
+    if (pwd !== pwdConfirm) {
+      showAuthError('Konfirmasi kata sandi tidak cocok. Pastikan kolom Kata Sandi dan Konfirmasi Kata Sandi sama persis.');
+      document.getElementById('reg-password-confirmation')?.focus();
+      return;
+    }
+
+    const rawCountry = (document.getElementById('reg-country')?.value || '').trim();
     const payload = {
+      customer_type: customerType,
       name: (document.getElementById('reg-name')?.value || '').trim(),
       company_name: (document.getElementById('reg-company')?.value || '').trim(),
       email: (document.getElementById('reg-email')?.value || '').trim(),
       phone: (document.getElementById('reg-phone')?.value || '').trim(),
       city: (document.getElementById('reg-city')?.value || '').trim(),
-      country: (document.getElementById('reg-country')?.value || 'Indonesia').trim(),
+      country: rawCountry || (customerType === 'shipper' ? 'Indonesia' : ''),
       identity_number: (document.getElementById('reg-identity')?.value || '').trim(),
-      password: document.getElementById('reg-password')?.value || '',
+      password: pwd,
+      password_confirmation: pwdConfirm,
     };
     const btn = document.getElementById('btn-register-submit');
     if (btn) btn.disabled = true;
     try {
       const res = await api('/api/v1/register', { method: 'POST', body: JSON.stringify(payload) });
       state.user = res.data.user;
-      toast('Akun berhasil dibuat. Identitas Anda dapat diverifikasi oleh Admin.', 'ok');
-      await navigate('shipper', '/shipper');
+      const target = resolveHomeWorkspaceForUser(state.user);
+      const roleLabel = target === 'buyer' ? 'Pembeli (Buyer)' : 'Pengirim (Shipper)';
+      toast(`Akun ${roleLabel} berhasil dibuat. Identitas Anda dapat diverifikasi oleh Admin.`, 'ok');
+      await navigate(target, '/' + target);
     } catch (err) {
-      showAuthError(err.message || 'Pendaftaran gagal.');
+      showAuthError(err.message || 'Pendaftaran gagal.', err.errors);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function showAuthSuccess(msg) {
+    document.getElementById('auth-error-box')?.classList.add('hidden');
+    const box = document.getElementById('auth-success-box');
+    if (!box) return;
+    box.innerHTML = `<div>${esc(msg)}</div>`;
+    box.classList.remove('hidden');
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function handleForgotPasswordSubmit(e) {
+    e.preventDefault();
+    const email = (document.getElementById('forgot-email')?.value || '').trim();
+    const btn = document.getElementById('btn-forgot-submit');
+    const devBox = document.getElementById('forgot-dev-preview');
+    devBox?.classList.add('hidden');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api('/api/v1/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      showAuthSuccess(res.message || 'Instruksi pemulihan kata sandi telah dikirim ke email Anda.');
+      toast('Permintaan atur ulang sandi diproses.', 'ok');
+
+      if (devBox && res.data?.dev_token && res.data?.dev_reset_url) {
+        devBox.innerHTML = `
+          <div><strong>Mode Pengembang Lokal (MAIL_MAILER=log):</strong> Email dikirim ke log server. Anda dapat langsung membuka formulir atur ulang sandi dari sini:</div>
+          <code class="mono-token">${esc(res.data.dev_token)}</code>
+          <button type="button" id="btn-open-local-reset" class="btn btn-glass btn-sm" style="margin-top:8px;">
+            Buka Form Atur Ulang Sandi &rarr;
+          </button>
+        `;
+        devBox.classList.remove('hidden');
+        document.getElementById('btn-open-local-reset')?.addEventListener('click', () => {
+          navigate('reset-password', '/reset-password', { email, token: res.data.dev_token });
+        });
+      }
+    } catch (err) {
+      showAuthError(err.message || 'Gagal mengirim tautan pemulihan kata sandi.', err.errors);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function handleResetPasswordSubmit(e) {
+    e.preventDefault();
+    const email = (document.getElementById('reset-email')?.value || '').trim();
+    const token = (document.getElementById('reset-token')?.value || '').trim();
+    const password = document.getElementById('reset-password')?.value || '';
+    const passwordConfirmation = document.getElementById('reset-password-confirmation')?.value || '';
+
+    if (!token) {
+      showAuthError('Token pemulihan wajib diisi.');
+      document.getElementById('reset-token')?.focus();
+      return;
+    }
+    if (password.length < 6) {
+      showAuthError('Kata sandi baru minimal 6 karakter.');
+      document.getElementById('reset-password')?.focus();
+      return;
+    }
+    if (password !== passwordConfirmation) {
+      showAuthError('Konfirmasi kata sandi baru tidak cocok. Pastikan kedua kolom sama persis.');
+      document.getElementById('reset-password-confirmation')?.focus();
+      return;
+    }
+
+    const btn = document.getElementById('btn-reset-submit');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api('/api/v1/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          token,
+          password,
+          password_confirmation: passwordConfirmation,
+        }),
+      });
+
+      const tokEl = document.getElementById('reset-token');
+      const pEl = document.getElementById('reset-password');
+      const pcEl = document.getElementById('reset-password-confirmation');
+      if (tokEl) tokEl.value = '';
+      if (pEl) pEl.value = '';
+      if (pcEl) pcEl.value = '';
+
+      const loginEmailEl = document.getElementById('login-email');
+      if (loginEmailEl && email) loginEmailEl.value = email;
+
+      toast(res.message || 'Kata sandi berhasil diperbarui.', 'ok');
+      await navigate('login', '/login', { keepNotice: true });
+      showAuthSuccess(res.message || 'Kata sandi Anda berhasil diperbarui. Silakan masuk dengan kata sandi baru.');
+      document.getElementById('login-password')?.focus();
+    } catch (err) {
+      showAuthError(err.message || 'Gagal mengatur ulang kata sandi.', err.errors);
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -601,6 +1191,16 @@ window.MeridianApp = (function () {
     const notifCount = document.getElementById('ws-notif-count');
     if (notifCount) notifCount.textContent = String(state.unreadNotifications || 0);
 
+    const btnMemberId = document.getElementById('ws-btn-member-id');
+    if (btnMemberId) {
+      btnMemberId.classList.toggle('hidden', !logged);
+      if (logged) {
+        const myCode = formatMemberCode(state.user);
+        const myLbl = formatMemberIdLabel(state.user);
+        btnMemberId.innerHTML = `${esc(myLbl)}: <strong>${esc(myCode)}</strong>`;
+      }
+    }
+
     const btnWallet = document.getElementById('ws-btn-wallet');
     if (btnWallet) {
       const showW = logged && ['shipper', 'buyer'].includes(state.page);
@@ -612,12 +1212,238 @@ window.MeridianApp = (function () {
     }
 
     renderSidebarAndMobileNav();
+    syncWorkspaceInlineGlobe();
 
     if (state.page === 'admin') renderAdminConsole();
     else if (state.page === 'operator') renderOperatorConsole();
     else if (state.page === 'shipper') renderShipperConsole();
     else if (state.page === 'buyer') renderBuyerConsole();
     else renderPublicTrackConsole();
+  }
+
+  function shouldShowInlineGlobe() {
+    if (state.page === 'admin') return ['overview', 'shipments', 'locations'].includes(state.adminTab);
+    if (state.page === 'operator') return ['pickups', 'fleet', 'ops'].includes(state.operatorTab);
+    if (state.page === 'shipper') return state.shipperTab === 'shipments';
+    if (state.page === 'buyer') return state.buyerTab === 'orders';
+    return state.page === 'track';
+  }
+
+  function toggleInlineGlobeCollapse() {
+    state.inlineGlobeCollapsed = !state.inlineGlobeCollapsed;
+    syncWorkspaceInlineGlobe();
+  }
+
+  function syncWorkspaceInlineGlobe() {
+    const wrap = document.getElementById('ws-inline-globe-wrap');
+    const bodyEl = document.getElementById('ws-inline-globe-body');
+    const stage = document.getElementById('ws-inline-globe-stage');
+    const toggleBtn = document.getElementById('btn-toggle-inline-globe');
+    const mainEl = document.getElementById('console-main');
+    if (!wrap) return;
+
+    const show = shouldShowInlineGlobe();
+    wrap.classList.toggle('hidden', !show);
+    if (mainEl) mainEl.classList.toggle('has-globe-above', Boolean(show && !state.inlineGlobeCollapsed));
+    if (!show) return;
+
+    if (bodyEl) bodyEl.classList.toggle('hidden', !!state.inlineGlobeCollapsed);
+    if (stage) stage.classList.toggle('hidden', !!state.inlineGlobeCollapsed);
+    if (toggleBtn) toggleBtn.textContent = state.inlineGlobeCollapsed ? 'Tampilkan Bola Dunia' : 'Sembunyikan';
+
+    renderInlineGlobeSidePanel();
+
+    if (!state.inlineGlobeCollapsed) {
+      setTimeout(() => {
+        window.MeridianGlobe.initInlineGlobe('ws-inline-globe-map', id => {
+          const found = state.shipments.find(s => s.id === id);
+          if (found) {
+            state.selectedShipment = found;
+            renderInlineGlobeSidePanel();
+            openShipmentDetailModal(found.id);
+          }
+        });
+        window.MeridianGlobe.syncWorkspaceData(state.locations, state.shipments, state.selectedShipment);
+        window.MeridianGlobe.resizeAll();
+      }, 40);
+    }
+  }
+
+  function renderTransitStopsHtml(s, clickableOnGlobe = true) {
+    const stops = window.MeridianGlobe?.getShipmentTransitStops
+      ? window.MeridianGlobe.getShipmentTransitStops(s)
+      : [];
+
+    if (stops.length === 0) {
+      return `
+        <div class="ws-route-stepper">
+          <div class="ws-route-step step-origin">
+            <div class="muted-sm">Titik Asal</div>
+            <div style="font-weight:700;font-size:13px;">${esc(s.origin_location?.code || '—')} &middot; ${esc(s.origin_location?.name || 'Pelabuhan/Bandara Asal')}</div>
+          </div>
+          <div class="ws-route-step step-dest">
+            <div class="muted-sm">Titik Tujuan</div>
+            <div style="font-weight:700;font-size:13px;">${esc(s.destination_location?.code || '—')} &middot; ${esc(s.destination_location?.name || 'Pelabuhan/Bandara Tujuan')}</div>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="ws-route-stepper">
+        ${stops.map((st, idx) => {
+          const kindCls = st.kind === 'pickup' || st.kind === 'origin'
+            ? 'step-origin'
+            : (st.kind === 'dest' ? 'step-dest' : 'step-transit');
+          const stateCls = st.state === 'current'
+            ? 'step-current'
+            : (st.state === 'done' ? 'step-done' : 'step-upcoming');
+          const stageTag = st.kind === 'pickup'
+            ? 'JEMPUT DARAT'
+            : (st.kind === 'origin'
+              ? 'ASAL MUAT'
+              : (st.kind === 'dest' ? 'TUJUAN AKHIR' : `TRANSIT ${st.transitIndex || idx}`));
+          const stateBadge = st.state === 'current'
+            ? '<span class="badge badge-sky" style="font-size:10px;padding:1px 6px;">● Posisi Saat Ini</span>'
+            : (st.state === 'done'
+              ? '<span class="badge badge-ok" style="font-size:10px;padding:1px 6px;">✓ Lewat</span>'
+              : '<span class="badge badge-neutral" style="font-size:10px;padding:1px 6px;">Jadwal</span>');
+          const safeName = esc(st.name).replace(/'/g, '&#39;');
+          const safeCode = esc(st.code).replace(/'/g, '&#39;');
+          const clickAttr = clickableOnGlobe && !isNaN(st.lat) && !isNaN(st.lng)
+            ? `onclick="MeridianGlobe.zoomToPort(${st.lat}, ${st.lng}, '${safeName}', '${safeCode}')" title="Klik untuk fokus ke titik ini di Bola Dunia"`
+            : '';
+          const timeStr = st.recordedEvent?.event_time
+            ? `Tercatat: ${fmtDateTime(st.recordedEvent.event_time)}`
+            : (st.etaIso ? `Est: ${fmtDate(st.etaIso)}` : '');
+
+          return `
+            <div class="ws-route-step ${kindCls} ${stateCls} ${clickAttr ? 'is-clickable' : ''}" ${clickAttr}>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="mono" style="font-size:10.5px;font-weight:800;color:${st.kind === 'transit' ? '#fbbf24' : (st.kind === 'dest' ? '#34d399' : '#7dd3fc')};">${esc(stageTag)} &middot; ${esc(st.code)}</span>
+                ${stateBadge}
+              </div>
+              <div style="font-weight:700;font-size:12.5px;margin-top:2px;color:var(--ink-1);">${esc(st.name)}${st.country ? ` <span class="muted-sm" style="font-weight:500;">(${esc(st.country)})</span>` : ''}</div>
+              <div class="muted-sm" style="font-size:11px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:1px;">
+                <span>${esc(st.role)}</span>
+                ${timeStr ? `<span class="mono">${esc(timeStr)}</span>` : ''}
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderInlineGlobeSidePanel() {
+    const panel = document.getElementById('ws-globe-side-panel');
+    const kicker = document.getElementById('ws-globe-kicker-text');
+    const s = state.selectedShipment;
+    if (!panel) return;
+
+    if (!s) {
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+      if (kicker) kicker.textContent = 'BOLA DUNIA 3D';
+      return;
+    }
+
+    const mode = (s.transport_mode || s.carrier?.transport_mode || 'SEA').toUpperCase();
+    const pct = Math.max(0, Math.min(100, Number(s.travel_progress_pct ?? 15)));
+    const hasLandPickup = Boolean(s.pickup_latitude && s.pickup_longitude);
+    const stops = window.MeridianGlobe?.getShipmentTransitStops
+      ? window.MeridianGlobe.getShipmentTransitStops(s)
+      : [];
+    const transitCount = stops.filter(st => st.kind === 'transit').length;
+    const canTimeTravel = Boolean(state.demoToolsEnabled && state.user && !['DELIVERED', 'CANCELLED'].includes(s.status));
+    if (kicker) kicker.textContent = `MELACAK RUTE · ${s.tracking_number}`;
+
+    const origCode = s.origin_location?.code || 'ORIG';
+    const destCode = s.destination_location?.code || 'DEST';
+    const origCountry = s.origin_location?.island && s.origin_location.island !== 'Internasional'
+      ? s.origin_location.island
+      : (s.origin_location?.country || 'Asal');
+    const destCountry = s.destination_location?.country || 'Tujuan';
+
+    const miniModeIcon = mode === 'AIR'
+      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>`
+      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/></svg>`;
+
+    panel.classList.remove('hidden');
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div>
+          <div class="mono" style="font-size:13.5px;font-weight:800;color:var(--primary);letter-spacing:0.03em;">${esc(s.tracking_number)}</div>
+          <div style="font-weight:700;font-size:13px;margin-top:1px;">${esc(s.cargo_description || 'Pengiriman Kargo')}</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.clearFocusedShipment()">Tutup &times;</button>
+      </div>
+
+      <!-- BOARDING-PASS / FLIGHTRADAR STYLE ROUTE CORRIDOR HEADER -->
+      <div class="ws-route-corridor-banner">
+        <div class="ws-corridor-end">
+          <div class="ws-corridor-code mono">${esc(origCode)}</div>
+          <div class="ws-corridor-sub">${esc(origCountry)}</div>
+        </div>
+        <div class="ws-corridor-bridge">
+          <div class="ws-corridor-line">
+            <span class="ws-corridor-dot dot-start"></span>
+            <span class="ws-corridor-beam"></span>
+            <span class="ws-corridor-icon">${miniModeIcon}</span>
+            <span class="ws-corridor-beam is-dim"></span>
+            <span class="ws-corridor-dot dot-end"></span>
+          </div>
+          <div class="ws-corridor-meta mono">${transitCount} Transit &middot; ${pct}%</div>
+        </div>
+        <div class="ws-corridor-end is-right">
+          <div class="ws-corridor-code mono" style="color:#6ee7b7;">${esc(destCode)}</div>
+          <div class="ws-corridor-sub">${esc(destCountry)}</div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          ${statusBadge(s.status, s.is_delayed)}
+          ${modeBadge(mode)}
+          ${s.simulated_days_elapsed > 0 ? `<span class="badge badge-indigo mono">H+${s.simulated_days_elapsed}</span>` : ''}
+        </div>
+        <span class="muted-sm mono" style="font-size:11px;">ETA: <strong style="color:#f8fafc;">${fmtDate(s.calculated_eta || s.expected_arrival)}</strong></span>
+      </div>
+
+      <div class="progress-track"><div class="progress-fill ${s.status === 'DELIVERED' ? 'ok' : (s.is_delayed ? 'danger' : '')}" style="width:${pct}%"></div></div>
+
+      <div>
+        <div class="ws-route-legend-title" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+          <span>Alur Transit (${stops.length} Titik)</span>
+          <span style="font-weight:500;text-transform:none;letter-spacing:0;color:#7dd3fc;">Klik titik &rarr; Zoom 3D</span>
+        </div>
+        <div class="ws-transit-scroll">
+          ${renderTransitStopsHtml(s, true)}
+        </div>
+      </div>
+
+      ${canTimeTravel ? `
+        <div class="ws-timetravel-box">
+          <div>
+            <div style="font-size:11.5px;font-weight:800;color:#7dd3fc;">Simulasi Hari</div>
+            <div class="muted-sm" style="font-size:10.5px;">Kiri: Kemarin &middot; Kanan: Besok</div>
+          </div>
+          <div class="ws-timetravel-arrows">
+            <button type="button" class="btn btn-outline ws-arrow-btn" onclick="MeridianApp.runTimeTravel(-24, ${s.id})" title="Kemarin (-1 Hari)" aria-label="Kemarin (-1 Hari)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span class="ws-day-pill">${s.simulated_days_elapsed > 0 ? `Hari +${s.simulated_days_elapsed}` : 'Hari Ini'}</span>
+            <button type="button" class="btn btn-primary ws-arrow-btn" onclick="MeridianApp.runTimeTravel(24, ${s.id})" title="Besok (+1 Hari)" aria-label="Besok (+1 Hari)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>` : ''}
+
+      <div class="ws-route-legend-pills">
+        ${hasLandPickup ? `<span class="ws-leg-chip"><i class="leg-line leg-land"></i>Truk</span>` : ''}
+        <span class="ws-leg-chip"><i class="leg-line ${mode === 'AIR' ? 'leg-air' : 'leg-sea'}"></i>${mode === 'AIR' ? 'Jalur Udara' : 'Jalur Laut'}</span>
+        <span class="ws-leg-chip"><i class="leg-beacon leg-transit"></i>Transit</span>
+        <span class="ws-leg-chip"><i class="leg-beacon leg-dest"></i>Tujuan</span>
+      </div>
+    `;
   }
 
   function setHeader(title, sub) {
@@ -644,8 +1470,8 @@ window.MeridianApp = (function () {
         { id: 'overview', label: 'Ringkasan Utama', short: 'Ringkas' },
         { id: 'users', label: 'Pengguna & Verifikasi', short: 'Akun', count: state.adminUsers.length },
         { id: 'shipments', label: 'Semua Pengiriman', short: 'Kargo', count: state.shipments.length },
-        { id: 'products', label: 'Direktori Kopi', short: 'Kopi', count: state.exportProducts.length },
-        { id: 'locations', label: 'Pelabuhan & Bandara', short: '5 Pulau', count: state.locations.length },
+        { id: 'products', label: 'Direktori Komoditas', short: 'Katalog', count: state.exportProducts.length },
+        { id: 'locations', label: 'Pelabuhan & Bandara', short: 'Jaringan', count: state.locations.length },
         { id: 'carriers', label: 'Mitra Kapal & Pesawat', short: 'Mitra', count: state.adminCarriers.length },
         { id: 'support', label: 'Kotak Bantuan Masuk', short: 'Bantuan', count: openTickets },
         { id: 'audit', label: 'Riwayat Aktivitas', short: 'Audit' },
@@ -668,7 +1494,7 @@ window.MeridianApp = (function () {
       setter = 'setShipperTab';
       items = [
         { id: 'shipments', label: 'Pengiriman & Konfirmasi', short: 'Kirim', count: state.shipments.length },
-        { id: 'products', label: 'Kopi Nusantara Saya', short: 'Kopi', count: state.exportProducts.length },
+        { id: 'products', label: 'Katalog Komoditas Saya', short: 'Katalog', count: state.exportProducts.length },
         { id: 'chat', label: 'Obrolan (Chat)', short: 'Chat', count: state.unreadChats },
         { id: 'branches', label: 'Kantor Cabang 5 Pulau', short: 'Cabang' },
         { id: 'profile', label: 'Profil & Identitas', short: 'Profil' },
@@ -676,9 +1502,11 @@ window.MeridianApp = (function () {
     } else if (state.page === 'buyer') {
       currentTab = state.buyerTab;
       setter = 'setBuyerTab';
+      const readyDocs = state.shipments.filter(s => isReleaseDocReady(s)).length;
       items = [
-        { id: 'directory', label: 'Direktori Kopi Nusantara', short: 'Kopi', count: state.exportProducts.length },
         { id: 'orders', label: 'Pengiriman & Jaminan', short: 'Pesanan', count: state.shipments.length },
+        { id: 'documents', label: 'Surat Pengambilan Pelabuhan', short: 'Surat DO', count: readyDocs },
+        { id: 'directory', label: 'Direktori Komoditas Global', short: 'Katalog', count: state.exportProducts.length },
         { id: 'chat', label: 'Obrolan (Chat)', short: 'Chat', count: state.unreadChats },
         { id: 'profile', label: 'Profil & Identitas', short: 'Profil' },
       ];
@@ -711,33 +1539,93 @@ window.MeridianApp = (function () {
   /* ========================================================================
      DASHBOARD 1: ADMINISTRATOR (/admin) — FULL-SCREEN ADMIN CONSOLE
      ======================================================================== */
+  let adminStatusChart = null;
+  let adminCarrierChart = null;
+
+  function renderAdminOverviewCharts() {
+    if (typeof window.Chart === 'undefined') return;
+    const statusCanvas = document.getElementById('chart-shipments-status');
+    const carrierCanvas = document.getElementById('chart-shipments-carrier');
+    if (adminStatusChart) { adminStatusChart.destroy(); adminStatusChart = null; }
+    if (adminCarrierChart) { adminCarrierChart.destroy(); adminCarrierChart = null; }
+
+    const byStatus = state.adminOverview?.by_status || {};
+    const statusKeys = ['CREATED', 'CONFIRMED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED'];
+    const statusLabels = statusKeys.map(k => STATUS_ID[k]?.text || k);
+    const statusData = statusKeys.map(k => Number(byStatus[k] || 0));
+
+    if (statusCanvas) {
+      const hasAny = statusData.some(v => v > 0);
+      adminStatusChart = new window.Chart(statusCanvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: hasAny ? statusLabels : ['Belum Ada Pengiriman'],
+          datasets: [{
+            data: hasAny ? statusData : [1],
+            backgroundColor: hasAny
+              ? ['#f59e0b', '#38bdf8', '#818cf8', '#0284c7', '#10b981']
+              : ['rgba(148,163,184,0.22)'],
+            borderColor: 'rgba(15,23,42,0.85)',
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } },
+          },
+        },
+      });
+    }
+
+    if (carrierCanvas) {
+      const carriers = (state.adminOverview?.by_carrier || []).slice(0, 6);
+      adminCarrierChart = new window.Chart(carrierCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: carriers.map(c => c.code || c.name),
+          datasets: [{
+            label: 'Jumlah Pengiriman',
+            data: carriers.map(c => Number(c.shipments_count || 0)),
+            backgroundColor: 'rgba(56, 189, 248, 0.72)',
+            borderColor: '#7dd3fc',
+            borderWidth: 1,
+            borderRadius: 6,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            y: { beginAtZero: true, ticks: { precision: 0, color: '#cbd5e1' }, grid: { color: 'rgba(255,255,255,0.08)' } },
+          },
+          plugins: {
+            legend: { display: false },
+          },
+        },
+      });
+    }
+  }
+
   function renderAdminConsole() {
     const main = document.getElementById('console-main');
     const m = state.adminOverview?.metrics || {};
     setHeader('Pusat Kendali Administrator', 'Verifikasi identitas pengguna, kelola jaringan 5 pulau, mitra kapal/pesawat & kotak bantuan');
 
     if (state.adminTab === 'overview') {
-      const byStatus = state.adminOverview?.by_status || {};
-      const total = Math.max(1, m.total_shipments || 0);
-      const bars = ['CREATED', 'CONFIRMED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED'].map(k => {
-        const val = byStatus[k] || 0;
-        const pct = Math.round((val / total) * 100);
-        return `
-          <div style="margin-bottom:12px;">
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
-              <span style="font-weight:600;color:var(--ink-2);">${esc(STATUS_ID[k]?.text || k)}</span>
-              <span class="mono" style="font-weight:700;">${val} (${pct}%)</span>
-            </div>
-            <div class="progress-track"><div class="progress-fill ${k === 'DELIVERED' ? 'ok' : ''}" style="width:${pct}%"></div></div>
-          </div>`;
-      }).join('');
-
       main.innerHTML = `
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label">Total Pengiriman</div>
             <div class="kpi-val">${m.total_shipments ?? 0}</div>
-            <div class="kpi-sub">Ketepatan waktu: <strong style="color:var(--ok);">${m.on_time_rate ?? 100}%</strong></div>
+            <div class="kpi-sub">On-Time: <strong style="color:var(--ok);">${m.on_time_rate ?? 100}%</strong> &middot; Delay Rate: <strong style="color:var(--warn);">${m.delay_rate ?? 0}%</strong></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Exception &amp; Risiko</div>
+            <div class="kpi-val" style="color:${(m.open_exceptions || 0) > 0 ? 'var(--danger)' : 'var(--ok)'};">${m.exception_rate ?? 0}%</div>
+            <div class="kpi-sub">${m.open_exceptions ?? 0} kendala aktif (Ambang &ge; ${state.delayThresholdHours}j)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Pengguna Terverifikasi</div>
@@ -745,44 +1633,48 @@ window.MeridianApp = (function () {
             <div class="kpi-sub">Identitas diverifikasi Admin</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Jaringan 5 Pulau &amp; Dunia</div>
+            <div class="kpi-label">Jaringan &amp; Tiket Bantuan</div>
             <div class="kpi-val">${m.total_locations ?? state.locations.length}</div>
-            <div class="kpi-sub">${m.total_carriers ?? state.adminCarriers.length} mitra kapal, pesawat &amp; truk</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Tiket Bantuan Terbuka</div>
-            <div class="kpi-val" style="color:${(m.open_tickets || 0) > 0 ? 'var(--danger)' : 'var(--ok)'};">${m.open_tickets ?? 0}</div>
-            <div class="kpi-sub">${m.pending_pickups ?? 0} panggilan cek fisik aktif</div>
+            <div class="kpi-sub">${m.total_carriers ?? state.adminCarriers.length} mitra &middot; ${m.open_tickets ?? 0} tiket bantuan</div>
           </div>
         </div>
 
-        <div class="form-grid-2">
+        <div class="form-grid-2" style="margin-bottom:18px;">
           <div class="surface-card card-pad">
             <div class="section-bar">
-              <div class="section-title">Sebaran Status Pengiriman</div>
+              <div class="section-title">Grafik Pengiriman per Status (Chart.js)</div>
               <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.setAdminTab('shipments')">Lihat Semua &rarr;</button>
             </div>
-            ${bars}
+            <div class="chart-canvas-wrap"><canvas id="chart-shipments-status"></canvas></div>
           </div>
 
           <div class="surface-card card-pad">
             <div class="section-bar">
-              <div class="section-title">Aktivitas Sistem Terbaru</div>
-              <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.setAdminTab('audit')">Semua Log &rarr;</button>
+              <div class="section-title">Volume Kargo per Mitra Pengangkut</div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.setAdminTab('carriers')">Kelola Mitra &rarr;</button>
             </div>
-            ${state.auditLogs.length === 0
-              ? `<div class="muted-sm">Belum ada riwayat aktivitas transaksi. Semua perubahan penting akan tampil di sini.</div>`
-              : state.auditLogs.slice(0, 6).map(l => `
-                  <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;font-size:13px;">
-                    <div>
-                      <strong>${esc(l.user?.name || 'Sistem')}</strong>
-                      <div class="muted-sm">${esc(l.action)}</div>
-                    </div>
-                    <span class="mono muted-sm">${fmtDateTime(l.created_at)}</span>
-                  </div>`).join('')}
+            <div class="chart-canvas-wrap"><canvas id="chart-shipments-carrier"></canvas></div>
           </div>
         </div>
+
+        <div class="surface-card card-pad">
+          <div class="section-bar">
+            <div class="section-title">Aktivitas Sistem Terbaru (Audit Trail)</div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.setAdminTab('audit')">Semua Log &rarr;</button>
+          </div>
+          ${state.auditLogs.length === 0
+            ? `<div class="muted-sm">Belum ada riwayat aktivitas transaksi. Semua perubahan penting akan tampil di sini.</div>`
+            : state.auditLogs.slice(0, 6).map(l => `
+                <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;font-size:13px;">
+                  <div>
+                    <strong>${esc(l.user?.name || 'Sistem')}</strong>
+                    <div class="muted-sm">${esc(l.action)}</div>
+                  </div>
+                  <span class="mono muted-sm">${fmtDateTime(l.created_at)}</span>
+                </div>`).join('')}
+        </div>
       `;
+      setTimeout(renderAdminOverviewCharts, 20);
     } else if (state.adminTab === 'users') {
       const editU = state.editingUserId ? state.adminUsers.find(u => u.id === state.editingUserId) : null;
       const formCard = editU
@@ -807,7 +1699,7 @@ window.MeridianApp = (function () {
                 <div class="field">
                   <label>Peran Akun</label>
                   <select id="adm-eu-role" class="select">
-                    ${['admin', 'operator', 'customer', 'surveyor'].map(r => `<option value="${r}" ${editU.role === r ? 'selected' : ''}>${esc(ROLE_ID[r] || r)}</option>`).join('')}
+                    ${['shipper', 'buyer', 'operator', 'admin', 'surveyor'].map(r => `<option value="${r}" ${getEffectiveRole(editU) === r ? 'selected' : ''}>${esc(ROLE_ID[r] || r)}</option>`).join('')}
                   </select>
                 </div>
                 <div class="field">
@@ -838,7 +1730,8 @@ window.MeridianApp = (function () {
                   <label>Peran Akun</label>
                   <select id="adm-u-role" class="select">
                     <option value="operator">Operator Cabang</option>
-                    <option value="customer">Pengirim / Pembeli</option>
+                    <option value="shipper">Pengirim (Shipper / Eksportir)</option>
+                    <option value="buyer">Pembeli (Buyer / Importir)</option>
                     <option value="admin">Administrator</option>
                     <option value="surveyor">Pemeriksa Mutu</option>
                   </select>
@@ -881,8 +1774,8 @@ window.MeridianApp = (function () {
                       <div class="muted-sm">${esc(u.phone || 'Belum isi telepon')} · ${esc(u.identity_number || 'Belum isi NIB')}</div>
                     </td>
                     <td>
-                      <span class="badge badge-sky">${esc(ROLE_ID[u.role] || u.role)}</span>
-                      <div class="muted-sm" style="margin-top:3px;">${u.branch_location ? esc(u.branch_location.name) : 'Semua Wilayah'}</div>
+                      ${userRoleBadge(u)}
+                      <div class="muted-sm" style="margin-top:3px;">${u.branch_location ? esc(u.branch_location.name) : (u.country || 'Semua Wilayah')}</div>
                     </td>
                     <td>
                       ${u.is_verified ? '<span class="verified-badge">Terverifikasi</span>' : '<span class="badge badge-warn">Belum Diverifikasi</span>'}
@@ -904,17 +1797,17 @@ window.MeridianApp = (function () {
     } else if (state.adminTab === 'products') {
       main.innerHTML = `
         <div class="section-bar">
-          <div class="section-title">Direktori Komoditas Kopi Nusantara (${state.exportProducts.length} Item · Non-Marketplace Tanpa Harga)</div>
+          <div class="section-title">Direktori Komoditas Ekspor &amp; Impor (${state.exportProducts.length} Item · Non-Marketplace Tanpa Harga)</div>
         </div>
         <div class="surface-card table-card">
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Nama Komoditas Kopi</th>
-                  <th>Pulau &amp; Daerah</th>
-                  <th>Jenis Biji</th>
-                  <th>Pelabuhan Muat</th>
+                  <th>Nama Komoditas / Produk</th>
+                  <th>Wilayah &amp; Daerah</th>
+                  <th>Kategori / Jenis</th>
+                  <th>Pelabuhan / Bandara Muat</th>
                   <th>Pengirim (Shipper)</th>
                 </tr>
               </thead>
@@ -1096,7 +1989,7 @@ window.MeridianApp = (function () {
                   : state.auditLogs.map(l => `
                       <tr>
                         <td class="mono muted-sm">${fmtDateTime(l.created_at)}</td>
-                        <td><strong>${esc(l.user?.name || 'Sistem')}</strong><div class="muted-sm">${esc(ROLE_ID[l.user?.role] || '')}</div></td>
+                        <td><strong>${esc(l.user?.name || 'Sistem')}</strong><div class="muted-sm">${esc(formatUserRole(l.user))}</div></td>
                         <td><span class="badge badge-neutral">${esc(l.action)}</span></td>
                         <td class="mono muted-sm">${esc((l.model_type || '').split('\\').pop())} #${esc(l.model_id)}</td>
                         <td class="mono muted-sm">${esc(l.ip_address || '-')}</td>
@@ -1143,7 +2036,7 @@ window.MeridianApp = (function () {
           <div class="kpi-card">
             <div class="kpi-label">Gangguan Rute Aktif</div>
             <div class="kpi-val" style="color:${(state.stats.open_exceptions || 0) > 0 ? 'var(--danger)' : 'var(--ok)'};">${state.stats.open_exceptions ?? 0}</div>
-            <div class="kpi-sub">Ambang keterlambatan &ge; ${state.delayThresholdHours} jam</div>
+            <div class="kpi-sub">Delay Rate: ${state.stats.delay_rate ?? 0}% &middot; Exception: ${state.stats.exception_rate ?? 0}%</div>
           </div>
         </div>
 
@@ -1179,12 +2072,13 @@ window.MeridianApp = (function () {
                     <div>
                       <div class="muted-sm">Pengirim &amp; Lokasi Jemput</div>
                       <strong><a class="text-link" onclick="MeridianApp.openUserProfileModal(${p.shipper_id})">${esc(p.shipper?.name || 'Pengirim')}</a></strong>
+                      ${p.shipper ? `<span class="mono badge badge-neutral" style="margin-left:4px;">${esc(formatMemberCode(p.shipper))}</span>` : ''}
                       <div style="font-size:13px;">${esc(p.pickup_city)} — ${esc(p.pickup_address)}</div>
                     </div>
                     <div>
                       <div class="muted-sm">Barang &amp; Kesepakatan Jaminan</div>
                       <strong>${esc(p.commodity_summary)}</strong>
-                      <div style="font-size:13px;">Pembeli: ${esc(p.buyer?.name || 'Belum dipilih')} · Jaminan: <strong>${fmtMoney(p.agreed_escrow_usd)}</strong></div>
+                      <div style="font-size:13px;">Pembeli: ${esc(p.buyer?.name || 'Belum dipilih')} ${p.buyer ? `<span class="mono" style="color:#7dd3fc;">(${esc(formatMemberCode(p.buyer))})</span>` : ''} &middot; Jaminan: <strong>${fmtMoney(p.agreed_escrow_usd)}</strong></div>
                     </div>
                     <div>
                       <div class="muted-sm">Cabang Muat &rarr; Tujuan &amp; Target</div>
@@ -1211,8 +2105,8 @@ window.MeridianApp = (function () {
       const defaultIso = generateIso6346('MSKU');
       const defaultOriginId = pkp?.branch_location_id || state.user?.location_id || state.locations[0]?.id;
       const defaultDestId = pkp?.destination_location_id || state.locations.find(l => l.code === 'USLAX')?.id || state.locations.find(l => l.code === 'NLRTM')?.id;
-      const defaultShipperId = pkp?.shipper_id || state.customers.find(c => (c.email || '').includes('shipper'))?.id || state.customers[0]?.id;
-      const defaultBuyerId = pkp?.buyer_id || state.customers.find(c => (c.email || '').includes('buyer'))?.id || state.customers[1]?.id || state.customers[0]?.id;
+      const prefillShipper = pkp?.shipper || null;
+      const prefillBuyer = pkp?.buyer || null;
 
       main.innerHTML = `
         <div class="surface-card card-pad">
@@ -1236,15 +2130,17 @@ window.MeridianApp = (function () {
                 <div class="form-grid-2">
                   <div class="field">
                     <label>Nama Komoditas / Barang <span class="req">*</span></label>
-                    <input id="ns-item-name" class="input" required value="${esc(pkp?.commodity_summary || '')}" placeholder="Cth: Kopi Arabika Gayo Grade 1">
+                    <input id="ns-item-name" class="input" required value="${esc(pkp?.commodity_summary || '')}" placeholder="Cth: Suku Cadang Mesin / Kakao / Furnitur Jati / Kopi Arabika">
                   </div>
                   <div class="field">
                     <label>Kategori Barang</label>
                     <select id="ns-category" class="select">
-                      <option value="Kopi Ekspor Nusantara">Kopi Ekspor Nusantara</option>
-                      <option value="Rempah-Rempah">Rempah-Rempah</option>
-                      <option value="Kakao & Hasil Bumi">Kakao &amp; Hasil Bumi</option>
-                      <option value="Manufaktur & Umum">Manufaktur &amp; Umum</option>
+                      <option value="Manufaktur, Mesin & Industri">Manufaktur, Mesin &amp; Industri</option>
+                      <option value="Elektronik & Suku Cadang">Elektronik &amp; Suku Cadang</option>
+                      <option value="Hasil Bumi, Rempah & Kopi">Hasil Bumi, Rempah &amp; Kopi</option>
+                      <option value="Tekstil, Furnitur & Kerajinan">Tekstil, Furnitur &amp; Kerajinan</option>
+                      <option value="Bahan Baku & Pangan">Bahan Baku &amp; Pangan</option>
+                      <option value="Barang Impor & Kargo Umum">Barang Impor &amp; Kargo Umum</option>
                     </select>
                   </div>
                 </div>
@@ -1287,16 +2183,22 @@ window.MeridianApp = (function () {
                 <div style="font-weight:800;font-size:14px;color:var(--primary);margin-bottom:12px;">2. Pihak Transaksi, Jalur (Kapal/Pesawat) &amp; Jaminan</div>
                 <div class="form-grid-2">
                   <div class="field">
-                    <label>Pengirim (Shipper) <span class="req">*</span></label>
-                    <select id="ns-customer" class="select" required>
-                      ${state.customers.map(c => `<option value="${c.id}" ${Number(defaultShipperId) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-                    </select>
+                    <label>ID Pengirim / Shipper <span class="req">*</span></label>
+                    <input type="hidden" id="ns-customer" value="${prefillShipper?.id || ''}">
+                    <div class="member-lookup-row">
+                      <input id="ns-customer-code" class="input mono" required value="${esc(prefillShipper ? formatMemberCode(prefillShipper) : '')}" placeholder="Cth: MRD-SHP-0004" oninput="MeridianApp.lookupMemberInput('ns-customer', 'shipper', false)">
+                      <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.lookupMemberInput('ns-customer', 'shipper', true)">Cek ID</button>
+                    </div>
+                    <div id="ns-customer-preview">${renderMemberVerifiedCardHtml(prefillShipper, 'shipper')}</div>
                   </div>
                   <div class="field">
-                    <label>Pembeli (Buyer)</label>
-                    <select id="ns-buyer" class="select">
-                      ${state.customers.map(c => `<option value="${c.id}" ${Number(defaultBuyerId) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-                    </select>
+                    <label>ID Pembeli / Buyer <span class="req">*</span></label>
+                    <input type="hidden" id="ns-buyer" value="${prefillBuyer?.id || ''}">
+                    <div class="member-lookup-row">
+                      <input id="ns-buyer-code" class="input mono" required value="${esc(prefillBuyer ? formatMemberCode(prefillBuyer) : '')}" placeholder="Cth: MRD-BYR-0005" oninput="MeridianApp.lookupMemberInput('ns-buyer', 'buyer', false)">
+                      <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.lookupMemberInput('ns-buyer', 'buyer', true)">Cek ID</button>
+                    </div>
+                    <div id="ns-buyer-preview">${renderMemberVerifiedCardHtml(prefillBuyer, 'buyer')}</div>
                   </div>
                 </div>
 
@@ -1373,22 +2275,26 @@ window.MeridianApp = (function () {
       } else {
         main.innerHTML = `
           ${state.demoToolsEnabled ? `
-            <div class="surface-card card-pad" style="margin-bottom:18px;border-color:#7dd3fc;background:#f0f9ff;">
+            <div class="surface-card card-pad" style="margin-bottom:18px;border-color:rgba(56,189,248,0.42);background:linear-gradient(135deg,rgba(2,132,199,0.20) 0%,rgba(8,18,36,0.72) 100%);">
               <div class="section-bar" style="margin-bottom:10px;">
                 <div>
                   <div class="section-title" style="color:var(--primary-text);">Simulasi Percepat Hari untuk Demo ("Klik Sekali Jadi Besok")</div>
-                  <div class="muted-sm">Setiap klik <strong>Besok (+1 Hari)</strong> akan memajukan jadwal perjalanan dan menggerakkan animasi Truk / Kapal / Pesawat di Peta 3D!</div>
+                  <div class="muted-sm">Setiap klik <strong>Besok (+1 Hari)</strong> akan memajukan jadwal perjalanan dan menggerakkan animasi Truk / Kapal / Pesawat langsung di Bola Dunia 3D di atas!</div>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" onclick="MeridianApp.openMapModal(Number(document.getElementById('tt-shipment-id')?.value || 0))">Buka Peta 3D &amp; Lihat Animasi</button>
               </div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                <select id="tt-shipment-id" class="select" style="flex:1;min-width:240px;">
+                <select id="tt-shipment-id" class="select" style="flex:1;min-width:240px;" onchange="MeridianApp.focusShipmentOnGlobe(this.value, false)">
                   ${activeList.map(s => `<option value="${s.id}" ${s.id === selId ? 'selected' : ''}>${esc(s.tracking_number)} · ${esc(s.cargo_description).slice(0, 42)} (Progres ${s.travel_progress_pct || 0}%)</option>`).join('')}
                 </select>
-                <button type="button" class="btn btn-primary mono" onclick="MeridianApp.runTimeTravel(24)">Besok (+1 Hari)</button>
-                <button type="button" class="btn btn-outline mono" onclick="MeridianApp.runTimeTravel(6)">+6 Jam</button>
-                <button type="button" class="btn btn-outline mono" onclick="MeridianApp.runTimeTravel(72)">+3 Hari</button>
-                <button type="button" class="btn btn-outline mono" onclick="MeridianApp.runTimeTravel(168)">+7 Hari</button>
+                <div class="ws-timetravel-arrows">
+                  <button type="button" class="btn btn-outline ws-arrow-btn" onclick="MeridianApp.runTimeTravel(-24)" title="Kemarin (-1 Hari)" aria-label="Kemarin (-1 Hari)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                  </button>
+                  <span class="ws-day-pill">Kemarin / Besok</span>
+                  <button type="button" class="btn btn-primary ws-arrow-btn" onclick="MeridianApp.runTimeTravel(24)" title="Besok (+1 Hari)" aria-label="Besok (+1 Hari)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                </div>
               </div>
             </div>` : ''}
 
@@ -1398,7 +2304,7 @@ window.MeridianApp = (function () {
               <form onsubmit="MeridianApp.handleCheckpointSubmit(event)">
                 <div class="field">
                   <label>Pilih Pengiriman</label>
-                  <select id="cp-shipment-id" class="select" required>
+                  <select id="cp-shipment-id" class="select" required onchange="MeridianApp.focusShipmentOnGlobe(this.value, false)">
                     ${activeList.map(s => `<option value="${s.id}" ${s.id === selId ? 'selected' : ''}>${esc(s.tracking_number)} · ${esc(s.cargo_description).slice(0, 35)}</option>`).join('')}
                   </select>
                 </div>
@@ -1429,7 +2335,7 @@ window.MeridianApp = (function () {
               <form onsubmit="MeridianApp.handleExceptionSubmit(event)">
                 <div class="field">
                   <label>Pengiriman Terdampak</label>
-                  <select id="ex-shipment-id" class="select" required>
+                  <select id="ex-shipment-id" class="select" required onchange="MeridianApp.focusShipmentOnGlobe(this.value, false)">
                     ${activeList.map(s => `<option value="${s.id}" ${s.id === selId ? 'selected' : ''}>${esc(s.tracking_number)} · ${esc(s.cargo_description).slice(0, 35)}</option>`).join('')}
                   </select>
                 </div>
@@ -1467,23 +2373,13 @@ window.MeridianApp = (function () {
      ======================================================================== */
   function renderShipperConsole() {
     const main = document.getElementById('console-main');
-    setHeader('Portal Pengirim (Shipper / Eksportir)', 'Panggil Operator untuk cek fisik barang, setujui data manifest resmi, dan kelola komoditas kopi Anda');
+    setHeader('Portal Pengirim (Shipper / Eksportir)', 'Panggil Operator untuk cek fisik barang apapun, setujui manifest resmi, dan kelola katalog ekspor/impor Anda');
 
     if (state.shipperTab === 'shipments') {
       const waitingApproval = state.shipments.filter(s => ['CREATED', 'BOOKED'].includes(s.status));
       const activeCalls = state.pickupRequests.filter(p => p.status !== 'CANCELLED' && p.status !== 'CONVERTED_TO_SHIPMENT');
 
       main.innerHTML = `
-        <div class="surface-card card-pad" style="margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;background:linear-gradient(135deg,#ffffff 0%,#f0f9ff 100%);border-color:#bae6fd;">
-          <div>
-            <div style="font-size:17px;font-weight:800;color:var(--ink-1);">Sudah Sepakat Harga &amp; Jumlah dengan Pembeli di Chat?</div>
-            <div class="muted-sm">Klik tombol di samping untuk memanggil <strong>Operator Cabang</strong> datang ke lokasi Anda menggunakan mobil kami guna mengecek fisik barang dan menginput data resminya.</div>
-          </div>
-          <button type="button" class="btn btn-primary btn-lg" onclick="MeridianApp.openCreatePickupModal()">
-            + Buat Pengiriman (Panggil Operator)
-          </button>
-        </div>
-
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label">Panggilan Cek Fisik Berjalan</div>
@@ -1503,7 +2399,7 @@ window.MeridianApp = (function () {
           <div class="kpi-card">
             <div class="kpi-label">Saldo Dompet Pencairan</div>
             <div class="kpi-val" style="color:var(--ok);">${fmtMoney(state.wallet.balance_usd ?? state.user?.wallet_balance_usd ?? 0)}</div>
-            <div class="kpi-sub"><a class="text-link" onclick="MeridianApp.toggleUtilityDrawer('wallet')">Tarik dana ke bank &rarr;</a></div>
+            <div class="kpi-sub"><a class="text-link" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'withdraw')">Tarik dana ke rekening &rarr;</a></div>
           </div>
         </div>
 
@@ -1534,39 +2430,52 @@ window.MeridianApp = (function () {
     } else if (state.shipperTab === 'products') {
       main.innerHTML = `
         <div class="surface-card card-pad" style="margin-bottom:18px;">
-          <div class="section-title" style="margin-bottom:6px;">Tambah Komoditas Kopi ke Direktori Pembeli (Tanpa Harga)</div>
-          <div class="muted-sm" style="margin-bottom:14px;">Menampilkan kopi daerah Anda agar Pembeli luar negeri menemukan profil Anda dan negosiasi harga langsung lewat Chat.</div>
+          <div class="section-title" style="margin-bottom:6px;">Tambah Barang / Komoditas Ekspor &amp; Impor ke Direktori (Tanpa Harga)</div>
+          <div class="muted-sm" style="margin-bottom:14px;">Pajang produk atau hasil bumi apa saja agar Buyer luar/dalam negeri menemukan profil terverifikasi Anda dan bernegosiasi langsung lewat Chat.</div>
           <form onsubmit="MeridianApp.handleAddExportProduct(event)">
             <div class="form-grid-3">
-              <div class="field"><label>Nama Kopi <span class="req">*</span></label><input id="ep-name" class="input" required placeholder="Cth: Kopi Arabika Gayo Grade 1"></div>
+              <div class="field"><label>Nama Barang / Komoditas <span class="req">*</span></label><input id="ep-name" class="input" required placeholder="Cth: Furnitur Kayu Jati / Suku Cadang / Kopi Gayo"></div>
               <div class="field">
-                <label>Pulau Asal <span class="req">*</span></label>
+                <label>Wilayah / Pulau Asal <span class="req">*</span></label>
                 <select id="ep-island" class="select">
                   <option value="Sumatra">Pulau Sumatra</option>
-                  <option value="Jawa">Pulau Jawa</option>
+                  <option value="Jawa" selected>Pulau Jawa</option>
                   <option value="Kalimantan">Pulau Kalimantan</option>
                   <option value="Sulawesi">Pulau Sulawesi</option>
                   <option value="Papua">Pulau Papua</option>
+                  <option value="Internasional">Internasional (Mitra Impor Global)</option>
                 </select>
               </div>
-              <div class="field"><label>Daerah / Kabupaten <span class="req">*</span></label><input id="ep-region" class="input" required placeholder="Cth: Curup, Rejang Lebong, Bengkulu"></div>
+              <div class="field"><label>Kota / Daerah <span class="req">*</span></label><input id="ep-region" class="input" required placeholder="Cth: Jepara, Jawa Tengah / Osaka / Jakarta"></div>
             </div>
             <div class="form-grid-4">
-              <div class="field"><label>Jenis Biji</label><select id="ep-bean" class="select"><option value="Arabika">Arabika</option><option value="Robusta">Robusta</option><option value="Liberika">Liberika</option></select></div>
-              <div class="field"><label>Proses Pengolahan</label><input id="ep-process" class="input" placeholder="Full Washed / Natural / Honey"></div>
-              <div class="field"><label>Kapasitas Pasok</label><input id="ep-cap" class="input" placeholder="Cth: 15 Ton / Bulan"></div>
               <div class="field">
-                <label>Pelabuhan Muat</label>
+                <label>Kategori Komoditas <span class="req">*</span></label>
+                <select id="ep-bean" class="select">
+                  <option value="Manufaktur & Mesin">Manufaktur &amp; Mesin</option>
+                  <option value="Elektronik & Suku Cadang">Elektronik &amp; Suku Cadang</option>
+                  <option value="Hasil Bumi & Perkebunan">Hasil Bumi &amp; Perkebunan</option>
+                  <option value="Tekstil & Furnitur">Tekstil &amp; Furnitur</option>
+                  <option value="Bahan Baku & Industri">Bahan Baku &amp; Industri</option>
+                  <option value="Arabika">Kopi Arabika</option>
+                  <option value="Robusta">Kopi Robusta</option>
+                  <option value="Liberika">Kopi Liberika</option>
+                </select>
+              </div>
+              <div class="field"><label>Proses / Standar Mutu</label><input id="ep-process" class="input" placeholder="Cth: SNI / ISO 9001 / Full Washed / Kiln Dried"></div>
+              <div class="field"><label>Kapasitas Pasok</label><input id="ep-cap" class="input" placeholder="Cth: 2 Kontainer 40ft / Bulan"></div>
+              <div class="field">
+                <label>Pelabuhan / Bandara Asal</label>
                 <select id="ep-port" class="select">
-                  ${state.locations.filter(l => l.island !== 'Internasional' && l.type === 'PORT').map(l => `<option value="${l.id}">${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
+                  ${state.locations.map(l => `<option value="${l.id}">${esc(l.island || l.country)} · ${esc(l.name)}</option>`).join('')}
                 </select>
               </div>
             </div>
             <div class="form-grid-2">
-              <div class="field"><label>Karakter Cita Rasa</label><input id="ep-notes" class="input" placeholder="Cth: Cokelat, rempah, karamel, body kuat"></div>
-              <div class="field"><label>Deskripsi Singkat</label><input id="ep-desc" class="input" placeholder="Mutu ekspor, kadar air 11-12%, siap negosiasi via Chat"></div>
+              <div class="field"><label>Spesifikasi / Catatan Utama</label><input id="ep-notes" class="input" placeholder="Cth: Mutu ekspor siap kirim udara atau laut, kemasan peti kayu"></div>
+              <div class="field"><label>Deskripsi Singkat</label><input id="ep-desc" class="input" placeholder="Detail singkat barang, minimal order, siap negosiasi via Chat"></div>
             </div>
-            <button type="submit" class="btn btn-primary">+ Pajang di Direktori Kopi Pembeli</button>
+            <button type="submit" class="btn btn-primary">+ Pajang di Direktori Pembeli</button>
           </form>
         </div>
 
@@ -1575,11 +2484,11 @@ window.MeridianApp = (function () {
             <div class="surface-card coffee-card">
               <div>
                 <div style="display:flex;justify-content:space-between;gap:6px;">
-                  <span class="badge badge-sky">Pulau ${esc(p.island)}</span>
+                  <span class="badge badge-sky">${esc(p.island === 'Internasional' ? 'Global / Impor' : 'Pulau ' + p.island)}</span>
                   <span class="badge badge-neutral">${esc(p.bean_type)}</span>
                 </div>
                 <div class="coffee-title">${esc(p.name)}</div>
-                <div class="muted-sm" style="margin:4px 0 8px;">${esc(p.region)} · ${esc(p.supply_capacity || 'Siap Ekspor')}</div>
+                <div class="muted-sm" style="margin:4px 0 8px;">${esc(p.region)} · ${esc(p.supply_capacity || 'Siap Ekspor/Impor')}</div>
                 <div style="font-size:13px;color:var(--ink-2);">${esc(p.tasting_notes || p.description || '')}</div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);">
@@ -1614,7 +2523,10 @@ window.MeridianApp = (function () {
                 <div><strong>Telepon / WA:</strong> <span class="mono">${esc(op.phone || '—')}</span></div>
                 <div><strong>Alamat:</strong> ${esc(op.address || op.city || '—')}</div>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="MeridianApp.startChatWith(${op.id})">Chat Operator Cabang Ini</button>
+              <div class="btn-group" style="width:100%;">
+                <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="MeridianApp.startChatWith(${op.id})">Chat Operator</button>
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="MeridianApp.openCreatePickupModal(${op.branch_location?.id || 'null'})">Panggil Cek Fisik</button>
+              </div>
             </div>`).join('')}
         </div>
       `;
@@ -1624,18 +2536,18 @@ window.MeridianApp = (function () {
   }
 
   /* ========================================================================
-     DASHBOARD 4: PEMBELI / BUYER (/buyer) — DIREKTORI KOPI NUSANTARA & ESCROW
+     DASHBOARD 4: PEMBELI / BUYER (/buyer) — DIREKTORI EKSPOR/IMPOR & ESCROW
      ======================================================================== */
   function renderBuyerConsole() {
     const main = document.getElementById('console-main');
-    setHeader('Portal Pembeli (Buyer / Importir)', 'Temukan komoditas kopi 5 pulau Indonesia beserta profil pengirim terverifikasi, negosiasi via Chat, dan amankan dana lewat Rekening Jaminan');
+    setHeader('Portal Pembeli (Buyer / Importir)', 'Temukan komoditas ekspor/impor beserta profil pengirim terverifikasi, negosiasi di Chat, dan selesaikan transaksi lewat Rekening Jaminan');
 
     if (state.buyerTab === 'directory') {
-      const islands = ['ALL', 'Sumatra', 'Jawa', 'Kalimantan', 'Sulawesi', 'Papua'];
+      const islands = ['ALL', 'Sumatra', 'Jawa', 'Kalimantan', 'Sulawesi', 'Papua', 'Internasional'];
       main.innerHTML = `
         <div class="alert-box alert-info" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <strong>Direktori Komoditas Ekspor (Bukan Marketplace):</strong> Harga tidak ditampilkan di sini—silakan lihat profil lengkap Pengirim lalu tekan <strong>Chat Pengirim</strong> untuk mendiskusikan harga &amp; jumlah secara langsung.
+            <strong>Direktori Komoditas Ekspor &amp; Impor (Bukan Marketplace):</strong> Harga tidak ditampilkan di sini—silakan cek profil Pengirim terverifikasi lalu tekan <strong>Chat Negosiasi</strong> untuk bersepakat harga &amp; jumlah, dan biar Meridian urus pengirimannya.
           </div>
           <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.openRoutePlannerModal()">Cek Estimasi Jalur Kapal vs Pesawat</button>
         </div>
@@ -1644,20 +2556,20 @@ window.MeridianApp = (function () {
           <div class="filter-chips">
             ${islands.map(isl => `
               <button type="button" class="chip-btn ${state.coffeeIslandFilter === isl ? 'active' : ''}" onclick="MeridianApp.setCoffeeIslandFilter('${isl}')">
-                ${isl === 'ALL' ? 'Semua 5 Pulau' : 'Pulau ' + isl}
+                ${isl === 'ALL' ? 'Semua Wilayah' : (isl === 'Internasional' ? 'Global / Impor' : 'Pulau ' + isl)}
               </button>`).join('')}
           </div>
-          <input type="text" class="input" style="max-width:280px;" value="${esc(state.coffeeSearch)}" placeholder="Cari kopi (Gayo, Curup, Wamena...)" oninput="MeridianApp.handleCoffeeSearch(this.value)">
+          <input type="text" class="input" style="max-width:300px;" value="${esc(state.coffeeSearch)}" placeholder="Cari komoditas, kategori, atau daerah..." oninput="MeridianApp.handleCoffeeSearch(this.value)">
         </div>
 
         ${state.exportProducts.length === 0
-          ? `<div class="empty-box"><div class="empty-title">Komoditas Kopi Tidak Ditemukan</div><div class="empty-desc">Coba pilih pulau lain atau hapus kata pencarian.</div></div>`
+          ? `<div class="empty-box"><div class="empty-title">Komoditas Tidak Ditemukan</div><div class="empty-desc">Coba pilih wilayah lain atau hapus kata pencarian.</div></div>`
           : `<div class="coffee-grid">
               ${state.exportProducts.map(p => `
                 <div class="surface-card coffee-card card-hover">
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                      <span class="badge badge-sky">Pulau ${esc(p.island)}</span>
+                      <span class="badge badge-sky">${esc(p.island === 'Internasional' ? 'Global / Impor' : 'Pulau ' + p.island)}</span>
                       <span class="badge badge-neutral">${esc(p.bean_type)}</span>
                     </div>
                     <div class="coffee-title">${esc(p.name)}</div>
@@ -1666,10 +2578,10 @@ window.MeridianApp = (function () {
                       ${p.altitude_mdpl ? `<span>&middot; ${esc(p.altitude_mdpl)}</span>` : ''}
                     </div>
                     <div style="font-size:13px;color:var(--ink-2);margin-bottom:8px;">
-                      <strong>Cita Rasa:</strong> ${esc(p.tasting_notes || 'Khas daerah asal')}
+                      <strong>Spesifikasi:</strong> ${esc(p.tasting_notes || p.description || 'Standar ekspor/impor terverifikasi')}
                     </div>
                     <div class="muted-sm" style="margin-bottom:10px;">
-                      Proses: ${esc(p.process_method || 'Standar Ekspor')} &middot; Pasokan: ${esc(p.supply_capacity || 'Tersedia')} &middot; Muat: <strong>${esc(p.origin_location?.code || '—')}</strong>
+                      Mutu: ${esc(p.process_method || 'Standar Ekspor/Impor')} &middot; Pasokan: ${esc(p.supply_capacity || 'Tersedia')} &middot; Hub: <strong>${esc(p.origin_location?.code || '—')}</strong>
                     </div>
                   </div>
 
@@ -1694,14 +2606,31 @@ window.MeridianApp = (function () {
       `;
     } else if (state.buyerTab === 'orders') {
       const bal = state.wallet.balance_usd ?? state.user?.wallet_balance_usd ?? 0;
-      const needDeposit = state.shipments.filter(s => s.escrow && s.escrow.status === 'PENDING_DEPOSIT').length;
+      const myBuyerCode = formatMemberCode(state.user);
+      const pendingPayList = state.shipments.filter(s => s.escrow && s.escrow.status === 'PENDING_DEPOSIT');
+      const readyDocsList = state.shipments.filter(s => isReleaseDocReady(s));
+      const needDeposit = pendingPayList.length;
       const inTransit = state.shipments.filter(s => !['DELIVERED', 'CANCELLED'].includes(s.status)).length;
       main.innerHTML = `
+        <div class="member-id-banner">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-size:12px;font-weight:800;color:#7dd3fc;letter-spacing:0.05em;">KODE ID BUYER RESMI ANDA</span>
+              <span class="member-id-code-pill">${esc(myBuyerCode)}</span>
+            </div>
+            <div class="muted-sm">Berikan kode <strong>${esc(myBuyerCode)}</strong> kepada Pengirim (Shipper) saat sepakat di Chat agar pengiriman &amp; surat pelabuhan terhubung langsung ke akun Anda.</div>
+          </div>
+          <div class="btn-group" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-soft-primary" onclick="MeridianApp.copyMyMemberId()">Salin ID Buyer (${esc(myBuyerCode)})</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.setBuyerTab('documents')">Surat Pengambilan Pelabuhan (${readyDocsList.length})</button>
+          </div>
+        </div>
+
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label">Saldo Dompet Tersedia</div>
             <div class="kpi-val" style="color:var(--ok);">${fmtMoney(bal)}</div>
-            <div class="kpi-sub"><a class="text-link" onclick="MeridianApp.toggleUtilityDrawer('wallet')">+ Top Up saldo simulasi</a></div>
+            <div class="kpi-sub"><a class="text-link" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'topup')">+ Top Up saldo via QRIS &rarr;</a></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Menunggu Setor Jaminan</div>
@@ -1714,12 +2643,123 @@ window.MeridianApp = (function () {
             <div class="kpi-sub">Terpantau dari truk, kapal hingga pesawat</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Pesanan Selesai</div>
-            <div class="kpi-val">${state.shipments.filter(s => s.status === 'DELIVERED').length}</div>
-            <div class="kpi-sub">Diterima &amp; dana sudah dicairkan</div>
+            <div class="kpi-label">Surat Pelabuhan Siap Unduh</div>
+            <div class="kpi-val" style="color:#6ee7b7;">${readyDocsList.length}</div>
+            <div class="kpi-sub"><a class="text-link" onclick="MeridianApp.setBuyerTab('documents')">Buka pusat unduhan D/O &rarr;</a></div>
           </div>
         </div>
+
+        ${pendingPayList.length > 0 ? `
+          <div class="surface-card card-pad" style="margin-bottom:18px;border-color:rgba(56,189,248,0.45);background:rgba(14,42,82,0.42);">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <div>
+                <div class="section-title" style="color:#7dd3fc;">Tagihan Rekening Jaminan (Escrow) Siap Dibayar (${pendingPayList.length})</div>
+                <div class="muted-sm">Dana Anda ditahan aman di Rekening Jaminan Meridian dan baru dicairkan ke Pengirim setelah Anda mengonfirmasi barang tiba sesuai kondisi.</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.toggleUtilityDrawer('wallet')">Kelola Saldo Dompet (${fmtMoney(bal)})</button>
+            </div>
+            ${pendingPayList.map(s => `
+              <div style="padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:rgba(6,14,29,0.55);">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="mono" style="font-weight:800;color:var(--primary);">${esc(s.tracking_number)}</span>
+                    ${statusBadge(s.status, s.is_delayed)}
+                    ${modeBadge(s.transport_mode || s.carrier?.transport_mode)}
+                  </div>
+                  <div style="font-weight:700;margin-top:4px;">${esc(s.cargo_description)} &middot; <span class="mono" style="color:var(--warn);">${fmtMoney(s.escrow.amount_usd)}</span></div>
+                  <div class="muted-sm">Pengirim: ${esc(s.customer?.name || 'Pengirim')} &middot; Rute: ${esc(s.origin_location?.code || '—')} &rarr; ${esc(s.destination_location?.code || '—')}</div>
+                </div>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.openShipmentDetailModal(${s.id})">Cek Detail</button>
+                  <button type="button" class="btn btn-primary" onclick="MeridianApp.openEscrowPaymentModal(${s.id})">Bayar Jaminan (${fmtMoney(s.escrow.amount_usd)})</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>` : ''}
+
         ${renderShipmentsFullTable('buyer', 'Daftar Pengiriman & Rekening Jaminan Anda')}
+      `;
+    } else if (state.buyerTab === 'documents') {
+      const myBuyerCode = formatMemberCode(state.user);
+      const readyCount = state.shipments.filter(s => isReleaseDocReady(s)).length;
+      main.innerHTML = `
+        <div class="surface-card card-pad" style="margin-bottom:18px;border-color:rgba(125,211,252,0.38);">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;">
+            <div style="max-width:780px;">
+              <div style="font-size:11.5px;font-weight:800;letter-spacing:0.08em;color:#7dd3fc;margin-bottom:4px;">PUSAT DOKUMEN RESMI TERMINAL PELABUHAN &amp; BANDARA (DELIVERY ORDER &amp; TELEX RELEASE)</div>
+              <div class="section-title" style="font-size:18px;margin-bottom:6px;">Tempat Pengunduhan Surat Pengambilan Barang di Pelabuhan</div>
+              <div class="muted-sm" style="line-height:1.55;">
+                Unduh atau cetak <strong>Surat Perintah Penyerahan Barang (Delivery Order / D.O.) &amp; Electronic Telex Release B/L</strong> berstandar A4 di bawah ini untuk diserahkan kepada petugas Loket Terminal Petikemas Lini 1 / Gudang Kargo Bandara &amp; Bea Cukai saat mengeluarkan barang Anda. Setiap surat dilengkapi <strong>Kode QR Verifikasi Otoritas Pelabuhan</strong>, nomor segel fisik, dan stempel pengesahan kliring Meridian.
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div class="member-id-code-pill">${esc(myBuyerCode)}</div>
+              <div class="muted-sm" style="margin-top:5px;"><strong>${readyCount}</strong> dari ${state.shipments.length} surat siap diunduh</div>
+            </div>
+          </div>
+        </div>
+
+        ${state.shipments.length === 0
+          ? `<div class="empty-box">
+               <div class="empty-title">Belum Ada Dokumen Pengambilan Barang</div>
+               <div class="empty-desc">Saat pesanan ekspor/impor Anda tercatat menggunakan ID Buyer <strong>${esc(myBuyerCode)}</strong> dan jaminan diamankan, surat pengambilan resmi pelabuhan akan otomatis tersedia di halaman ini untuk diunduh.</div>
+             </div>`
+          : `<div class="port-doc-grid">
+               ${state.shipments.map(s => {
+                 const ready = isReleaseDocReady(s);
+                 const isAir = (s.transport_mode || s.carrier?.transport_mode) === 'AIR';
+                 const doCode = `DO-MRD-${String(s.id).padStart(4, '0')}`;
+                 const docNum = s.release_document_number || (ready ? `${isAir ? 'AWB' : 'EBL'}-TERVERIFIKASI` : 'TERKUNCI');
+                 const docUrl = `/shipments/${s.id}/release-document`;
+                 return `
+                   <div class="surface-card port-doc-card ${ready ? 'is-ready' : 'is-locked'}">
+                     <div>
+                       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                         <span class="badge ${ready ? 'badge-ok' : 'badge-warn'}">
+                           ${ready ? '&#10003; SAH &amp; SIAP DIUNDUH (GATE-OUT AUTHORIZED)' : '&#128274; MENUNGGU SETORAN REKENING JAMINAN'}
+                         </span>
+                         ${modeBadge(s.transport_mode || s.carrier?.transport_mode)}
+                       </div>
+
+                       <div style="font-size:16px;font-weight:800;color:#ffffff;margin-bottom:4px;">
+                         ${isAir ? 'Surat Pengambilan Kargo Bandara (Air Release Order &amp; e-AWB)' : 'Surat Perintah Penyerahan Barang Pelabuhan (D/O &amp; Telex e-B/L)'}
+                       </div>
+                       <div class="mono" style="font-size:12.5px;color:#7dd3fc;margin-bottom:12px;">
+                         No. D/O: <strong>${esc(doCode)}</strong> &middot; Dokumen: <strong>${esc(docNum)}</strong> &middot; Resi: <strong>${esc(s.tracking_number)}</strong>
+                       </div>
+
+                       <div style="padding:12px 14px;border-radius:12px;background:rgba(6,15,32,0.55);border:1px solid var(--border);font-size:12.8px;line-height:1.55;">
+                         <div><strong>Muatan Sah:</strong> ${esc(s.cargo_description)} (${Number(s.weight_kg || 0).toLocaleString('id-ID')} kg)</div>
+                         <div><strong>Kontainer &amp; Segel:</strong> <span class="mono">${esc(s.container_number || 'Kargo Umum')}</span> &middot; Segel: <span class="mono" style="color:#6ee7b7;">${esc(s.seal_number || 'Terverifikasi')}</span></div>
+                         <div><strong>Terminal Pengambilan (POD):</strong> <span class="mono">${esc(s.destination_location?.code || '—')}</span> &middot; <strong>${esc(s.destination_location?.name || 'Pelabuhan Tujuan')}</strong></div>
+                         <div><strong>Pengangkut:</strong> ${esc(s.carrier?.name || 'Mitra Pelayaran/Udara')} &middot; Pengirim: ${esc(s.customer?.company_name || s.customer?.name || '—')}</div>
+                       </div>
+                     </div>
+
+                     <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px;">
+                       ${ready
+                         ? `
+                           <a href="${docUrl}?download=1" class="btn btn-ok btn-sm" style="text-decoration:none;flex:1;justify-content:center;gap:6px;">
+                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                             Unduh File Surat (.HTML)
+                           </a>
+                           <a href="${docUrl}?print=1" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none;flex:1;justify-content:center;gap:6px;">
+                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                             Cetak / Simpan PDF (A4)
+                           </a>
+                           <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.openReleaseDocModal(${s.id})">
+                             Pratinjau
+                           </button>
+                         `
+                         : `
+                           <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;" onclick="MeridianApp.openEscrowPaymentModal(${s.id})">
+                             Bayar Rekening Jaminan (${fmtMoney(s.escrow?.amount_usd || 0)}) agar Surat Terbuka
+                           </button>
+                         `}
+                     </div>
+                   </div>`;
+               }).join('')}
+             </div>`}
       `;
     } else if (state.buyerTab === 'chat') {
       main.innerHTML = renderChatWorkspaceHtml();
@@ -1732,17 +2772,57 @@ window.MeridianApp = (function () {
      SHARED FULL-WIDTH SHIPMENTS TABLE + DETAIL INSPECTOR
      ======================================================================== */
   function renderShipmentsFullTable(role, title) {
+    const hasActiveFilter = Boolean(
+      state.searchQuery.trim() || state.filterStatus || state.filterCarrier || state.filterOrigin || state.filterDest || state.filterDelayed !== '' || state.sortOption !== 'created_at:desc'
+    );
+    const totalCount = state.shipmentMeta?.total ?? state.shipments.length;
+    const curPage = state.shipmentMeta?.current_page || 1;
+    const lastPage = state.shipmentMeta?.last_page || 1;
+
     return `
       <div class="surface-card table-card">
-        <div class="card-pad" style="padding-bottom:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center;">
-          <div class="section-title">${esc(title)} (${state.shipments.length})</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input type="text" class="input" style="width:260px;" value="${esc(state.searchQuery)}" placeholder="Cari resi, kontainer, komoditas..." oninput="MeridianApp.handleSearchInput(this.value)">
+        <div class="card-pad" style="padding-bottom:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center;">
+          <div class="section-title">${esc(title)} (${totalCount})</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" class="input" style="width:240px;" value="${esc(state.searchQuery)}" placeholder="Cari resi, kontainer, komoditas..." oninput="MeridianApp.handleSearchInput(this.value)">
+            ${hasActiveFilter ? `<button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.resetShipmentFilters()">Reset Filter</button>` : ''}
             ${role === 'operator' ? `<button type="button" class="btn btn-primary btn-sm" onclick="MeridianApp.setOperatorTab('create')">+ Input Barang Baru</button>` : ''}
+            ${role === 'shipper' ? `<button type="button" class="btn btn-primary btn-sm" onclick="MeridianApp.openCreatePickupModal()">+ Buat Pengiriman Baru</button>` : ''}
+            ${role === 'buyer' ? `<button type="button" class="btn btn-soft-primary btn-sm" onclick="MeridianApp.setBuyerTab('documents')">Pusat Unduh Surat Pelabuhan</button>` : ''}
           </div>
         </div>
+
+        <div class="shipment-filter-bar">
+          <select class="select" aria-label="Filter Status" onchange="MeridianApp.handleShipmentFilterChange('filterStatus', this.value)">
+            <option value="">Semua Status</option>
+            ${Object.entries(STATUS_ID).map(([k, v]) => `<option value="${k}" ${state.filterStatus === k ? 'selected' : ''}>${esc(v.text)}</option>`).join('')}
+          </select>
+          <select class="select" aria-label="Filter Armada" onchange="MeridianApp.handleShipmentFilterChange('filterCarrier', this.value)">
+            <option value="">Semua Armada Mitra</option>
+            ${state.carriers.map(c => `<option value="${c.id}" ${String(state.filterCarrier) === String(c.id) ? 'selected' : ''}>[${c.code}] ${esc(c.name)}</option>`).join('')}
+          </select>
+          <select class="select" aria-label="Filter Pelabuhan Asal" onchange="MeridianApp.handleShipmentFilterChange('filterOrigin', this.value)">
+            <option value="">Semua Pelabuhan Asal</option>
+            ${state.locations.map(l => `<option value="${l.id}" ${String(state.filterOrigin) === String(l.id) ? 'selected' : ''}>${esc(l.code)} &middot; ${esc(l.name)}</option>`).join('')}
+          </select>
+          <select class="select" aria-label="Filter Pelabuhan Tujuan" onchange="MeridianApp.handleShipmentFilterChange('filterDest', this.value)">
+            <option value="">Semua Pelabuhan Tujuan</option>
+            ${state.locations.map(l => `<option value="${l.id}" ${String(state.filterDest) === String(l.id) ? 'selected' : ''}>${esc(l.code)} &middot; ${esc(l.name)}</option>`).join('')}
+          </select>
+          <select class="select" aria-label="Filter Keterlambatan" onchange="MeridianApp.handleShipmentFilterChange('filterDelayed', this.value)">
+            <option value="" ${state.filterDelayed === '' ? 'selected' : ''}>Semua Ketepatan Waktu</option>
+            <option value="true" ${state.filterDelayed === 'true' ? 'selected' : ''}>Hanya Terlambat (Delayed)</option>
+            <option value="false" ${state.filterDelayed === 'false' ? 'selected' : ''}>Tepat Waktu (On-Time)</option>
+          </select>
+          <select class="select" aria-label="Urutkan Data" onchange="MeridianApp.handleShipmentFilterChange('sortOption', this.value)">
+            <option value="created_at:desc" ${state.sortOption === 'created_at:desc' ? 'selected' : ''}>Urutkan: Terbaru</option>
+            <option value="created_at:asc" ${state.sortOption === 'created_at:asc' ? 'selected' : ''}>Urutkan: Terlama</option>
+            <option value="calculated_eta:asc" ${state.sortOption === 'calculated_eta:asc' ? 'selected' : ''}>ETA Tiba Terdekat</option>
+            <option value="weight_kg:desc" ${state.sortOption === 'weight_kg:desc' ? 'selected' : ''}>Berat Kargo Terbesar</option>
+          </select>
+        </div>
         ${state.shipments.length === 0
-          ? `<div style="padding:28px 20px;text-align:center;">
+          ? `<div style="padding:18px 16px;text-align:center;">
                <div class="empty-title">Belum Ada Data Pengiriman</div>
                <div class="empty-desc">Data pengiriman saat ini bersih (0) agar Anda bisa mengisi sendiri dari awal saat latihan atau presentasi demo.</div>
              </div>`
@@ -1764,8 +2844,9 @@ window.MeridianApp = (function () {
                     const needsShipperOk = role === 'shipper' && ['CREATED', 'BOOKED'].includes(s.status);
                     const needsBuyerPay = role === 'buyer' && s.escrow && s.escrow.status === 'PENDING_DEPOSIT';
                     const canBuyerReceive = role === 'buyer' && s.status !== 'DELIVERED' && s.status !== 'CREATED';
+                    const isSelectedRow = state.selectedShipment && state.selectedShipment.id === s.id;
                     return `
-                      <tr>
+                      <tr class="shipment-row-clickable ${isSelectedRow ? 'shipment-row-active' : ''}" onclick="MeridianApp.focusShipmentOnGlobe(${s.id})" title="Klik untuk menampilkan garis rute perjalanan di Bola Dunia">
                         <td>
                           <div class="mono" style="font-weight:800;color:var(--primary);">${esc(s.tracking_number)}</div>
                           <div class="mono muted-sm">${esc(s.container_number || 'Non-Kontainer')} ${s.seal_number ? '· ' + esc(s.seal_number) : ''}</div>
@@ -1789,12 +2870,13 @@ window.MeridianApp = (function () {
                           ${escrowBadge(s.escrow)}
                           ${s.escrow ? `<div class="mono" style="font-weight:700;font-size:12.5px;margin-top:4px;">${fmtMoney(s.escrow.amount_usd)}</div>` : ''}
                         </td>
-                        <td>
+                        <td onclick="event.stopPropagation()">
                           <div class="btn-group" style="flex-wrap:wrap;">
                             <button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.openShipmentDetailModal(${s.id})">Detail</button>
-                            <button type="button" class="btn btn-sm btn-soft-primary" onclick="MeridianApp.openMapModal(${s.id})">Peta 3D</button>
+                            <button type="button" class="btn btn-sm ${isSelectedRow ? 'btn-primary' : 'btn-soft-primary'}" onclick="MeridianApp.focusShipmentOnGlobe(${s.id})">${isSelectedRow ? 'Tutup Rute' : 'Lacak Rute'}</button>
+                            ${role === 'buyer' && isReleaseDocReady(s) ? `<button type="button" class="btn btn-sm btn-ok" onclick="MeridianApp.openReleaseDocModal(${s.id})">Surat Pelabuhan</button>` : ''}
                             ${needsShipperOk ? `<button type="button" class="btn btn-sm btn-ok" onclick="MeridianApp.handleShipperConfirm(${s.id})">Setujui Data</button>` : ''}
-                            ${needsBuyerPay ? `<button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.handleEscrowDeposit(${s.id})">Setor Jaminan</button>` : ''}
+                            ${needsBuyerPay ? `<button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.openEscrowPaymentModal(${s.id})">Bayar Jaminan</button>` : ''}
                             ${canBuyerReceive ? `<button type="button" class="btn btn-sm btn-ok" onclick="MeridianApp.handleBuyerConfirm(${s.id})">Barang Diterima</button>` : ''}
                           </div>
                         </td>
@@ -1802,6 +2884,13 @@ window.MeridianApp = (function () {
                   }).join('')}
                 </tbody>
               </table>
+            </div>
+            <div class="pagination-bar">
+              <span>Menampilkan <strong>${state.shipments.length}</strong> dari <strong>${totalCount}</strong> pengiriman &middot; Halaman <strong>${curPage}</strong> dari <strong>${lastPage}</strong></span>
+              <div class="btn-group">
+                <button type="button" class="btn btn-sm btn-outline" ${curPage <= 1 ? 'disabled' : ''} onclick="MeridianApp.goToShipmentPage(${curPage - 1})">&larr; Sebelumnya</button>
+                <button type="button" class="btn btn-sm btn-outline" ${curPage >= lastPage ? 'disabled' : ''} onclick="MeridianApp.goToShipmentPage(${curPage + 1})">Berikutnya &rarr;</button>
+              </div>
             </div>`}
       </div>
     `;
@@ -1819,8 +2908,12 @@ window.MeridianApp = (function () {
     return `
       <div class="chat-layout">
         <div class="surface-card chat-sidebar">
-          <div style="padding:14px;border-bottom:1px solid var(--border);font-weight:800;font-size:14px;">
-            Daftar Kontak &amp; Percakapan
+          <div style="padding:12px 14px;border-bottom:1px solid var(--border);">
+            <div style="font-weight:800;font-size:14px;margin-bottom:8px;">Daftar Kontak &amp; Percakapan</div>
+            <form style="display:flex;gap:6px;" onsubmit="MeridianApp.startChatByCode(event)">
+              <input id="chat-lookup-code" class="input mono" style="padding:6px 10px;font-size:12px;" placeholder="Cari ID (MRD-BYR-0005)...">
+              <button type="submit" class="btn btn-sm btn-soft-primary">Hubungi</button>
+            </form>
           </div>
           <div class="chat-list">
             ${state.chatThreads.length > 0 ? `<div style="padding:8px 14px;font-size:11px;font-weight:700;color:var(--ink-3);background:var(--bg-subtle);">PERCAKAPAN TERBARU</div>` : ''}
@@ -1838,7 +2931,7 @@ window.MeridianApp = (function () {
               <div class="chat-peer-row ${state.activeChatPeerId === c.id ? 'active' : ''}" onclick="MeridianApp.selectChatPeer(${c.id})">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <strong style="font-size:13px;">${esc(c.name)}</strong>
-                  <span class="badge ${c.role === 'operator' ? 'badge-sky' : (c.role === 'admin' ? 'badge-indigo' : 'badge-neutral')}">${esc(ROLE_ID[c.role] || c.role)}</span>
+                  ${userRoleBadge(c)}
                 </div>
                 <div class="muted-sm">${esc(c.branch_location?.name || c.company_name || c.city || c.email)}</div>
               </div>`).join('')}
@@ -1848,12 +2941,21 @@ window.MeridianApp = (function () {
         <div class="surface-card chat-window">
           ${activePeer
             ? `
-              <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
                 <div>
-                  <div style="font-weight:800;font-size:14.5px;">${esc(activePeer.name)} ${activePeer.is_verified ? '<span class="verified-badge">Terverifikasi</span>' : ''}</div>
-                  <div class="muted-sm">${esc(ROLE_ID[activePeer.role] || activePeer.role)} &middot; ${esc(activePeer.company_name || activePeer.city || '')} &middot; Telp: ${esc(activePeer.phone || '—')}</div>
+                  <div style="font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span>${esc(activePeer.name)}</span>
+                    <span class="mono badge badge-sky" style="cursor:pointer;" onclick="MeridianApp.copyMemberCode('${esc(formatMemberCode(activePeer))}')" title="Klik untuk menyalin ID">${esc(formatMemberCode(activePeer))}</span>
+                    ${activePeer.is_verified ? '<span class="verified-badge">Terverifikasi</span>' : ''}
+                  </div>
+                  <div class="muted-sm">${esc(formatUserRole(activePeer))} &middot; ${esc(activePeer.company_name || activePeer.city || '')} &middot; Telp: ${esc(activePeer.phone || '—')}</div>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.openUserProfileModal(${activePeer.id})">Lihat Profil Lengkap</button>
+                <div class="btn-group" style="flex-wrap:wrap;">
+                  ${state.page === 'shipper' && getUserCustomerType(activePeer) === 'buyer'
+                    ? `<button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.openCreatePickupForPeer(${activePeer.id})">+ Buat Pengiriman ke Buyer Ini</button>`
+                    : ''}
+                  <button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.openUserProfileModal(${activePeer.id})">Lihat Profil Lengkap</button>
+                </div>
               </div>
               <div class="chat-messages" id="chat-messages-box">
                 ${state.chatMessages.length === 0
@@ -1883,16 +2985,32 @@ window.MeridianApp = (function () {
      ======================================================================== */
   function renderProfileEditorHtml() {
     const u = state.user || {};
+    const myCode = formatMemberCode(u);
+    const myLbl = formatMemberIdLabel(u);
     return `
       <div class="surface-card card-pad" style="max-width:860px;">
+        <div class="member-id-banner" style="margin-bottom:18px;">
+          <div>
+            <div style="font-size:11.5px;font-weight:800;color:#7dd3fc;letter-spacing:0.05em;">KODE IDENTITAS RESMI AKUN (${esc(myLbl.toUpperCase())})</div>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:5px;flex-wrap:wrap;">
+              <span class="member-id-code-pill">${esc(myCode)}</span>
+              <span class="muted-sm">Gunakan kode unik ini saat bertransaksi dengan mitra di Meridian.</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.copyMyMemberId()">Salin ${esc(myLbl)}</button>
+        </div>
+
         <div class="section-bar">
           <div>
             <div class="section-title">Profil &amp; Kelengkapan Identitas Akun</div>
             <div class="muted-sm">Identitas ini ditampilkan kepada Admin, Pembeli, Pengirim, dan Operator cabang untuk membangun kepercayaan transaksi.</div>
           </div>
-          ${u.is_verified
-            ? '<span class="verified-badge" style="font-size:12.5px;padding:5px 12px;">Identitas Terverifikasi Admin</span>'
-            : '<span class="badge badge-warn" style="font-size:12.5px;padding:5px 12px;">Menunggu Verifikasi Admin</span>'}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${userRoleBadge(u)}
+            ${u.is_verified
+              ? '<span class="verified-badge" style="font-size:12.5px;padding:5px 12px;">Identitas Terverifikasi Admin</span>'
+              : '<span class="badge badge-warn" style="font-size:12.5px;padding:5px 12px;">Menunggu Verifikasi Admin</span>'}
+          </div>
         </div>
 
         <form onsubmit="MeridianApp.handleSaveProfile(event)">
@@ -1945,7 +3063,7 @@ window.MeridianApp = (function () {
               <div class="btn-group">
                 ${statusBadge(s.status, s.is_delayed)}
                 ${modeBadge(s.transport_mode || s.carrier?.transport_mode)}
-                <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.openMapModal(${s.id})">Lihat Peta Rute 3D</button>
+                <button type="button" class="btn btn-sm btn-soft-primary" onclick="MeridianApp.focusShipmentOnGlobe(${s.id}, false)">Fokus Rute di Bola Dunia</button>
               </div>
             </div>
 
@@ -1982,7 +3100,16 @@ window.MeridianApp = (function () {
      MODALS: DETAIL SHIPMENT, BUAT PENGIRIMAN (SHIPPER), PROFIL, SURAT RILIS,
      KALKULATOR KAPAL VS PESAWAT, BANTUAN ADMIN & PETA 3D MULTIMODA
      ======================================================================== */
+  let qrisCountdownInterval = null;
+  function stopQrisCountdown() {
+    if (qrisCountdownInterval) {
+      clearInterval(qrisCountdownInterval);
+      qrisCountdownInterval = null;
+    }
+  }
+
   function openModal(title, sub, bodyHtml) {
+    stopQrisCountdown();
     document.getElementById('app-modal-title').textContent = title;
     document.getElementById('app-modal-sub').textContent = sub || '';
     document.getElementById('app-modal-body').innerHTML = bodyHtml;
@@ -1990,6 +3117,7 @@ window.MeridianApp = (function () {
   }
 
   function closeModal() {
+    stopQrisCountdown();
     document.getElementById('app-modal-overlay')?.classList.add('hidden');
   }
 
@@ -2055,7 +3183,29 @@ window.MeridianApp = (function () {
               </div>`).join('')}
           </div>` : ''}
 
-        <div style="font-weight:700;margin-bottom:8px;">Riwayat Perjalanan (${(s.tracking_events || []).length})</div>
+        <div style="font-weight:700;margin-bottom:8px;">Rute &amp; Daftar Titik Transit Lengkap</div>
+        <div style="margin-bottom:16px;padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);">
+          ${renderTransitStopsHtml(s, false)}
+        </div>
+
+        ${state.demoToolsEnabled && state.user && !['DELIVERED', 'CANCELLED'].includes(s.status) ? `
+          <div class="ws-timetravel-box" style="margin-bottom:16px;">
+            <div>
+              <strong style="font-size:12.5px;color:#7dd3fc;">Simulasi Lompat Hari</strong>
+              <div class="muted-sm" style="font-size:11px;">Panah kiri: Kemarin &middot; Panah kanan: Besok</div>
+            </div>
+            <div class="ws-timetravel-arrows">
+              <button type="button" class="btn btn-outline ws-arrow-btn" onclick="MeridianApp.runTimeTravel(-24, ${s.id}, true)" title="Kemarin (-1 Hari)" aria-label="Kemarin (-1 Hari)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <span class="ws-day-pill">${s.simulated_days_elapsed > 0 ? `Hari +${s.simulated_days_elapsed}` : 'Hari Ini'}</span>
+              <button type="button" class="btn btn-primary ws-arrow-btn" onclick="MeridianApp.runTimeTravel(24, ${s.id}, true)" title="Besok (+1 Hari)" aria-label="Besok (+1 Hari)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+          </div>` : ''}
+
+        <div style="font-weight:700;margin-bottom:8px;">Riwayat Checkpoint Operator (${(s.tracking_events || []).length})</div>
         <div class="timeline" style="margin-bottom:14px;">
           ${(s.tracking_events || []).length === 0
             ? `<div class="muted-sm">Belum ada catatan titik perjalanan.</div>`
@@ -2069,7 +3219,7 @@ window.MeridianApp = (function () {
 
         <div class="btn-group" style="flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);">
           ${role === 'shipper' && ['CREATED', 'BOOKED'].includes(s.status) ? `<button type="button" class="btn btn-ok" onclick="MeridianApp.handleShipperConfirm(${s.id}); MeridianApp.closeModal();">Setujui &amp; Konfirmasi Data Operator</button>` : ''}
-          ${role === 'buyer' && s.escrow?.status === 'PENDING_DEPOSIT' ? `<button type="button" class="btn btn-primary" onclick="MeridianApp.handleEscrowDeposit(${s.id}); MeridianApp.closeModal();">Setor ke Rekening Jaminan (${fmtMoney(s.escrow.amount_usd)})</button>` : ''}
+          ${role === 'buyer' && s.escrow?.status === 'PENDING_DEPOSIT' ? `<button type="button" class="btn btn-primary" onclick="MeridianApp.openEscrowPaymentModal(${s.id});">Bayar Rekening Jaminan (${fmtMoney(s.escrow.amount_usd)})</button>` : ''}
           ${role === 'buyer' && s.status !== 'DELIVERED' && s.status !== 'CREATED' ? `<button type="button" class="btn btn-ok" onclick="MeridianApp.handleBuyerConfirm(${s.id}); MeridianApp.closeModal();">Konfirmasi Barang Diterima (Cairkan Dana)</button>` : ''}
           ${role === 'buyer' && s.escrow && ['HELD_IN_ESCROW', 'FROZEN_ON_EXCEPTION'].includes(s.escrow.status) ? `<button type="button" class="btn btn-danger-soft" onclick="MeridianApp.handleEscrowDispute(${s.id})">Ajukan Sengketa ke Admin</button>` : ''}
           ${role === 'admin' ? `<button type="button" class="btn btn-danger-soft" onclick="MeridianApp.handleAdminDeleteShipment(${s.id})">Hapus Pengiriman</button>` : ''}
@@ -2082,46 +3232,66 @@ window.MeridianApp = (function () {
   }
 
   /* Shipper "Buat Pengiriman" Modal -> Calls Branch Operator */
-  function openCreatePickupModal() {
-    const buyers = state.customers.filter(c => c.id !== state.user?.id);
+  function openCreatePickupModal(preselectBranchId = null, prefillBuyer = null) {
     const idLocs = state.locations.filter(l => l.island !== 'Internasional');
     const worldLocs = state.locations.filter(l => l.island === 'Internasional');
-    const defaultBuyer = buyers.find(b => (b.email || '').includes('buyer')) || buyers[0];
-    const defaultBranch = idLocs.find(l => l.code === 'IDBLW') || idLocs[0];
+    const defaultBranch = (preselectBranchId ? state.locations.find(l => l.id === Number(preselectBranchId)) : null)
+      || idLocs.find(l => l.code === 'IDBLW') || idLocs[0];
     const defaultDest = worldLocs.find(l => l.code === 'USLAX') || worldLocs[0];
+
+    // Only show quick-fill chips for Buyers this Shipper has ACTUALLY chatted with in their own Chat inbox!
+    const recentChatBuyers = (state.chatThreads || [])
+      .map(t => t.peer)
+      .filter(p => p && p.id !== state.user?.id && getUserCustomerType(p) === 'buyer')
+      .slice(0, 4);
+
+    const initialBuyer = prefillBuyer && prefillBuyer.id ? prefillBuyer : null;
+    const initialBuyerCode = initialBuyer ? formatMemberCode(initialBuyer) : '';
 
     const body = `
       <div class="alert-box alert-info">
-        <strong>Aturan Anti-Penipuan:</strong> Anda cukup memanggil <strong>Operator Cabang</strong> di sini. Petugas akan datang ke lokasi Anda menggunakan mobil/truk kami untuk memeriksa fisik barang dan menginput manifest resminya.
+        <strong>Aturan Anti-Penipuan &amp; Privasi ID Buyer:</strong> Masukkan <strong>Kode ID Buyer</strong> resmi hasil kesepakatan Anda di Obrolan (Chat). Operator cabang akan datang menggunakan armada truk kami untuk memeriksa fisik barang dan menginput manifest resmi.
       </div>
       <form onsubmit="MeridianApp.handleCreatePickupSubmit(event)">
-        <div class="form-grid-2">
+        <div class="form-grid-2" style="align-items:start;">
           <div class="field">
-            <label>Pembeli (Buyer) Hasil Deal Chat <span class="req">*</span></label>
-            <select id="pk-buyer" class="select" required>
-              ${buyers.map(b => `<option value="${b.id}" ${defaultBuyer && b.id === defaultBuyer.id ? 'selected' : ''}>${esc(b.name)} (${esc(b.country || 'Luar Negeri')})</option>`).join('')}
-            </select>
+            <label>Kode ID Pembeli (ID Buyer Hasil Deal Chat) <span class="req">*</span></label>
+            <input type="hidden" id="pk-buyer" value="${initialBuyer ? initialBuyer.id : ''}">
+            <div class="member-lookup-row">
+              <input id="pk-buyer-code" class="input mono" required value="${esc(initialBuyerCode)}" placeholder="Ketik ID Buyer, cth: MRD-BYR-0005" autocomplete="off" oninput="MeridianApp.lookupMemberInput('pk-buyer', 'buyer', false)">
+              <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.lookupMemberInput('pk-buyer', 'buyer', true)">Cek ID</button>
+            </div>
+            ${recentChatBuyers.length > 0 ? `
+              <div class="member-chat-chips">
+                <span class="muted-sm" style="font-size:11px;">Riwayat Chat Anda:</span>
+                ${recentChatBuyers.map(b => {
+                  const bCode = formatMemberCode(b);
+                  return `<button type="button" class="member-quick-chip" onclick="MeridianApp.selectMemberQuickChip('pk-buyer', '${esc(bCode)}', 'buyer')">${esc(bCode)} &middot; ${esc(b.name)}</button>`;
+                }).join('')}
+              </div>` : ''}
+            <div id="pk-buyer-preview">${renderMemberVerifiedCardHtml(initialBuyer, 'buyer')}</div>
           </div>
           <div class="field">
             <label>Nominal Jaminan Kesepakatan ($ USD)</label>
             <input id="pk-escrow" type="number" min="0" step="100" value="25000" class="input mono">
+            <span class="field-hint">Dana jaminan yang disepakati bersama Pembeli di Chat.</span>
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="field">
             <label>Kota / Daerah Lokasi Barang <span class="req">*</span></label>
-            <input id="pk-city" class="input" required value="${esc(state.user?.city || 'Lhokseumawe, Aceh')}" placeholder="Contoh: Lhokseumawe, Aceh / Curup, Bengkulu">
+            <input id="pk-city" class="input" required value="${esc(state.user?.city || 'Jakarta Utara')}" placeholder="Contoh: Jakarta / Surabaya / Jepara / Medan / Tokyo">
           </div>
           <div class="field">
             <label>Ringkasan Barang untuk Dicek <span class="req">*</span></label>
-            <input id="pk-commodity" class="input" required placeholder="Cth: Kopi Arabika Gayo Grade 1 (500 karung)">
+            <input id="pk-commodity" class="input" required placeholder="Cth: Suku Cadang Mesin Industri / Furnitur Jati / Kopi Arabika (50 Koli)">
           </div>
         </div>
 
         <div class="field">
           <label>Alamat Lengkap Lokasi Penjemputan Truk Operator <span class="req">*</span></label>
-          <textarea id="pk-address" class="textarea" rows="2" required placeholder="Nama jalan, gudang, patokan agar mobil cabang kami mudah menemukan lokasi">${esc(state.user?.address || 'Jl. Merdeka Barat No. 45, Lhokseumawe, Aceh')}</textarea>
+          <textarea id="pk-address" class="textarea" rows="2" required placeholder="Nama jalan, pabrik/gudang, patokan agar armada cabang mudah menemukan lokasi">${esc(state.user?.address || 'Kawasan Industri & Pergudangan Pelabuhan, Jakarta')}</textarea>
         </div>
 
         <div class="form-grid-2">
@@ -2141,15 +3311,25 @@ window.MeridianApp = (function () {
 
         <div class="form-grid-2">
           <div class="field">
-            <label>Pelabuhan / Bandara Cabang Pulau Terdekat <span class="req">*</span></label>
+            <label>Cabang / Pelabuhan / Bandara Asal Muat <span class="req">*</span></label>
             <select id="pk-branch" class="select" required>
-              ${idLocs.map(l => `<option value="${l.id}" ${defaultBranch && l.id === defaultBranch.id ? 'selected' : ''}>Pulau ${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
+              <optgroup label="Cabang 5 Pulau Indonesia">
+                ${idLocs.map(l => `<option value="${l.id}" ${defaultBranch && l.id === defaultBranch.id ? 'selected' : ''}>Pulau ${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
+              </optgroup>
+              <optgroup label="Hub Internasional (Untuk Jalur Impor)">
+                ${worldLocs.map(l => `<option value="${l.id}">${esc(l.country)} · ${esc(l.name)}</option>`).join('')}
+              </optgroup>
             </select>
           </div>
           <div class="field">
-            <label>Pelabuhan / Bandara Negara Tujuan</label>
+            <label>Pelabuhan / Bandara Tujuan Akhir</label>
             <select id="pk-dest" class="select">
-              ${worldLocs.map(l => `<option value="${l.id}" ${defaultDest && l.id === defaultDest.id ? 'selected' : ''}>${esc(l.country)} · ${esc(l.name)}</option>`).join('')}
+              <optgroup label="Hub Internasional (Ekspor)">
+                ${worldLocs.map(l => `<option value="${l.id}" ${defaultDest && l.id === defaultDest.id ? 'selected' : ''}>${esc(l.country)} · ${esc(l.name)}</option>`).join('')}
+              </optgroup>
+              <optgroup label="Cabang 5 Pulau Indonesia (Impor / Domestik)">
+                ${idLocs.map(l => `<option value="${l.id}">Pulau ${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
+              </optgroup>
             </select>
           </div>
         </div>
@@ -2182,12 +3362,12 @@ window.MeridianApp = (function () {
   function openRoutePlannerModal() {
     const body = `
       <div class="field">
-        <label>Dalam berapa hari Pembeli butuh kopi tiba di negara tujuan?</label>
+        <label>Dalam berapa hari kargo ekspor/impor harus tiba di lokasi tujuan?</label>
         <input id="calc-days" type="number" min="1" max="90" value="7" class="input mono" oninput="MeridianApp.updateRouteCalc(this.value)">
       </div>
       <div id="calc-result" class="alert-box alert-info">
         <strong>Rekomendasi Sistem: JALUR PESAWAT KARGO (Bandara Mitra)</strong><br>
-        Untuk target tiba &le; 7 hari (misal dari Lhokseumawe ke Amerika Serikat), mobil cabang kami mengantar ke Bandara Kualanamu (IDKNO) lalu terbang ke Bandara JFK / LAX dalam 3–6 hari.
+        Untuk target tiba &le; 7 hari (misal pengiriman ekspor/impor mendesak Indonesia &harr; Amerika/Asia/Eropa), armada darat kami mengantar ke Bandara Mitra terdekat lalu terbang ke Bandara Tujuan dalam 3–6 hari.
       </div>
       <div class="muted-sm">Anda tetap bebas mendiskusikan pilihan Kapal atau Pesawat dengan Pengirim lewat fitur Chat sebelum Pengirim menekan tombol <strong>Buat Pengiriman</strong>.</div>
     `;
@@ -2212,16 +3392,21 @@ window.MeridianApp = (function () {
     try {
       const res = await api(`/api/v1/users/${userId}/public-profile`);
       const u = res.data;
+      const uCode = formatMemberCode(u);
+      const uCodeLbl = formatMemberIdLabel(u);
       const body = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <div>
             <div style="font-size:17px;font-weight:800;">${esc(u.name)}</div>
             <div class="muted-sm">${esc(u.company_name || 'Perusahaan / Perorangan')}</div>
           </div>
-          ${u.is_verified ? '<span class="verified-badge" style="padding:5px 12px;font-size:12px;">Terverifikasi Admin</span>' : '<span class="badge badge-warn">Belum Diverifikasi</span>'}
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-soft-primary mono" onclick="MeridianApp.copyMemberCode('${esc(uCode)}')">${esc(uCodeLbl)}: ${esc(uCode)} &middot; Salin</button>
+            ${u.is_verified ? '<span class="verified-badge" style="padding:5px 12px;font-size:12px;">Terverifikasi Admin</span>' : '<span class="badge badge-warn">Belum Diverifikasi</span>'}
+          </div>
         </div>
         <div class="form-grid-2" style="margin-bottom:14px;">
-          <div style="padding:10px 12px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);"><div class="muted-sm">Peran</div><strong>${esc(ROLE_ID[u.role] || u.role)}</strong></div>
+          <div style="padding:10px 12px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);"><div class="muted-sm">Peran</div><strong>${esc(formatUserRole(u))}</strong></div>
           <div style="padding:10px 12px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);"><div class="muted-sm">Telepon / WhatsApp</div><strong class="mono">${esc(u.phone || 'Belum dilengkapi')}</strong></div>
           <div style="padding:10px 12px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);"><div class="muted-sm">Email</div><strong class="mono">${esc(u.email)}</strong></div>
           <div style="padding:10px 12px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);"><div class="muted-sm">No. Identitas / NIB / Izin</div><strong class="mono">${esc(u.identity_number || 'Belum dilengkapi')}</strong></div>
@@ -2239,58 +3424,120 @@ window.MeridianApp = (function () {
     }
   }
 
-  /* Digital Release / Pickup Document Modal (e-B/L / Air Waybill / Telex Release) */
+  /* Digital Release / Pickup Document Modal (Official Port Delivery Order & e-B/L / Air Waybill) */
   async function openReleaseDocModal(shipmentId) {
     try {
       const res = await api(`/api/v1/shipments/${shipmentId}`);
       const s = res.data;
       const isAir = (s.transport_mode || s.carrier?.transport_mode) === 'AIR';
       const canIssue = ['operator', 'admin', 'shipper'].includes(state.page);
+      const ready = isReleaseDocReady(s);
+      const docUrl = `/shipments/${s.id}/release-document`;
 
-      if (s.release_document_number) {
-        const docLabel = s.release_document_type === 'AIR_WAYBILL'
-          ? 'SURAT MUAT PESAWAT (AIR WAYBILL DIGITAL)'
-          : (s.release_document_type === 'PHYSICAL_COURIER' ? 'SURAT MUAT ASLI (VIA KURIR DOKUMEN)' : 'SURAT RILIS ELEKTRONIK KAPAL (e-B/L TELEX RELEASE)');
+      if (s.release_document_number || ready) {
+        const doCode = `DO-MRD-${String(s.id).padStart(4, '0')}`;
+        const docNumberDisplay = s.release_document_number || `${isAir ? 'AWB' : 'EBL'}-TERVERIFIKASI`;
+        const docLabel = (s.release_document_type === 'AIR_WAYBILL' || (!s.release_document_type && isAir))
+          ? 'SURAT PERINTAH PENGAMBILAN KARGO BANDARA (AIR RELEASE ORDER & e-AWB)'
+          : (s.release_document_type === 'PHYSICAL_COURIER'
+            ? 'DELIVERY ORDER PELABUHAN & BILL OF LADING ASLI (KURIR DOKUMEN)'
+            : 'SURAT PERINTAH PENYERAHAN BARANG PELABUHAN (DELIVERY ORDER & TELEX e-B/L)');
+        const buyerCode = s.buyer ? formatMemberCode(s.buyer) : '—';
+        const shipperCode = s.customer ? formatMemberCode(s.customer) : '—';
+
         const body = `
-          <div class="release-doc-sheet">
-            <div style="display:flex;justify-content:space-between;align-items:start;border-bottom:2px solid var(--ink-1);padding-bottom:12px;margin-bottom:14px;">
+          <div class="port-doc-mini-paper">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border-bottom:2px solid #0c2340;padding-bottom:10px;margin-bottom:12px;">
               <div>
-                <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--primary);">MERIDIAN NUSANTARA · DOKUMEN PENGAMBILAN RESMI</div>
-                <div style="font-size:16px;font-weight:800;margin-top:3px;">${docLabel}</div>
+                <div style="font-size:10px;font-weight:800;letter-spacing:0.12em;color:#0369a1;">OTORITAS KLIRING &amp; TERMINAL PELABUHAN MERIDIAN</div>
+                <div style="font-size:14.5px;font-weight:800;color:#0c2340;margin-top:2px;">${docLabel}</div>
+                <div class="muted-paper" style="margin-top:2px;">Kepada Yth. Kepala Terminal ${esc(s.destination_location?.name || 'Pelabuhan Tujuan')} (${esc(s.destination_location?.code || 'POD')}) &amp; Bea Cukai</div>
               </div>
-              <div style="text-align:right;">
-                <div class="mono" style="font-weight:800;font-size:15px;">${esc(s.release_document_number)}</div>
-                <div class="muted-sm">Terbit: ${fmtDateTime(s.release_issued_at)}</div>
+              <div style="text-align:right;background:#f1f5f9;border:1px solid #0c2340;padding:6px 10px;border-radius:4px;">
+                <div class="mono" style="font-weight:800;font-size:13px;color:#0c2340;">${esc(doCode)}</div>
+                <div class="mono" style="font-size:11.5px;color:#0369a1;">${esc(docNumberDisplay)}</div>
+                <div style="font-size:10px;font-weight:800;color:#047857;margin-top:2px;">&#10003; GATE-OUT AUTHORIZED</div>
               </div>
             </div>
-            <div class="form-grid-2" style="margin-bottom:12px;font-size:13px;">
-              <div><strong>Pengirim (Shipper):</strong><br>${esc(s.customer?.company_name || s.customer?.name || '—')}<br>${esc(s.customer?.city || '')} · ${esc(s.customer?.phone || '')}</div>
-              <div><strong>Penerima Sah (Buyer):</strong><br>${esc(s.buyer?.company_name || s.buyer?.name || '—')}<br>${esc(s.buyer?.city || '')} · ${esc(s.buyer?.phone || '')}</div>
+
+            <div class="form-grid-2" style="gap:10px;margin-bottom:10px;font-size:12.5px;">
+              <div style="border:1px solid #cbd5e1;padding:8px 10px;border-radius:4px;background:#f8fafc;">
+                <div style="font-size:10px;font-weight:800;color:#0369a1;">1. PENGIRIM / SHIPPER (${esc(shipperCode)})</div>
+                <strong style="color:#0f172a;">${esc(s.customer?.company_name || s.customer?.name || '—')}</strong>
+                <div class="muted-paper">${esc(s.customer?.name || '')} &middot; ${esc(s.customer?.city || 'Indonesia')}</div>
+              </div>
+              <div style="border:1px solid #cbd5e1;padding:8px 10px;border-radius:4px;background:#f8fafc;">
+                <div style="font-size:10px;font-weight:800;color:#0369a1;">2. PENERIMA SAH / BUYER (${esc(buyerCode)})</div>
+                <strong style="color:#0f172a;">${esc(s.buyer?.company_name || s.buyer?.name || '—')}</strong>
+                <div class="muted-paper">${esc(s.buyer?.name || '')} &middot; ${esc(s.buyer?.country || s.destination_location?.country || '')}</div>
+              </div>
             </div>
-            <div class="form-grid-2" style="margin-bottom:12px;font-size:13px;">
-              <div><strong>Nomor Resi &amp; Kontainer:</strong><br><span class="mono">${esc(s.tracking_number)} / ${esc(s.container_number || '—')}</span><br>Segel: <span class="mono">${esc(s.seal_number || 'Utuh')}</span></div>
-              <div><strong>Rute &amp; Pengangkut:</strong><br>${esc(s.origin_location?.name || '—')} &rarr; ${esc(s.destination_location?.name || '—')}<br>Mitra: ${esc(s.carrier?.name || '—')}</div>
+
+            <div style="border:1px solid #0c2340;padding:9px 11px;border-radius:4px;background:#ffffff;font-size:12.5px;margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:5px;">
+                <span><strong>No. Manifest:</strong> <span class="mono">${esc(s.tracking_number)}</span></span>
+                <span><strong>Kontainer ISO 6346:</strong> <span class="mono">${esc(s.container_number || 'LCL/ULD')}</span></span>
+                <span><strong>Segel Resmi:</strong> <span class="mono" style="color:#047857;font-weight:700;">${esc(s.seal_number || 'TERVERIFIKASI')}</span></span>
+              </div>
+              <div><strong>Rincian Muatan Disahkan:</strong> ${esc(s.cargo_description)} &middot; Berat Kotor: <strong>${Number(s.weight_kg || 0).toLocaleString('id-ID')} kg</strong>${s.volume_cbm ? ` &middot; ${s.volume_cbm} m³` : ''}</div>
+              <div class="muted-paper" style="margin-top:3px;">Pelabuhan Muat: ${esc(s.origin_location?.code || '')} (${esc(s.origin_location?.name || '—')}) &rarr; Terminal Bongkar: <strong>${esc(s.destination_location?.code || '')} (${esc(s.destination_location?.name || '—')})</strong> &middot; Pengangkut: ${esc(s.carrier?.name || '—')}</div>
+              ${s.release_courier_tracking ? `<div style="margin-top:4px;color:#0369a1;"><strong>Resi Dokumen Fisik (DHL/FedEx):</strong> <span class="mono">${esc(s.release_courier_tracking)}</span></div>` : ''}
             </div>
-            <div style="padding:10px 12px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:6px;font-size:13px;margin-bottom:12px;">
-              <strong>Isi Muatan Terverifikasi:</strong> ${esc(s.cargo_description)} (${Number(s.weight_kg || 0).toLocaleString('id-ID')} kg)
-              ${s.release_courier_tracking ? `<div style="margin-top:4px;"><strong>No. Resi Kurir Dokumen Fisik (DHL/FedEx):</strong> <span class="mono">${esc(s.release_courier_tracking)}</span></div>` : ''}
+
+            <div class="muted-paper" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <span>Dokumen A4 lengkap memuat Kop Resmi Pelabuhan, Tabel Manifest, QR Verifikasi ISO 18004 &amp; Stempel Kliring.</span>
+              <span class="mono" style="font-weight:700;color:#047857;">SIGNED &amp; SEALED</span>
             </div>
-            <div class="muted-sm">Tunjukkan surat digital resmi ini bersama identitas perusahaan kepada agen pelabuhan/bandara tujuan untuk penukaran <em>Delivery Order (DO)</em> dan pengambilan barang.</div>
           </div>
-          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-            <button type="button" class="btn btn-primary" onclick="window.print()">Cetak / Simpan PDF</button>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;">
+            <a href="${docUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">
+              Buka Dokumen Penuh A4 &nearr;
+            </a>
+            <div class="btn-group" style="flex-wrap:wrap;">
+              <a href="${docUrl}?download=1" class="btn btn-ok" style="text-decoration:none;gap:6px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Unduh File Surat Resmi (.HTML)
+              </a>
+              <a href="${docUrl}?print=1" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none;gap:6px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                Cetak / Simpan PDF Resmi (A4)
+              </a>
+            </div>
           </div>
+
+          ${canIssue ? `
+            <details style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);">
+              <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink-3);">Pengaturan Jenis Rilis / Tambah Resi Kurir Fisik (Operator &amp; Shipper)</summary>
+              <form style="margin-top:10px;" onsubmit="MeridianApp.handleIssueReleaseDoc(event, ${s.id})">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label>Jenis Surat Rilis</label>
+                    <select id="rd-type" class="select">
+                      <option value="TELEX_RELEASE" ${!isAir ? 'selected' : ''}>Telex Release e-B/L (Kapal Laut)</option>
+                      <option value="AIR_WAYBILL" ${isAir ? 'selected' : ''}>Master e-Air Waybill (Pesawat Kargo)</option>
+                      <option value="PHYSICAL_COURIER" ${s.release_document_type === 'PHYSICAL_COURIER' ? 'selected' : ''}>Dokumen Fisik via Kurir (DHL/FedEx)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>No. Resi Kurir Dokumen (Opsional)</label>
+                    <input id="rd-courier" class="input mono" value="${esc(s.release_courier_tracking || '')}" placeholder="Cth: DHL-8829104421">
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-sm btn-soft-primary">Perbarui Pengesahan Dokumen</button>
+              </form>
+            </details>` : ''}
         `;
-        openModal('Surat Rilis & Pengambilan Barang Digital', `No. Dokumen: ${s.release_document_number}`, body);
+        openModal('Surat Perintah Pengambilan Barang Pelabuhan', `Dokumen Resmi · ${s.tracking_number}`, body);
       } else if (canIssue) {
         const body = `
-          <div class="alert-box alert-info">Terbitkan Surat Rilis Digital agar Pembeli bisa melihat dan mencetak dokumen resmi pengambilan barang di pelabuhan/bandara tujuan.</div>
+          <div class="alert-box alert-info">Terbitkan Surat Pengambilan Barang Pelabuhan (Delivery Order &amp; Telex Release) agar Pembeli dapat mengunduh dan mencetak surat resmi A4 di pelabuhan tujuan.</div>
           <form onsubmit="MeridianApp.handleIssueReleaseDoc(event, ${s.id})">
             <div class="field">
               <label>Jenis Surat Rilis Pengambilan</label>
               <select id="rd-type" class="select">
-                <option value="TELEX_RELEASE" ${!isAir ? 'selected' : ''}>Rilis Elektronik Kapal (e-B/L / Telex Release — File Digital)</option>
-                <option value="AIR_WAYBILL" ${isAir ? 'selected' : ''}>Surat Muat Pesawat (Air Waybill PDF Digital)</option>
+                <option value="TELEX_RELEASE" ${!isAir ? 'selected' : ''}>Rilis Elektronik Pelabuhan (Delivery Order &amp; Telex e-B/L)</option>
+                <option value="AIR_WAYBILL" ${isAir ? 'selected' : ''}>Surat Pengambilan Kargo Bandara (Air Waybill Resmi)</option>
                 <option value="PHYSICAL_COURIER">Dokumen Kertas Asli via Kurir Udara (DHL / FedEx)</option>
               </select>
             </div>
@@ -2298,12 +3545,21 @@ window.MeridianApp = (function () {
               <label>Nomor Resi Kurir Dokumen Fisik (Opsional jika pakai DHL/FedEx)</label>
               <input id="rd-courier" class="input mono" placeholder="Opsional: Cth DHL-8829104421">
             </div>
-            <button type="submit" class="btn btn-primary" style="width:100%;">Terbitkan Surat Rilis Digital Sekarang</button>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Terbitkan Surat Pengambilan Pelabuhan Sekarang</button>
           </form>
         `;
-        openModal('Terbitkan Surat Pengambilan Barang', `Resi: ${s.tracking_number}`, body);
+        openModal('Terbitkan Surat Pengambilan Barang Pelabuhan', `Resi: ${s.tracking_number}`, body);
       } else {
-        openModal('Surat Pengambilan Barang', `Resi: ${s.tracking_number}`, `<div class="empty-box"><div class="empty-title">Surat Rilis Belum Diterbitkan</div><div class="empty-desc">Surat Rilis Digital (e-B/L / Air Waybill) akan muncul di sini setelah dana Rekening Jaminan aman dan Operator/Pengirim menerbitkannya.</div></div>`);
+        const needPay = s.escrow && s.escrow.status === 'PENDING_DEPOSIT';
+        openModal(
+          'Surat Pengambilan Barang Pelabuhan',
+          `Resi: ${s.tracking_number}`,
+          `<div class="empty-box">
+             <div class="empty-title">Surat Pengambilan Masih Terkunci</div>
+             <div class="empty-desc">Sesuai standar keamanan pelabuhan internasional Meridian, <strong>Delivery Order (D/O) &amp; Telex Release B/L</strong> otomatis terbuka untuk diunduh segera setelah pembayaran <strong>Rekening Jaminan (Escrow)</strong> diselesaikan.</div>
+             ${needPay ? `<button type="button" class="btn btn-primary" onclick="MeridianApp.openEscrowPaymentModal(${s.id})">Bayar Rekening Jaminan Sekarang (${fmtMoney(s.escrow.amount_usd)})</button>` : ''}
+           </div>`
+        );
       }
     } catch (e) {
       toast(e.message, 'err');
@@ -2359,6 +3615,40 @@ window.MeridianApp = (function () {
     openModal('Bantuan Admin — Pusat Layanan Meridian', 'Hubungi Administrator langsung jika terjadi kendala akun, pengiriman, atau sengketa dana', body);
   }
 
+  function clearFocusedShipment() {
+    state.selectedShipment = null;
+    renderWorkspace();
+    window.MeridianGlobe.focusShipment(null);
+    setTimeout(() => window.MeridianGlobe.resizeAll(), 60);
+  }
+
+  function focusShipmentOnGlobe(shipmentId, allowToggle = true) {
+    const found = state.shipments.find(s => s.id === Number(shipmentId))
+      || (state.selectedShipment && state.selectedShipment.id === Number(shipmentId) ? state.selectedShipment : null);
+    if (!found) return;
+
+    if (allowToggle && state.selectedShipment && state.selectedShipment.id === found.id && shouldShowInlineGlobe()) {
+      clearFocusedShipment();
+      return;
+    }
+
+    state.selectedShipment = found;
+
+    if (shouldShowInlineGlobe()) {
+      if (state.inlineGlobeCollapsed) {
+        state.inlineGlobeCollapsed = false;
+      }
+      renderWorkspace();
+      document.getElementById('ws-inline-globe-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => {
+        window.MeridianGlobe.resizeAll();
+        window.MeridianGlobe.focusShipment(found);
+      }, 80);
+    } else {
+      openMapModal(shipmentId);
+    }
+  }
+
   /* Multimodal 3D Earth Map Modal */
   function openMapModal(shipmentId = null) {
     document.getElementById('map-modal-overlay')?.classList.remove('hidden');
@@ -2384,6 +3674,18 @@ window.MeridianApp = (function () {
   }
 
   function openMapAtPort(lat, lng, name, code) {
+    if (shouldShowInlineGlobe()) {
+      if (state.inlineGlobeCollapsed) {
+        state.inlineGlobeCollapsed = false;
+        syncWorkspaceInlineGlobe();
+      }
+      document.getElementById('ws-inline-globe-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => {
+        window.MeridianGlobe.resizeAll();
+        window.MeridianGlobe.zoomToPort(lat, lng, name, code);
+      }, 90);
+      return;
+    }
     openMapModal();
     setTimeout(() => window.MeridianGlobe.zoomToPort(lat, lng, name, code), 350);
   }
@@ -2395,16 +3697,20 @@ window.MeridianApp = (function () {
   function renderMapModalHud() {
     const hud = document.getElementById('map-modal-hud');
     if (!hud) return;
-    const s = state.selectedShipment || state.shipments[0] || null;
-    const canAdvance = state.demoToolsEnabled && state.user && ['operator', 'admin'].includes(state.user.role) && s && !['DELIVERED', 'CANCELLED'].includes(s.status);
+    const s = state.selectedShipment || null;
+    if (!s) {
+      hud.innerHTML = '';
+      return;
+    }
+    const canAdvance = state.demoToolsEnabled && state.user && s && !['DELIVERED', 'CANCELLED'].includes(s.status);
 
     hud.innerHTML = `
       <div class="map-hud-card">
         <div style="font-size:12px;font-weight:800;margin-bottom:4px;">Legenda Jalur Multimoda:</div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);">
-          <span><strong style="color:#ea580c;">---</strong> Truk Darat Cabang</span>
-          <span><strong style="color:#0284c7;">&mdash;&mdash;</strong> Kapal Laut Mitra</span>
-          <span><strong style="color:#4f46e5;">- - -</strong> Pesawat Kargo Mitra</span>
+          <span><strong style="color:#fb923c;">---</strong> Truk Darat Cabang</span>
+          <span><strong style="color:#38bdf8;">&mdash;&mdash;</strong> Kapal Laut Mitra</span>
+          <span><strong style="color:#818cf8;">- - -</strong> Pesawat Kargo Mitra</span>
         </div>
       </div>
 
@@ -2417,26 +3723,75 @@ window.MeridianApp = (function () {
           <div style="font-size:13px;font-weight:700;">${esc(s.cargo_description)}</div>
           <div class="muted-sm" style="margin:3px 0 8px;">Progres: <strong>${s.travel_progress_pct ?? 20}%</strong> ${s.simulated_days_elapsed > 0 ? `· Simulasi Hari ke-+${s.simulated_days_elapsed}` : ''}</div>
           ${canAdvance ? `
-            <div class="btn-group">
-              <button type="button" class="btn btn-sm btn-primary mono" onclick="MeridianApp.runTimeTravel(24, ${s.id})">Besok (+1 Hari)</button>
-              <button type="button" class="btn btn-sm btn-outline mono" onclick="MeridianApp.runTimeTravel(72, ${s.id})">+3 Hari</button>
+            <div class="ws-timetravel-arrows">
+              <button type="button" class="btn btn-outline ws-arrow-btn" onclick="MeridianApp.runTimeTravel(-24, ${s.id})" title="Kemarin (-1 Hari)" aria-label="Kemarin (-1 Hari)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <span class="ws-day-pill">${s.simulated_days_elapsed > 0 ? `Hari +${s.simulated_days_elapsed}` : 'Hari Ini'}</span>
+              <button type="button" class="btn btn-primary ws-arrow-btn" onclick="MeridianApp.runTimeTravel(24, ${s.id})" title="Besok (+1 Hari)" aria-label="Besok (+1 Hari)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
             </div>` : ''}
         </div>` : ''}
     `;
   }
 
   /* ========================================================================
-     UTILITY DRAWER (NOTIFICATIONS & VIRTUAL WALLET)
+     UTILITY DRAWER (NOTIFICATIONS, QRIS TOP-UP, BANK ACCOUNTS & WITHDRAWAL)
      ======================================================================== */
-  function toggleUtilityDrawer(mode) {
+  const MUTATION_LABEL_ID = {
+    TOPUP: { text: 'TOP UP QRIS', cls: 'badge-ok' },
+    WITHDRAWAL: { text: 'PENCAIRAN BANK', cls: 'badge-warn' },
+    ESCROW_DEPOSIT: { text: 'SETOR JAMINAN', cls: 'badge-sky' },
+    ESCROW_RELEASE: { text: 'PENCAIRAN JAMINAN', cls: 'badge-ok' },
+  };
+
+  const DEFAULT_SUPPORTED_BANKS = [
+    { code: 'BCA', name: 'Bank Central Asia (BCA)', rail: 'BI-FAST' },
+    { code: 'MANDIRI', name: 'Bank Mandiri', rail: 'BI-FAST' },
+    { code: 'BRI', name: 'Bank Rakyat Indonesia (BRI)', rail: 'BI-FAST' },
+    { code: 'BNI', name: 'Bank Negara Indonesia (BNI)', rail: 'BI-FAST' },
+    { code: 'BSI', name: 'Bank Syariah Indonesia (BSI)', rail: 'BI-FAST' },
+    { code: 'CIMB', name: 'CIMB Niaga', rail: 'BI-FAST' },
+    { code: 'PERMATA', name: 'Permata Bank', rail: 'BI-FAST' },
+    { code: 'DANAMON', name: 'Bank Danamon', rail: 'BI-FAST' },
+    { code: 'OCBC', name: 'OCBC Indonesia', rail: 'BI-FAST' },
+    { code: 'JAGO', name: 'Bank Jago', rail: 'BI-FAST' },
+    { code: 'SEABANK', name: 'SeaBank Indonesia', rail: 'BI-FAST' },
+    { code: 'CITIBANK', name: 'Citibank N.A. (Valas / SWIFT)', rail: 'SWIFT' },
+    { code: 'HSBC', name: 'HSBC International (Valas / SWIFT)', rail: 'SWIFT' },
+  ];
+
+  function fmtIdr(n) {
+    return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+  }
+
+  function getWalletRateIdr() {
+    return Number(state.wallet?.exchange_rate_idr || 16200);
+  }
+
+  function resolveDefaultWalletTab() {
+    return state.page === 'buyer' ? 'topup' : 'withdraw';
+  }
+
+  function toggleUtilityDrawer(mode, initialWalletTab = null) {
     const drawer = document.getElementById('ws-utility-drawer');
     if (!drawer) return;
-    if (state.utilityDrawer === mode && !drawer.classList.contains('hidden')) {
+    if (state.utilityDrawer === mode && !drawer.classList.contains('hidden') && !initialWalletTab) {
       closeUtilityDrawer();
       return;
     }
     state.utilityDrawer = mode;
+    if (mode === 'wallet') {
+      if (initialWalletTab) state.walletTab = initialWalletTab;
+      else if (!state.walletTab) state.walletTab = resolveDefaultWalletTab();
+    }
     drawer.classList.remove('hidden');
+    renderUtilityDrawer();
+  }
+
+  function setWalletTab(tab) {
+    state.walletTab = tab;
     renderUtilityDrawer();
   }
 
@@ -2469,41 +3824,246 @@ window.MeridianApp = (function () {
               </div>`).join('')}
       `;
     } else if (state.utilityDrawer === 'wallet') {
-      const bal = state.wallet.balance_usd ?? state.user?.wallet_balance_usd ?? 0;
-      const isBuyer = state.page === 'buyer';
-      title.textContent = 'Dompet & Rekening Jaminan';
-      sub.textContent = 'Simulasi saldo dagang & mutasi jaminan';
-      const formHtml = isBuyer
-        ? `<form onsubmit="MeridianApp.handleWalletTopUp(event)" style="display:flex;gap:8px;margin-bottom:16px;">
-             <input id="w-topup-amt" type="number" min="100" step="100" value="100000" class="input mono" required>
-             <button type="submit" class="btn btn-ok">Top Up</button>
-           </form>`
-        : `<form onsubmit="MeridianApp.handleWalletWithdraw(event)" style="margin-bottom:16px;">
-             <div class="form-grid-2">
-               <div class="field"><label>Nominal ($ USD)</label><input id="w-withdraw-amt" type="number" min="10" step="10" value="1000" class="input mono" required></div>
-               <div class="field"><label>Bank Tujuan</label><input id="w-withdraw-bank" class="input" value="Bank Mandiri #108-00-8821" required></div>
-             </div>
-             <button type="submit" class="btn btn-primary" style="width:100%;">Tarik Dana ke Rekening Bank</button>
-           </form>`;
+      const bal = Number(state.wallet.balance_usd ?? state.user?.wallet_balance_usd ?? 0);
+      const rate = getWalletRateIdr();
+      const bankAccounts = state.wallet.bank_accounts || [];
+      const supportedBanks = (state.wallet.supported_banks && state.wallet.supported_banks.length > 0)
+        ? state.wallet.supported_banks
+        : DEFAULT_SUPPORTED_BANKS;
+      const pendingTopups = state.wallet.pending_topups || [];
       const muts = state.wallet.mutations || [];
-      body.innerHTML = `
-        <div class="kpi-card" style="margin-bottom:14px;">
-          <div class="kpi-label">Saldo Tersedia</div>
-          <div class="kpi-val" style="color:var(--ok);">${fmtMoney(bal)} USD</div>
-        </div>
-        ${formHtml}
-        <div style="font-weight:700;font-size:13px;margin-bottom:8px;">Riwayat Mutasi (${muts.length})</div>
-        ${muts.length === 0
-          ? `<div class="muted-sm">Belum ada mutasi saldo.</div>`
-          : muts.map(m => `
-              <div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;font-size:12.5px;">
-                <div style="display:flex;justify-content:space-between;">
-                  <span class="badge badge-neutral">${esc(m.type)}</span>
-                  <strong class="mono" style="color:${m.amount_usd >= 0 ? 'var(--ok)' : 'var(--warn)'};">${m.amount_usd >= 0 ? '+' : ''}${fmtMoney(m.amount_usd)}</strong>
+      const activeTab = state.walletTab || resolveDefaultWalletTab();
+
+      title.textContent = 'Dompet & Rekening Jaminan';
+      sub.textContent = 'Top Up QRIS Nasional & pencairan ke rekening bank';
+
+      let tabContentHtml = '';
+
+      if (activeTab === 'withdraw') {
+        if (bankAccounts.length === 0) {
+          tabContentHtml = `
+            <div class="wallet-empty-bank">
+              <div style="font-weight:800;font-size:14px;margin-bottom:6px;color:#ffffff;">Belum Ada Rekening Bank Tujuan</div>
+              <div class="muted-sm" style="margin-bottom:14px;line-height:1.5;">
+                Untuk menarik saldo secara aman melalui jaringan <strong>BI-FAST / RTGS / SWIFT</strong>, daftarkan nomor rekening dan nama pemilik rekening Anda terlebih dahulu.
+              </div>
+              <button type="button" class="btn btn-primary" style="width:100%;" onclick="MeridianApp.setWalletTab('banks')">
+                + Tambah Rekening Bank Tujuan
+              </button>
+            </div>
+          `;
+        } else {
+          const defAmt = bal >= 1000 ? 1000 : (bal >= 10 ? Math.floor(bal) : 100);
+          const primaryAcc = bankAccounts.find(b => b.is_primary) || bankAccounts[0];
+          const initIdr = Math.round(defAmt * rate);
+          const initRail = primaryAcc.bank_code === 'CITIBANK' || primaryAcc.bank_code === 'HSBC'
+            ? 'SWIFT'
+            : (initIdr >= 250000000 ? 'RTGS' : 'BI-FAST');
+
+          tabContentHtml = `
+            <form onsubmit="MeridianApp.handleWalletWithdraw(event)">
+              <div class="field" style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                  <label style="margin:0;">Pilih Rekening Tujuan <span class="req">*</span></label>
+                  <a class="text-link" style="font-size:11.5px;" onclick="MeridianApp.setWalletTab('banks')">+ Kelola Rekening</a>
                 </div>
-                <div style="margin-top:4px;">${esc(m.description)}</div>
-                <div class="mono muted-sm" style="margin-top:2px;">Saldo akhir: ${fmtMoney(m.balance_after_usd)}</div>
-              </div>`).join('')}
+                <select id="w-withdraw-bank-id" class="select" required onchange="MeridianApp.updateWithdrawPreview()">
+                  ${bankAccounts.map(b => `
+                    <option value="${b.id}" data-code="${esc(b.bank_code)}" data-name="${esc(b.bank_name)}" data-num="${esc(b.account_number)}" data-holder="${esc(b.account_holder_name)}" ${b.id === primaryAcc.id ? 'selected' : ''}>
+                      ${b.is_primary ? '★ ' : ''}[${esc(b.bank_code)}] ${esc(b.account_number)} · a.n. ${esc(b.account_holder_name)}
+                    </option>
+                  `).join('')}
+                </select>
+              </div>
+
+              <div class="field" style="margin-bottom:10px;">
+                <label>Nominal Penarikan ($ USD) <span class="req">*</span></label>
+                <input id="w-withdraw-amt" type="number" min="10" max="${Math.max(10, bal)}" step="any" value="${defAmt}" class="input mono" required oninput="MeridianApp.updateWithdrawPreview()">
+                <div class="wallet-quick-chips">
+                  <button type="button" class="wallet-chip" onclick="MeridianApp.fillWithdrawQuickAmt(100)">$100</button>
+                  <button type="button" class="wallet-chip" onclick="MeridianApp.fillWithdrawQuickAmt(500)">$500</button>
+                  <button type="button" class="wallet-chip" onclick="MeridianApp.fillWithdrawQuickAmt(1000)">$1,000</button>
+                  <button type="button" class="wallet-chip" onclick="MeridianApp.fillWithdrawQuickAmt(${Math.max(10, Math.floor(bal * 0.5))})">50%</button>
+                  <button type="button" class="wallet-chip" onclick="MeridianApp.fillWithdrawQuickAmt(${Math.max(10, Math.floor(bal * 100) / 100)})">Semua</button>
+                </div>
+              </div>
+
+              <div class="wallet-summary-box" id="w-withdraw-preview">
+                <div class="wsb-row"><span>Penerima</span><strong id="wp-holder">${esc(primaryAcc.account_holder_name)}</strong></div>
+                <div class="wsb-row"><span>Bank &amp; No. Rek</span><span class="mono" id="wp-bank">${esc(primaryAcc.bank_code)} · ${esc(primaryAcc.account_number)}</span></div>
+                <div class="wsb-row"><span>Kurs Pencairan</span><span class="mono">1 USD = ${fmtIdr(rate)}</span></div>
+                <div class="wsb-row"><span>Jalur &amp; Biaya Kliring</span><span><strong id="wp-rail">${initRail}</strong> · Gratis</span></div>
+                <div class="wsb-row wsb-total"><span>Total Cair ke Rekening</span><strong class="mono" id="wp-net-idr">${fmtIdr(initIdr)}</strong></div>
+              </div>
+
+              <div class="field" style="margin:10px 0 12px;">
+                <label>Catatan Pencairan (Opsional)</label>
+                <input id="w-withdraw-notes" class="input" maxlength="160" placeholder="Cth: Pencairan hasil ekspor kontainer">
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="width:100%;" ${bal < 10 ? 'disabled' : ''}>
+                Tarik Dana ke Rekening Bank
+              </button>
+              ${bal < 10 ? `<div class="muted-sm" style="text-align:center;margin-top:6px;color:var(--warn);">Minimal saldo penarikan adalah $10 USD.</div>` : ''}
+            </form>
+          `;
+        }
+      } else if (activeTab === 'topup') {
+        const defTopup = 500;
+        tabContentHtml = `
+          ${pendingTopups.length > 0 ? `
+            <div class="wallet-pending-qris">
+              <div style="font-size:11.5px;font-weight:800;color:#7dd3fc;margin-bottom:6px;">TAGIHAN QRIS MENUNGGU PEMBAYARAN (${pendingTopups.length})</div>
+              ${pendingTopups.map(pt => `
+                <div class="wpq-item">
+                  <div>
+                    <div class="mono" style="font-weight:800;font-size:12px;">${esc(pt.invoice_code)}</div>
+                    <div style="font-size:12px;"><strong>+${fmtMoney(pt.amount_usd)}</strong> &middot; <span class="mono">${fmtIdr(pt.gross_amount_idr)}</span></div>
+                  </div>
+                  <div class="btn-group">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.openQrisInvoiceModalByCode('${esc(pt.invoice_code)}')">Buka QRIS</button>
+                    <button type="button" class="btn btn-sm btn-danger-soft" onclick="MeridianApp.handleCancelQrisPayment('${esc(pt.invoice_code)}', false)">&times;</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <form onsubmit="MeridianApp.handleCreateQrisTopUp(event)">
+            <div class="field" style="margin-bottom:10px;">
+              <label>Nominal Top Up ($ USD) <span class="req">*</span></label>
+              <input id="w-topup-amt" type="number" min="10" max="5000000" step="any" value="${defTopup}" class="input mono" required oninput="MeridianApp.updateTopupPreview()">
+              <div class="wallet-quick-chips">
+                <button type="button" class="wallet-chip" onclick="MeridianApp.fillTopupQuickAmt(50)">$50</button>
+                <button type="button" class="wallet-chip" onclick="MeridianApp.fillTopupQuickAmt(100)">$100</button>
+                <button type="button" class="wallet-chip" onclick="MeridianApp.fillTopupQuickAmt(500)">$500</button>
+                <button type="button" class="wallet-chip" onclick="MeridianApp.fillTopupQuickAmt(1000)">$1,000</button>
+                <button type="button" class="wallet-chip" onclick="MeridianApp.fillTopupQuickAmt(5000)">$5,000</button>
+              </div>
+            </div>
+
+            <div class="wallet-summary-box" id="w-topup-preview" style="margin-bottom:12px;">
+              <div class="wsb-row"><span>Metode Pembayaran</span><strong>QRIS Standar Nasional (GPN)</strong></div>
+              <div class="wsb-row"><span>Saldo Masuk Dompet</span><strong class="mono" style="color:var(--ok);" id="tp-usd">+${fmtMoney(defTopup)} USD</strong></div>
+              <div class="wsb-row"><span>Kurs Konversi</span><span class="mono">1 USD = ${fmtIdr(rate)}</span></div>
+              <div class="wsb-row"><span>Kode Unik Verifikasi</span><span class="mono">+3 digit otomatis (Rp 101–899)</span></div>
+              <div class="wsb-row wsb-total"><span>Estimasi Bayar QRIS</span><strong class="mono" id="tp-idr">&approx; ${fmtIdr(defTopup * rate)}</strong></div>
+            </div>
+
+            <div class="muted-sm" style="margin-bottom:12px;line-height:1.45;">
+              Mendukung semua M-Banking &amp; E-Wallet berlogo <strong>QRIS</strong>: BCA Mobile, Livin' by Mandiri, BRImo, BNI Wondr, BSI, GoPay, OVO, DANA &amp; ShopeePay.
+            </div>
+
+            <button type="submit" id="btn-create-qris" class="btn btn-ok" style="width:100%;">
+              Buat Kode QRIS Pembayaran
+            </button>
+          </form>
+        `;
+      } else if (activeTab === 'banks') {
+        tabContentHtml = `
+          ${bankAccounts.length > 0 ? `
+            <div style="font-weight:700;font-size:12.5px;margin-bottom:8px;">Rekening Terdaftar (${bankAccounts.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+              ${bankAccounts.map(b => `
+                <div class="bank-account-card ${b.is_primary ? 'is-primary' : ''}">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span class="badge badge-sky">${esc(b.bank_code)}</span>
+                        <strong style="font-size:12.5px;">${esc(b.bank_name)}</strong>
+                        ${b.is_primary ? '<span class="badge badge-ok">Utama</span>' : ''}
+                      </div>
+                      <div class="mono" style="font-size:13.5px;font-weight:800;margin-top:5px;letter-spacing:0.04em;">${esc(b.account_number)}</div>
+                      <div class="muted-sm" style="margin-top:2px;">a.n. <strong style="color:var(--ink-2);">${esc(b.account_holder_name)}</strong>${b.branch_or_swift ? ' · ' + esc(b.branch_or_swift) : ''}</div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+                      ${!b.is_primary ? `<button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.handleSetPrimaryBankAccount(${b.id})">Utamakan</button>` : ''}
+                      <button type="button" class="btn btn-sm btn-danger-soft" onclick="MeridianApp.handleDeleteBankAccount(${b.id})">Hapus</button>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div class="wallet-summary-box" style="padding:13px;">
+            <div style="font-weight:800;font-size:13px;margin-bottom:10px;color:#ffffff;">+ Tambah Rekening Bank Baru</div>
+            <form onsubmit="MeridianApp.handleAddBankAccount(event)">
+              <div class="field" style="margin-bottom:9px;">
+                <label>Nama Bank <span class="req">*</span></label>
+                <select id="ba-bank-code" class="select" required>
+                  ${supportedBanks.map(bk => `<option value="${esc(bk.code)}">${esc(bk.name)} (${esc(bk.rail)})</option>`).join('')}
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:9px;">
+                <label>Nomor Rekening <span class="req">*</span></label>
+                <input id="ba-acc-number" class="input mono" inputmode="numeric" minlength="6" maxlength="30" required placeholder="Contoh: 108008821990">
+              </div>
+              <div class="field" style="margin-bottom:9px;">
+                <label>Nama Pemilik Rekening <span class="req">*</span></label>
+                <input id="ba-holder-name" class="input" minlength="3" maxlength="120" required value="${esc((state.user?.name || '').toUpperCase())}" placeholder="Sesuai nama di buku tabungan">
+              </div>
+              <div class="field" style="margin-bottom:9px;">
+                <label>Kantor Cabang / Kode SWIFT (Opsional)</label>
+                <input id="ba-branch" class="input" maxlength="80" placeholder="Opsional: KCP Medan / BMRIIDJA">
+              </div>
+              <label class="check-item" style="margin-bottom:11px;font-size:12px;">
+                <input type="checkbox" id="ba-is-primary" checked> Jadikan rekening utama penarikan dana
+              </label>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Simpan Rekening Bank</button>
+            </form>
+          </div>
+        `;
+      } else {
+        tabContentHtml = `
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:8px;">Riwayat Mutasi &amp; Bukti Transaksi (${muts.length})</div>
+          ${muts.length === 0
+            ? `<div class="empty-box" style="padding:20px 14px;"><div class="empty-title" style="font-size:13px;">Belum Ada Mutasi Saldo</div><div class="empty-desc" style="font-size:11.5px;">Seluruh transaksi Top Up QRIS, Rekening Jaminan, dan pencairan bank akan tercatat di sini.</div></div>`
+            : muts.map(m => {
+                const mMeta = MUTATION_LABEL_ID[m.type] || { text: m.type, cls: 'badge-neutral' };
+                const ref = m.reference_code || '';
+                const isWd = m.type === 'WITHDRAWAL' && ref.startsWith('WD-');
+                const isQr = m.type === 'TOPUP' && ref.startsWith('QRIS-');
+                return `
+                  <div class="wallet-mut-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <span class="badge ${mMeta.cls}">${esc(mMeta.text)}</span>
+                      <strong class="mono" style="font-size:13px;color:${m.amount_usd >= 0 ? 'var(--ok)' : 'var(--warn)'};">${m.amount_usd >= 0 ? '+' : ''}${fmtMoney(m.amount_usd)}</strong>
+                    </div>
+                    <div style="margin-top:5px;font-size:12px;line-height:1.4;">${esc((m.description || '').replace(/simulasi/gi, '').replace(/\s+/g, ' ').trim())}</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
+                      <span class="mono muted-sm" style="font-size:10.5px;">Saldo: ${fmtMoney(m.balance_after_usd)}${ref ? ' · ' + esc(ref) : ''}</span>
+                      ${isWd ? `<a class="text-link" style="font-size:11px;" onclick="MeridianApp.openWithdrawalReceiptByCode('${esc(ref)}')">Bukti Transfer &rarr;</a>` : ''}
+                      ${isQr ? `<a class="text-link" style="font-size:11px;" onclick="MeridianApp.openTopupReceiptByCode('${esc(ref)}')">Bukti QRIS &rarr;</a>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+        `;
+      }
+
+      body.innerHTML = `
+        <div class="kpi-card" style="margin-bottom:12px;padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="kpi-label" style="margin:0;">Saldo Tersedia</div>
+            <span class="mono muted-sm" style="font-size:10.5px;">Kurs ${fmtIdr(rate)}</span>
+          </div>
+          <div class="kpi-val" style="color:var(--ok);margin-top:4px;">${fmtMoney(bal)} <span style="font-size:14px;font-weight:700;">USD</span></div>
+          <div class="mono muted-sm" style="margin-top:3px;font-size:11.5px;">&approx; ${fmtIdr(bal * rate)}</div>
+        </div>
+
+        <div class="wallet-seg-tabs">
+          <button type="button" class="wallet-seg-tab ${activeTab === 'withdraw' ? 'active' : ''}" onclick="MeridianApp.setWalletTab('withdraw')">Tarik Dana</button>
+          <button type="button" class="wallet-seg-tab ${activeTab === 'topup' ? 'active' : ''}" onclick="MeridianApp.setWalletTab('topup')">
+            Top Up QRIS${pendingTopups.length > 0 ? ` <span class="notif-dot-badge">${pendingTopups.length}</span>` : ''}
+          </button>
+          <button type="button" class="wallet-seg-tab ${activeTab === 'banks' ? 'active' : ''}" onclick="MeridianApp.setWalletTab('banks')">Rekening (${bankAccounts.length})</button>
+          <button type="button" class="wallet-seg-tab ${activeTab === 'history' ? 'active' : ''}" onclick="MeridianApp.setWalletTab('history')">Mutasi (${muts.length})</button>
+        </div>
+
+        <div style="margin-top:12px;">
+          ${tabContentHtml}
+        </div>
       `;
     }
   }
@@ -2550,27 +4110,34 @@ window.MeridianApp = (function () {
           description: document.getElementById('ep-desc').value.trim(),
         }),
       });
-      toast('Kopi berhasil ditambahkan ke Direktori Pembeli.', 'ok');
+      toast('Komoditas berhasil ditambahkan ke Direktori Pembeli.', 'ok');
       await refreshCurrentWorkspace();
     } catch (err) { toast(err.message, 'err'); }
   }
 
   async function handleDeleteExportProduct(id) {
-    if (!confirm('Hapus produk kopi ini dari direktori?')) return;
+    if (!confirm('Hapus item komoditas ini dari direktori?')) return;
     try {
       await api(`/api/v1/export-products/${id}`, { method: 'DELETE' });
-      toast('Produk dihapus.', 'info');
+      toast('Komoditas dihapus.', 'info');
       await refreshCurrentWorkspace();
     } catch (err) { toast(err.message, 'err'); }
   }
 
   async function handleCreatePickupSubmit(e) {
     e.preventDefault();
+    const buyerCode = (document.getElementById('pk-buyer-code')?.value || '').trim();
+    const buyerIdVal = Number(document.getElementById('pk-buyer')?.value || 0) || null;
+    if (!buyerCode && !buyerIdVal) {
+      toast('Masukkan Kode ID Buyer resmi terlebih dahulu (contoh: MRD-BYR-0005).', 'err');
+      return;
+    }
     try {
       const res = await api('/api/v1/pickup-requests', {
         method: 'POST',
         body: JSON.stringify({
-          buyer_id: Number(document.getElementById('pk-buyer').value) || null,
+          buyer_id: buyerIdVal,
+          buyer_code: buyerCode || null,
           agreed_escrow_usd: Number(document.getElementById('pk-escrow').value) || 0,
           pickup_city: document.getElementById('pk-city').value.trim(),
           pickup_address: document.getElementById('pk-address').value.trim(),
@@ -2650,10 +4217,22 @@ window.MeridianApp = (function () {
     const pLng = document.getElementById('ns-pickup-lng').value;
     const pReqId = document.getElementById('ns-pickup-req-id').value;
 
+    const customerIdVal = Number(document.getElementById('ns-customer')?.value || 0) || null;
+    const customerCodeVal = (document.getElementById('ns-customer-code')?.value || '').trim();
+    const buyerIdVal = Number(document.getElementById('ns-buyer')?.value || 0) || null;
+    const buyerCodeVal = (document.getElementById('ns-buyer-code')?.value || '').trim();
+
+    if (!customerIdVal && !customerCodeVal) {
+      toast('Masukkan Kode ID Pengirim (Shipper) terlebih dahulu.', 'err');
+      return;
+    }
+
     const payload = {
       pickup_request_id: pReqId ? Number(pReqId) : null,
-      customer_id: Number(document.getElementById('ns-customer').value),
-      buyer_id: Number(document.getElementById('ns-buyer').value) || null,
+      customer_id: customerIdVal || undefined,
+      customer_code: customerCodeVal || null,
+      buyer_id: buyerIdVal || undefined,
+      buyer_code: buyerCodeVal || null,
       carrier_id: Number(document.getElementById('ns-carrier').value),
       origin_location_id: Number(document.getElementById('ns-origin').value),
       destination_location_id: Number(document.getElementById('ns-dest').value),
@@ -2702,8 +4281,11 @@ window.MeridianApp = (function () {
           remarks: document.getElementById('cp-remarks').value.trim() || 'Pembaruan lokasi oleh Operator Cabang.',
         }),
       });
+      const target = state.shipments.find(s => s.id === Number(id));
+      if (target) state.selectedShipment = target;
       toast('Progres perjalanan berhasil disimpan.', 'ok');
       await refreshCurrentWorkspace();
+      if (state.selectedShipment) window.MeridianGlobe.focusShipment(state.selectedShipment);
     } catch (err) { toast(err.message, 'err'); }
   }
 
@@ -2720,8 +4302,11 @@ window.MeridianApp = (function () {
           description: document.getElementById('ex-desc').value.trim(),
         }),
       });
+      const target = state.shipments.find(s => s.id === Number(id));
+      if (target) state.selectedShipment = target;
       toast('Kendala tercatat dan estimasi tiba dihitung ulang.', 'ok');
       await refreshCurrentWorkspace();
+      if (state.selectedShipment) window.MeridianGlobe.focusShipment(state.selectedShipment);
     } catch (err) { toast(err.message, 'err'); }
   }
 
@@ -2751,7 +4336,7 @@ window.MeridianApp = (function () {
     } catch (err) { toast(err.message, 'err'); }
   }
 
-  async function runTimeTravel(hours, explicitId = null) {
+  async function runTimeTravel(hours, explicitId = null, reopenDetail = false) {
     const id = explicitId || document.getElementById('tt-shipment-id')?.value || state.selectedShipment?.id;
     if (!id) return toast('Pilih pengiriman terlebih dahulu.', 'err');
     try {
@@ -2760,11 +4345,18 @@ window.MeridianApp = (function () {
         body: JSON.stringify({ shipment_id: Number(id), hours: Number(hours) }),
       });
       state.selectedShipment = res.data.shipment;
-      toast(hours === 24 ? 'Simulasi maju +1 Hari (Besok)! Perhatikan animasi kendaraan di Peta 3D.' : `Simulasi waktu maju +${hours} jam berhasil.`, 'ok');
+      const label = hours < 0 ? 'Kemarin (-1 Hari)' : 'Besok (+1 Hari)';
+      toast(`Simulasi lompat ke ${label} berhasil! Posisi kendaraan & transit diperbarui.`, 'ok');
       await refreshCurrentWorkspace();
-      if (!document.getElementById('map-modal-overlay')?.classList.contains('hidden')) {
+      if (state.selectedShipment) {
+        renderInlineGlobeSidePanel();
         window.MeridianGlobe.focusShipment(state.selectedShipment);
+      }
+      if (!document.getElementById('map-modal-overlay')?.classList.contains('hidden')) {
         renderMapModalHud();
+      }
+      if (reopenDetail) {
+        await openShipmentDetailModal(Number(id));
       }
     } catch (err) { toast(err.message, 'err'); }
   }
@@ -2801,10 +4393,93 @@ window.MeridianApp = (function () {
     } catch (err) { toast(err.message, 'err'); }
   }
 
-  async function handleEscrowDeposit(id) {
+  function openEscrowPaymentModal(shipmentId) {
+    const s = state.shipments.find(x => Number(x.id) === Number(shipmentId));
+    if (!s || !s.escrow) {
+      toast('Data tagihan Rekening Jaminan tidak ditemukan.', 'err');
+      return;
+    }
+
+    const amount = Number(s.escrow.amount_usd || 0);
+    const bal = Number(state.wallet.balance_usd ?? state.user?.wallet_balance_usd ?? 0);
+    const shortfall = Math.max(0, Math.round((amount - bal) * 100) / 100);
+    const remaining = Math.max(0, Math.round((bal - amount) * 100) / 100);
+    const topUpStep = shortfall > 0 ? Math.min(shortfall, 5000000) : 0;
+
+    const body = `
+      <div class="alert-box alert-info" style="margin-bottom:14px;">
+        <strong>Perlindungan Rekening Jaminan (Escrow):</strong> Dana tidak langsung dikirim ke Pengirim. Uang disimpan aman di Rekening Jaminan Meridian hingga barang tiba dan Anda menekan <em>Konfirmasi Barang Diterima</em>.
+      </div>
+
+      <div class="surface-card card-pad" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span class="mono" style="font-size:15px;font-weight:800;color:var(--primary);">${esc(s.tracking_number)}</span>
+          ${statusBadge(s.status, s.is_delayed)}
+        </div>
+        <div style="font-weight:700;font-size:14.5px;margin-bottom:4px;">${esc(s.cargo_description)}</div>
+        <div class="muted-sm">Pengirim: <strong>${esc(s.customer?.name || 'Pengirim')}</strong> &middot; Rute: <span class="mono">${esc(s.origin_location?.code || '—')} &rarr; ${esc(s.destination_location?.code || '—')}</span></div>
+        ${s.seal_number ? `<div class="muted-sm" style="margin-top:2px;">Segel Fisik Operator: <span class="mono">${esc(s.seal_number)}</span> &middot; Berat Sah: ${Number(s.weight_kg || 0).toLocaleString('id-ID')} kg</div>` : ''}
+      </div>
+
+      <div class="form-grid-2" style="margin-bottom:14px;">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Tagihan Jaminan</div>
+          <div class="kpi-val" style="color:var(--warn);">${fmtMoney(amount)}</div>
+          <div class="kpi-sub">Nilai kontrak kesepakatan</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Saldo Dompet Anda</div>
+          <div class="kpi-val" style="color:${shortfall > 0 ? 'var(--danger)' : 'var(--ok)'};">${fmtMoney(bal)}</div>
+          <div class="kpi-sub">${shortfall > 0 ? `Kurang ${fmtMoney(shortfall)}` : `Sisa setelah bayar: ${fmtMoney(remaining)}`}</div>
+        </div>
+      </div>
+
+      ${shortfall > 0 ? `
+        <div class="alert-box alert-danger" style="margin-bottom:14px;">
+          <strong>Saldo Dompet Belum Mencukupi:</strong> Anda membutuhkan tambahan minimal <strong>${fmtMoney(shortfall)}</strong> agar bisa menyetor ke Rekening Jaminan. Klik tombol di bawah untuk membuat kode pembayaran <strong>QRIS Nasional</strong>.
+        </div>
+        <div class="btn-group" style="width:100%;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-lg" style="flex:1;" onclick="MeridianApp.quickTopUpAndRefreshPayment(${s.id}, ${Math.max(10, topUpStep)})">
+            + Top Up Kekurangan via QRIS (${fmtMoney(Math.max(10, topUpStep))})
+          </button>
+          <button type="button" class="btn btn-outline" onclick="MeridianApp.closeModal()">Tutup</button>
+        </div>
+      ` : `
+        <div class="alert-box alert-ok" style="margin-bottom:14px;">
+          <strong>Saldo Mencukupi:</strong> Dana <strong>${fmtMoney(amount)}</strong> siap dikunci ke Rekening Jaminan Meridian untuk resi <span class="mono">${esc(s.tracking_number)}</span>.
+        </div>
+        <div class="btn-group" style="width:100%;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ok btn-lg" style="flex:1;" onclick="MeridianApp.handleEscrowDeposit(${s.id}, true)">
+            Konfirmasi &amp; Bayar ke Rekening Jaminan (${fmtMoney(amount)})
+          </button>
+          <button type="button" class="btn btn-outline" onclick="MeridianApp.closeModal()">Batal</button>
+        </div>
+      `}
+    `;
+
+    openModal(`Pembayaran Rekening Jaminan · ${s.tracking_number}`, 'Setor dana aman ke rekening bersama Meridian', body);
+  }
+
+  async function quickTopUpAndRefreshPayment(shipmentId, amountUsd) {
+    try {
+      const amt = Math.max(10, Math.min(5000000, Math.ceil(Number(amountUsd || 10) * 100) / 100));
+      state.afterQrisEscrowShipmentId = Number(shipmentId);
+      const res = await api('/api/v1/wallet/topup/qris', {
+        method: 'POST',
+        body: JSON.stringify({ amount_usd: amt }),
+      });
+      await loadUtilityData();
+      openQrisInvoiceModal(res.data, Number(shipmentId));
+    } catch (err) {
+      toast(err.message || 'Gagal membuat kode pembayaran QRIS.', 'err');
+    }
+  }
+
+  async function handleEscrowDeposit(id, closeAfter = false) {
     try {
       const res = await api(`/api/v1/shipments/${id}/escrow/deposit`, { method: 'POST' });
       toast(res.message || 'Dana berhasil diamankan di Rekening Jaminan.', 'ok');
+      if (closeAfter) closeModal();
       await refreshCurrentWorkspace();
     } catch (err) { toast(err.message, 'err'); }
   }
@@ -2820,30 +4495,407 @@ window.MeridianApp = (function () {
     } catch (err) { toast(err.message, 'err'); }
   }
 
-  async function handleWalletTopUp(e) {
+  function fillTopupQuickAmt(val) {
+    const inp = document.getElementById('w-topup-amt');
+    if (!inp) return;
+    inp.value = String(val);
+    updateTopupPreview();
+  }
+
+  function updateTopupPreview() {
+    const amt = Math.max(0, Number(document.getElementById('w-topup-amt')?.value || 0));
+    const rate = getWalletRateIdr();
+    const usdEl = document.getElementById('tp-usd');
+    const idrEl = document.getElementById('tp-idr');
+    if (usdEl) usdEl.textContent = `+${fmtMoney(amt)} USD`;
+    if (idrEl) idrEl.textContent = `≈ ${fmtIdr(amt * rate)}`;
+  }
+
+  function fillWithdrawQuickAmt(val) {
+    const inp = document.getElementById('w-withdraw-amt');
+    if (!inp) return;
+    inp.value = String(val);
+    updateWithdrawPreview();
+  }
+
+  function updateWithdrawPreview() {
+    const amt = Math.max(0, Number(document.getElementById('w-withdraw-amt')?.value || 0));
+    const sel = document.getElementById('w-withdraw-bank-id');
+    const opt = sel ? sel.options[sel.selectedIndex] : null;
+    const rate = getWalletRateIdr();
+    const netIdr = Math.round(amt * rate);
+    const code = opt?.getAttribute('data-code') || 'BANK';
+    const num = opt?.getAttribute('data-num') || '';
+    const holder = opt?.getAttribute('data-holder') || '';
+    const rail = (code === 'CITIBANK' || code === 'HSBC') ? 'SWIFT' : (netIdr >= 250000000 ? 'RTGS' : 'BI-FAST');
+
+    const holderEl = document.getElementById('wp-holder');
+    const bankEl = document.getElementById('wp-bank');
+    const railEl = document.getElementById('wp-rail');
+    const netEl = document.getElementById('wp-net-idr');
+    if (holderEl && holder) holderEl.textContent = holder;
+    if (bankEl && num) bankEl.textContent = `${code} · ${num}`;
+    if (railEl) railEl.textContent = rail;
+    if (netEl) netEl.textContent = fmtIdr(netIdr);
+  }
+
+  async function handleAddBankAccount(e) {
     e.preventDefault();
+    const payload = {
+      bank_code: document.getElementById('ba-bank-code')?.value || 'BCA',
+      account_number: (document.getElementById('ba-acc-number')?.value || '').trim(),
+      account_holder_name: (document.getElementById('ba-holder-name')?.value || '').trim(),
+      branch_or_swift: (document.getElementById('ba-branch')?.value || '').trim() || null,
+      is_primary: Boolean(document.getElementById('ba-is-primary')?.checked),
+    };
     try {
-      await api('/api/v1/wallet/topup', { method: 'POST', body: JSON.stringify({ amount_usd: Number(document.getElementById('w-topup-amt').value) }) });
-      toast('Top Up saldo simulasi berhasil.', 'ok');
-      await refreshCurrentWorkspace();
+      const res = await api('/api/v1/wallet/bank-accounts', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      toast(res.message || 'Rekening bank berhasil disimpan.', 'ok');
+      await loadUtilityData();
+      state.walletTab = 'withdraw';
       renderUtilityDrawer();
-    } catch (err) { toast(err.message, 'err'); }
+    } catch (err) {
+      toast(err.message || 'Gagal menyimpan rekening bank.', 'err');
+    }
+  }
+
+  async function handleSetPrimaryBankAccount(id) {
+    try {
+      const res = await api(`/api/v1/wallet/bank-accounts/${id}/primary`, { method: 'PATCH' });
+      toast(res.message || 'Rekening utama diperbarui.', 'ok');
+      await loadUtilityData();
+      renderUtilityDrawer();
+    } catch (err) {
+      toast(err.message || 'Gagal mengubah rekening utama.', 'err');
+    }
+  }
+
+  async function handleDeleteBankAccount(id) {
+    if (!confirm('Hapus rekening bank ini dari daftar pencairan Anda?')) return;
+    try {
+      const res = await api(`/api/v1/wallet/bank-accounts/${id}`, { method: 'DELETE' });
+      toast(res.message || 'Rekening bank dihapus.', 'info');
+      await loadUtilityData();
+      renderUtilityDrawer();
+    } catch (err) {
+      toast(err.message || 'Gagal menghapus rekening bank.', 'err');
+    }
+  }
+
+  async function handleCreateQrisTopUp(e) {
+    e.preventDefault();
+    const amt = Number(document.getElementById('w-topup-amt')?.value || 0);
+    if (amt < 10) return toast('Nominal Top Up QRIS minimal $10 USD.', 'err');
+    const btn = document.getElementById('btn-create-qris');
+    if (btn) btn.disabled = true;
+    try {
+      state.afterQrisEscrowShipmentId = null;
+      const res = await api('/api/v1/wallet/topup/qris', {
+        method: 'POST',
+        body: JSON.stringify({ amount_usd: amt }),
+      });
+      await loadUtilityData();
+      renderUtilityDrawer();
+      openQrisInvoiceModal(res.data);
+    } catch (err) {
+      toast(err.message || 'Gagal membuat kode pembayaran QRIS.', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function openQrisInvoiceModalByCode(code) {
+    try {
+      const res = await api(`/api/v1/wallet/topup/qris/${encodeURIComponent(code)}`);
+      if (res.data?.status === 'PAID') {
+        openTopupReceiptModal(res.data);
+      } else {
+        openQrisInvoiceModal(res.data);
+      }
+    } catch (err) {
+      toast(err.message || 'Tagihan QRIS tidak ditemukan.', 'err');
+    }
+  }
+
+  function openQrisInvoiceModal(topup, escrowShipmentId = null) {
+    if (!topup) return;
+    if (escrowShipmentId) state.afterQrisEscrowShipmentId = Number(escrowShipmentId);
+    const baseIdr = Math.round(Number(topup.amount_usd || 0) * Number(topup.exchange_rate_idr || 16200));
+
+    const body = `
+      <div class="qris-payment-wrap">
+        <div class="qris-payment-sheet release-doc-sheet">
+          <div class="qris-sheet-header">
+            <div>
+              <div class="qris-brand-logo">QRIS</div>
+              <div class="qris-brand-sub">QR Code Standar Pembayaran Nasional</div>
+            </div>
+            <div class="qris-gpn-pill">GPN &middot; ID</div>
+          </div>
+
+          <div class="qris-merchant-block">
+            <div class="qris-merchant-name">${esc(topup.merchant_name || 'MERIDIAN ESCROW & CARGO')}</div>
+            <div class="qris-merchant-nmid mono">NMID: ${esc(topup.nmid || 'ID1026008819201')}</div>
+            <div class="qris-merchant-inv mono">No. Tagihan: ${esc(topup.invoice_code)}</div>
+          </div>
+
+          <div class="qris-svg-frame">
+            ${topup.qr_svg || ''}
+          </div>
+
+          <div class="qris-amount-box">
+            <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.06em;">Total Bayar Tepat (Termasuk Kode Unik)</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;flex-wrap:wrap;">
+              <span class="mono qris-amount-idr">${fmtIdr(topup.gross_amount_idr)}</span>
+              <button type="button" class="btn btn-sm btn-outline" style="color:#0f172a;border-color:#cbd5e1;min-height:28px;padding:3px 9px;" onclick="MeridianApp.copyQrisAmount(${Math.round(topup.gross_amount_idr)})">Salin</button>
+            </div>
+            <div style="font-size:11.5px;color:#475569;margin-top:4px;">
+              Saldo Masuk: <strong>+${fmtMoney(topup.amount_usd)} USD</strong> (${fmtIdr(baseIdr)} + Kode Unik <span class="mono">Rp ${Number(topup.unique_code_idr || 0)}</span>)
+            </div>
+          </div>
+
+          <div class="qris-timer-bar">
+            <span>Batas Waktu Pembayaran:</span>
+            <strong class="mono" id="qris-countdown-lbl">--:--</strong>
+          </div>
+        </div>
+
+        <div class="surface-card card-pad" style="margin-top:14px;">
+          <div class="field" style="margin-bottom:10px;">
+            <label>Pilih Aplikasi Pembayar (M-Banking / E-Wallet Anda)</label>
+            <select id="qris-payer-channel" class="select">
+              <option value="BCA Mobile / myBCA">BCA Mobile / myBCA (QRIS)</option>
+              <option value="Livin' by Mandiri">Livin' by Mandiri (QRIS)</option>
+              <option value="BRI BRImo">BRI BRImo (QRIS)</option>
+              <option value="BNI Wondr">BNI Wondr (QRIS)</option>
+              <option value="BSI Mobile">BSI Mobile (QRIS)</option>
+              <option value="GoPay">GoPay (QRIS)</option>
+              <option value="DANA">DANA (QRIS)</option>
+              <option value="OVO">OVO (QRIS)</option>
+              <option value="ShopeePay">ShopeePay (QRIS)</option>
+            </select>
+          </div>
+
+          <div class="btn-group" style="width:100%;flex-wrap:wrap;">
+            <button type="button" id="btn-confirm-qris" class="btn btn-ok btn-lg" style="flex:1;" onclick="MeridianApp.handleConfirmQrisPayment('${esc(topup.invoice_code)}')">
+              Saya Sudah Membayar (Verifikasi QRIS)
+            </button>
+            <button type="button" class="btn btn-outline" onclick="window.print()">Cetak QRIS</button>
+            <button type="button" class="btn btn-danger-soft" onclick="MeridianApp.handleCancelQrisPayment('${esc(topup.invoice_code)}', true)">Batalkan</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    openModal(`Pembayaran Top Up QRIS · ${topup.invoice_code}`, 'Pindai kode QRIS menggunakan aplikasi bank atau dompet digital Anda', body);
+
+    const expMs = topup.expires_at ? new Date(topup.expires_at).getTime() : (Date.now() + 15 * 60 * 1000);
+    const tick = () => {
+      const el = document.getElementById('qris-countdown-lbl');
+      if (!el) {
+        stopQrisCountdown();
+        return;
+      }
+      const diffSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+      const mm = String(Math.floor(diffSec / 60)).padStart(2, '0');
+      const ss = String(diffSec % 60).padStart(2, '0');
+      el.textContent = diffSec > 0 ? `${mm}:${ss}` : 'KEDALUWARSA';
+      if (diffSec === 0) {
+        el.style.color = '#dc2626';
+        stopQrisCountdown();
+      }
+    };
+    tick();
+    qrisCountdownInterval = setInterval(tick, 1000);
+  }
+
+  function copyQrisAmount(amountIdr) {
+    const str = String(Math.round(Number(amountIdr || 0)));
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(str).then(() => toast(`Nominal Rp ${Number(str).toLocaleString('id-ID')} disalin.`, 'ok'));
+    } else {
+      toast(`Nominal tepat: Rp ${Number(str).toLocaleString('id-ID')}`, 'info');
+    }
+  }
+
+  async function handleConfirmQrisPayment(invoiceCode) {
+    const btn = document.getElementById('btn-confirm-qris');
+    const channel = document.getElementById('qris-payer-channel')?.value || 'QRIS Nasional';
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api(`/api/v1/wallet/topup/qris/${encodeURIComponent(invoiceCode)}/confirm`, {
+        method: 'POST',
+        body: JSON.stringify({ payer_channel: channel }),
+      });
+      toast(res.message || 'Pembayaran QRIS terverifikasi!', 'ok');
+      const resumeShipmentId = state.afterQrisEscrowShipmentId;
+      state.afterQrisEscrowShipmentId = null;
+      await refreshCurrentWorkspace();
+      if (!document.getElementById('ws-utility-drawer')?.classList.contains('hidden')) {
+        state.walletTab = 'history';
+        renderUtilityDrawer();
+      }
+      if (resumeShipmentId) {
+        openEscrowPaymentModal(resumeShipmentId);
+      } else {
+        openTopupReceiptModal(res.data?.topup);
+      }
+    } catch (err) {
+      toast(err.message || 'Verifikasi pembayaran QRIS gagal.', 'err');
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function handleCancelQrisPayment(invoiceCode, closeAfter = false) {
+    try {
+      const res = await api(`/api/v1/wallet/topup/qris/${encodeURIComponent(invoiceCode)}/cancel`, { method: 'POST' });
+      toast(res.message || 'Tagihan QRIS dibatalkan.', 'info');
+      state.afterQrisEscrowShipmentId = null;
+      if (closeAfter) closeModal();
+      await loadUtilityData();
+      renderUtilityDrawer();
+    } catch (err) {
+      toast(err.message || 'Gagal membatalkan tagihan QRIS.', 'err');
+    }
+  }
+
+  async function handleWalletTopUp(e) {
+    return handleCreateQrisTopUp(e);
   }
 
   async function handleWalletWithdraw(e) {
     e.preventDefault();
+    const bankAccountId = Number(document.getElementById('w-withdraw-bank-id')?.value || 0);
+    const amountUsd = Number(document.getElementById('w-withdraw-amt')?.value || 0);
+    const notes = (document.getElementById('w-withdraw-notes')?.value || '').trim();
+
+    if (!bankAccountId) {
+      toast('Silakan pilih atau tambahkan rekening bank tujuan terlebih dahulu.', 'err');
+      setWalletTab('banks');
+      return;
+    }
+    if (amountUsd < 10) {
+      toast('Nominal penarikan minimal $10 USD.', 'err');
+      return;
+    }
+
     try {
-      await api('/api/v1/wallet/withdraw', {
+      const res = await api('/api/v1/wallet/withdraw', {
         method: 'POST',
         body: JSON.stringify({
-          amount_usd: Number(document.getElementById('w-withdraw-amt').value),
-          bank_destination: document.getElementById('w-withdraw-bank').value.trim(),
+          amount_usd: amountUsd,
+          bank_account_id: bankAccountId,
+          notes: notes || null,
         }),
       });
-      toast('Penarikan dana simulasi dicatat.', 'ok');
+      toast(res.message || 'Penarikan dana ke rekening bank berhasil diproses.', 'ok');
       await refreshCurrentWorkspace();
+      state.walletTab = 'history';
       renderUtilityDrawer();
-    } catch (err) { toast(err.message, 'err'); }
+      if (res.data?.withdrawal) {
+        openWithdrawalReceiptModal(res.data.withdrawal);
+      }
+    } catch (err) {
+      toast(err.message || 'Penarikan dana gagal diproses.', 'err');
+    }
+  }
+
+  async function openWithdrawalReceiptByCode(code) {
+    const cached = (state.wallet?.withdrawals || []).find(w => w.withdrawal_code === code);
+    if (cached) {
+      openWithdrawalReceiptModal(cached);
+      return;
+    }
+    try {
+      const res = await api(`/api/v1/wallet/withdrawals/${encodeURIComponent(code)}`);
+      openWithdrawalReceiptModal(res.data);
+    } catch (err) {
+      toast(err.message || 'Bukti penarikan tidak ditemukan.', 'err');
+    }
+  }
+
+  async function openTopupReceiptByCode(code) {
+    const cached = (state.wallet?.topups || []).find(t => t.invoice_code === code);
+    if (cached && cached.status === 'PAID') {
+      openTopupReceiptModal(cached);
+      return;
+    }
+    try {
+      const res = await api(`/api/v1/wallet/topup/qris/${encodeURIComponent(code)}`);
+      openTopupReceiptModal(res.data);
+    } catch (err) {
+      toast(err.message || 'Bukti QRIS tidak ditemukan.', 'err');
+    }
+  }
+
+  function openWithdrawalReceiptModal(w) {
+    if (!w) return;
+    const body = `
+      <div class="release-doc-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#7dd3fc;">MERIDIAN SETTLEMENT &amp; DISBURSEMENT</div>
+            <div style="font-size:17px;font-weight:800;margin-top:2px;">Bukti Pencairan Dana ke Rekening Bank</div>
+          </div>
+          <span class="badge badge-ok">BERHASIL DICAIRKAN</span>
+        </div>
+
+        <div class="wallet-summary-box" style="margin-bottom:14px;">
+          <div class="wsb-row"><span>Nomor Referensi Penarikan</span><strong class="mono">${esc(w.withdrawal_code)}</strong></div>
+          <div class="wsb-row"><span>Referensi Kliring (${esc(w.payout_rail)})</span><span class="mono">${esc(w.settlement_ref)}</span></div>
+          <div class="wsb-row"><span>Waktu Pencairan</span><span>${fmtDateTime(w.completed_at || w.created_at)}</span></div>
+          <div class="wsb-row"><span>Bank Tujuan</span><strong>${esc(w.bank_name)} (${esc(w.bank_code)})</strong></div>
+          <div class="wsb-row"><span>Nomor Rekening Tujuan</span><strong class="mono">${esc(w.account_number)}</strong></div>
+          <div class="wsb-row"><span>Nama Pemilik Rekening</span><strong>${esc(w.account_holder_name)}</strong></div>
+          ${w.branch_or_swift ? `<div class="wsb-row"><span>Cabang / Kode SWIFT</span><span>${esc(w.branch_or_swift)}</span></div>` : ''}
+          <div class="wsb-row"><span>Nominal Ditarik (USD)</span><strong class="mono">${fmtMoney(w.amount_usd)} USD</strong></div>
+          <div class="wsb-row"><span>Kurs Konversi Bank</span><span class="mono">1 USD = ${fmtIdr(w.exchange_rate_idr)}</span></div>
+          <div class="wsb-row"><span>Biaya Transfer</span><span>Gratis ($0)</span></div>
+          <div class="wsb-row wsb-total"><span>Total Diterima di Rekening</span><strong class="mono" style="color:var(--ok);">${fmtIdr(w.net_amount_idr)}</strong></div>
+          ${w.notes ? `<div class="wsb-row"><span>Catatan</span><span>${esc(w.notes)}</span></div>` : ''}
+        </div>
+
+        <div class="btn-group" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="window.print()">Cetak Bukti Transfer</button>
+          <button type="button" class="btn btn-primary" onclick="MeridianApp.closeModal()">Selesai</button>
+        </div>
+      </div>
+    `;
+    openModal(`Bukti Pencairan Bank · ${w.withdrawal_code}`, `${w.bank_name} — a.n. ${w.account_holder_name}`, body);
+  }
+
+  function openTopupReceiptModal(t) {
+    if (!t) return;
+    const body = `
+      <div class="release-doc-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#7dd3fc;">QRIS STANDAR PEMBAYARAN NASIONAL</div>
+            <div style="font-size:17px;font-weight:800;margin-top:2px;">Bukti Top Up Saldo Dompet Berhasil</div>
+          </div>
+          <span class="badge badge-ok">LUNAS TERVERIFIKASI</span>
+        </div>
+
+        <div class="wallet-summary-box" style="margin-bottom:14px;">
+          <div class="wsb-row"><span>Nomor Invoice QRIS</span><strong class="mono">${esc(t.invoice_code)}</strong></div>
+          <div class="wsb-row"><span>Nomor RRN Issuer</span><span class="mono">${esc(t.issuer_rrn || '—')}</span></div>
+          <div class="wsb-row"><span>Kanal Pembayaran</span><strong>${esc(t.payer_channel || 'QRIS Nasional')}</strong></div>
+          <div class="wsb-row"><span>Merchant Penerima</span><span>${esc(t.merchant_name || 'MERIDIAN ESCROW & CARGO')}</span></div>
+          <div class="wsb-row"><span>Waktu Pembayaran</span><span>${fmtDateTime(t.paid_at || t.updated_at)}</span></div>
+          <div class="wsb-row"><span>Total Dibayar (IDR)</span><strong class="mono">${fmtIdr(t.gross_amount_idr)}</strong></div>
+          <div class="wsb-row wsb-total"><span>Saldo Masuk ke Dompet</span><strong class="mono" style="color:var(--ok);">+${fmtMoney(t.amount_usd)} USD</strong></div>
+        </div>
+
+        <div class="btn-group" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="window.print()">Cetak Bukti QRIS</button>
+          <button type="button" class="btn btn-primary" onclick="MeridianApp.closeModal()">Selesai</button>
+        </div>
+      </div>
+    `;
+    openModal(`Bukti Pembayaran QRIS · ${t.invoice_code}`, 'Saldo telah aktif di Dompet Meridian Anda', body);
   }
 
   /* Chat Actions */
@@ -2941,6 +4993,8 @@ window.MeridianApp = (function () {
 
   async function handleAdminAddUser(e) {
     e.preventDefault();
+    const rawRole = document.getElementById('adm-u-role').value;
+    const isCust = rawRole === 'shipper' || rawRole === 'buyer';
     try {
       await api('/api/v1/admin/users', {
         method: 'POST',
@@ -2950,7 +5004,8 @@ window.MeridianApp = (function () {
           phone: document.getElementById('adm-u-phone').value.trim(),
           company_name: document.getElementById('adm-u-company').value.trim(),
           password: document.getElementById('adm-u-pass').value,
-          role: document.getElementById('adm-u-role').value,
+          role: isCust ? 'customer' : rawRole,
+          customer_type: isCust ? rawRole : null,
           location_id: document.getElementById('adm-u-loc').value ? Number(document.getElementById('adm-u-loc').value) : null,
         }),
       });
@@ -2961,6 +5016,8 @@ window.MeridianApp = (function () {
 
   async function handleAdminUpdateUser(e, id) {
     e.preventDefault();
+    const rawRole = document.getElementById('adm-eu-role').value;
+    const isCust = rawRole === 'shipper' || rawRole === 'buyer';
     const payload = {
       name: document.getElementById('adm-eu-name').value.trim(),
       email: document.getElementById('adm-eu-email').value.trim(),
@@ -2968,7 +5025,8 @@ window.MeridianApp = (function () {
       company_name: document.getElementById('adm-eu-company').value.trim(),
       identity_number: document.getElementById('adm-eu-idnum').value.trim(),
       city: document.getElementById('adm-eu-city').value.trim(),
-      role: document.getElementById('adm-eu-role').value,
+      role: isCust ? 'customer' : rawRole,
+      customer_type: isCust ? rawRole : null,
       location_id: document.getElementById('adm-eu-loc').value ? Number(document.getElementById('adm-eu-loc').value) : null,
     };
     const pass = document.getElementById('adm-eu-pass').value;
@@ -3093,8 +5151,33 @@ window.MeridianApp = (function () {
   let searchTimer = null;
   function handleSearchInput(val) {
     state.searchQuery = val;
+    state.shipmentPage = 1;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(async () => { await loadRoleShipments(); renderWorkspace(); }, 250);
+  }
+  async function handleShipmentFilterChange(field, val) {
+    state[field] = val;
+    state.shipmentPage = 1;
+    await loadRoleShipments();
+    renderWorkspace();
+  }
+  async function resetShipmentFilters() {
+    state.searchQuery = '';
+    state.filterStatus = '';
+    state.filterCarrier = '';
+    state.filterOrigin = '';
+    state.filterDest = '';
+    state.filterDelayed = '';
+    state.sortOption = 'created_at:desc';
+    state.shipmentPage = 1;
+    await loadRoleShipments();
+    renderWorkspace();
+  }
+  async function goToShipmentPage(pageNum) {
+    const last = state.shipmentMeta?.last_page || 1;
+    state.shipmentPage = Math.max(1, Math.min(last, Number(pageNum || 1)));
+    await loadRoleShipments();
+    renderWorkspace();
   }
   function handleCoffeeSearch(val) {
     state.coffeeSearch = val;
@@ -3136,12 +5219,18 @@ window.MeridianApp = (function () {
      ======================================================================== */
   async function init() {
     await loadBootstrap();
+    if (window.MeridianGlobe?.initStarfield) {
+      window.MeridianGlobe.initStarfield('cosmic-starfield');
+    }
     const initCfg = window.__MERIDIAN_INIT__ || { page: 'home', trackingNumber: null };
 
     window.addEventListener('popstate', () => {
       const p = window.location.pathname;
+      const qs = new URLSearchParams(window.location.search);
       if (p === '/login') navigate('login');
       else if (p === '/register') navigate('register');
+      else if (p === '/forgot-password') navigate('forgot-password');
+      else if (p === '/reset-password') navigate('reset-password', null, { token: qs.get('token') || '', email: qs.get('email') || '' });
       else if (p === '/admin') navigate('admin');
       else if (p === '/operator') navigate('operator');
       else if (p === '/shipper') navigate('shipper');
@@ -3152,6 +5241,9 @@ window.MeridianApp = (function () {
 
     if (initCfg.page === 'track') {
       await navigate('track', null, { trackingNumber: initCfg.trackingNumber });
+    } else if (initCfg.page === 'reset-password') {
+      const qs = new URLSearchParams(window.location.search);
+      await navigate('reset-password', null, { token: qs.get('token') || '', email: qs.get('email') || '' });
     } else if (['dashboard', 'admin', 'operator', 'shipper', 'buyer'].includes(initCfg.page)) {
       if (!state.user) {
         await navigate('login', '/login');
@@ -3159,7 +5251,7 @@ window.MeridianApp = (function () {
         const dest = initCfg.page === 'dashboard' ? resolveHomeWorkspaceForUser(state.user) : initCfg.page;
         await navigate(dest, '/' + dest);
       }
-    } else if (initCfg.page === 'login' || initCfg.page === 'register') {
+    } else if (['login', 'register', 'forgot-password'].includes(initCfg.page)) {
       if (state.user) {
         const dest = resolveHomeWorkspaceForUser(state.user);
         await navigate(dest, '/' + dest);
@@ -3173,16 +5265,29 @@ window.MeridianApp = (function () {
 
   document.addEventListener('DOMContentLoaded', init);
 
+  /* Lightweight passive pointer reflection for Liquid Glass specular sheen */
+  document.addEventListener('pointermove', (e) => {
+    const card = e.target?.closest?.('.surface-card, .kpi-card, .role-showcase-card, .trust-card, .feature-card, .hero-track-card, .home-cta-banner');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--lg-x', `${Math.round(e.clientX - rect.left)}px`);
+    card.style.setProperty('--lg-y', `${Math.round(e.clientY - rect.top)}px`);
+  }, { passive: true });
+
   return {
     navigate,
     openUserDashboard,
     switchAuthTab,
+    selectRegisterRole,
     handleLoginSubmit,
     handleRegisterSubmit,
+    handleForgotPasswordSubmit,
+    handleResetPasswordSubmit,
     handleLogout,
     handlePublicTrackSubmit,
     handlePublicTrackInline,
     toggleUtilityDrawer,
+    toggleInlineGlobeCollapse,
     closeUtilityDrawer,
     markAllNotificationsRead,
     clickNotification,
@@ -3190,10 +5295,18 @@ window.MeridianApp = (function () {
     closeModal,
     openHelpModal,
     openMapModal,
+    focusShipmentOnGlobe,
+    clearFocusedShipment,
     openMapAtPort,
     closeMapModal,
     openShipmentDetailModal,
     openCreatePickupModal,
+    openCreatePickupForPeer,
+    copyMyMemberId,
+    copyMemberCode,
+    lookupMemberInput,
+    selectMemberQuickChip,
+    startChatByCode,
     syncPickupModeHint,
     openRoutePlannerModal,
     updateRouteCalc,
@@ -3203,6 +5316,7 @@ window.MeridianApp = (function () {
     handleSaveProfile,
     handleAddExportProduct,
     handleDeleteExportProduct,
+    togglePasswordVisibility,
     handleCreatePickupSubmit,
     handleDispatchTruck,
     handleCancelPickup,
@@ -3220,8 +5334,25 @@ window.MeridianApp = (function () {
     handleShipperConfirm,
     handleBuyerConfirm,
     handleIssueReleaseDoc,
+    openEscrowPaymentModal,
+    quickTopUpAndRefreshPayment,
     handleEscrowDeposit,
     handleEscrowDispute,
+    setWalletTab,
+    fillTopupQuickAmt,
+    updateTopupPreview,
+    fillWithdrawQuickAmt,
+    updateWithdrawPreview,
+    handleAddBankAccount,
+    handleSetPrimaryBankAccount,
+    handleDeleteBankAccount,
+    handleCreateQrisTopUp,
+    openQrisInvoiceModalByCode,
+    handleConfirmQrisPayment,
+    handleCancelQrisPayment,
+    copyQrisAmount,
+    openWithdrawalReceiptByCode,
+    openTopupReceiptByCode,
     handleWalletTopUp,
     handleWalletWithdraw,
     startChatWith,
@@ -3239,6 +5370,9 @@ window.MeridianApp = (function () {
     handleAdminUpdateLocation,
     handleAdminDeleteShipment,
     handleSearchInput,
+    handleShipmentFilterChange,
+    resetShipmentFilters,
+    goToShipmentPage,
     handleCoffeeSearch,
     setCoffeeIslandFilter,
     setOperatorBranchFilter,
