@@ -4,30 +4,48 @@
 
 ```mermaid
 flowchart LR
-    U[Browser / Postman] --> R[Routes + Middleware<br/>auth, role:admin/operator]
-    R --> V[FormRequest Validation<br/>Iso6346Rule, Enums]
-    V --> C[Thin API Controllers]
-    C --> S1[ShipmentLifecycleService]
-    C --> S2[TrackingEventService]
-    C --> S3[EtaCalculationService]
-    C --> S4[ExceptionManagementService]
-    C --> S5[EscrowService]
-    C --> S6[NotificationService]
-    C --> S7[WeatherService]
-    S1 & S2 & S3 & S4 & S5 & S6 --> DB[(Eloquent ORM<br/>SQLite / MySQL 8)]
-    S7 -->|HTTP Client 5s timeout + Cache| OM[Open-Meteo Marine API]
+    U["Browser SPA / Postman / Mobile"] --> R["Routes + Middleware<br/>(auth:sanctum, role:admin,operator)"]
+    R --> V["FormRequest & Domain Guards<br/>(Iso6346Rule, Ownership, Chronology)"]
+    V --> C["Thin Controllers<br/>(Api/*Controller, ReleaseDocumentController)"]
+    C --> S1["ShipmentLifecycleService"]
+    C --> S2["TrackingEventService"]
+    C --> S3["EtaCalculationService"]
+    C --> S4["ExceptionManagementService"]
+    C --> S5["EscrowService + QrisGenerator"]
+    C --> S6["NotificationService + Mail"]
+    C --> S7["WeatherService"]
+    C --> S8["GeocodingService"]
+    S1 & S2 & S3 & S4 & S5 & S6 --> DB[("Eloquent ORM<br/>MySQL 8.0 / SQLite")]
+    S7 -->|"HTTP 5s Timeout + 10m Cache"| OMW["Open-Meteo Weather API"]
+    S8 -->|"HTTP 5s Timeout + 24h Cache"| OMG["Open-Meteo Geocoding API"]
 ```
 
-## 2. Responsibility Boundaries
+---
 
-- **Presentation Layer (`resources/views`, `public/assets/js`)**:
-  - Role-separated cosmic glassmorphism workspaces (`/admin`, `/operator`, `/shipper`, `/buyer`, `/track`).
-  - Unified **MapLibre GL JS v5** 3D Earth Globe with Esri World Imagery + OpenStreetMap layers.
-- **Transport & Validation Layer (`app/Http`)**:
-  - `RoleMiddleware` enforces server-side RBAC (`401` unauthenticated, `403` insufficient role).
-  - `ShipmentController` enforces server-side customer data scoping (`customer_id` / `buyer_id`).
-  - `FormRequest` classes isolate input validation (`Iso6346Rule` check-digit verification).
-- **Business Service Layer (`app/Services`)**:
-  - Encapsulates transactional integrity (`DB::transaction()`), state-machine guards, deterministic delay formulas, simulated escrow lock/release, and audit logging.
-- **External Integrations**:
-  - **Open-Meteo API**: Real-time marine weather per port coordinates, cached for 10 minutes with a resilient fallback estimator if offline/timeout.
+## 2. Architectural Boundaries & Design Principles
+
+1. **Transport & Security Boundary (`routes/api.php`, `bootstrap/app.php`, `RoleMiddleware`)**:
+   - Supports **dual authentication** via `auth:sanctum`: stateful encrypted session cookies for the web SPA and stateless `Authorization: Bearer <token>` personal access tokens for Postman/external integrations.
+   - Enforces server-side RBAC (`admin`, `operator`, `customer` split into `shipper`/`buyer`) and strict row-level ownership checks (`403 Forbidden` on cross-customer access).
+   - Centralized API exception handler in `bootstrap/app.php` guarantees consistent JSON `{ success: false, message: ... }` responses across `401`, `403`, `404`, `422`, and `500` without ever leaking internal PHP stack traces.
+2. **Validation Boundary (`app/Http/Requests`, `app/Rules/Iso6346Rule.php`)**:
+   - Validates ISO 6346 container check digits (`4 letters + 6 digits + modulo-11 check digit`), unique `MRD-BYR-XXXX` / `MRD-SHP-XXXX` member codes, coordinate bounds, and date ordering before controller execution.
+3. **Domain Service Layer (`app/Services`)**:
+   - `ShipmentLifecycleService`: Deterministic finite-state machine guarding status transitions and locking `DELIVERED` / `CANCELLED` as terminal states.
+   - `TrackingEventService`: Enforces chronological `event_time` ordering, syncs `current_location_id` & status inside `DB::transaction()`, and writes `audit_logs`.
+   - `EtaCalculationService`: Computes `calculated_eta`, `delay_hours`, `is_delayed` (against `config('cargotrace.delay_threshold_hours')`), and `delay_severity`.
+   - `ExceptionManagementService`: Manages `OPEN → INVESTIGATING → RESOLVED` lifecycle, freezes/unfreezes Escrow on severe holds (`CUSTOMS_HOLD`, `DAMAGED`, `MISROUTED`), and triggers recalculation.
+   - `EscrowService` & `QrisGenerator`: Atomic wallet/escrow ledger transactions, zero-dependency ISO/IEC 18004 QR SVG generation with EMVCo CRC-16 checksums, and automatic unlocking of Port Release Documents upon deposit.
+   - `WeatherService` & `GeocodingService`: Resilient external HTTP integrations with 5-second timeouts, caching, and deterministic offline fallbacks.
+4. **Presentation Layer (`resources/views`, `public/assets/css/liquid-glass.css`, `public/assets/js`)**:
+   - Refractive **Liquid Glass** UI across 4 role consoles + public tracking.
+   - **MapLibre GL JS v5** 3D globe with Catmull-Rom spline corridors, 7-stage transit itineraries, auto-rotating multimodal vehicle beacons, and compact tile provider attribution.
+   - **Chart.js v4** executive analytics and standalone printable A4 **Port Delivery Order (`port-release.blade.php`)**.
+
+---
+
+## 3. Known Limitations & Future Evolution
+
+- **Simulated Clearing Rails:** Escrow deposits, QRIS confirmations, and bank payouts (`BI-FAST / RTGS / SWIFT`) run as deterministic database transactions rather than live central-bank APIs.
+- **Real-Time Transport:** Live updates currently use asynchronous Fetch refreshes; high-frequency fleet telemetry can be upgraded to WebSockets (`Laravel Reverb`).
+- **PDF Engine:** Official A4 Port Release Documents use print-exact CSS (`@page { size: A4 }`) and downloadable standalone HTML certificates for zero-dependency portability; server-side headless Chromium/`dompdf` binary streaming can be added if binary `.pdf` attachments are required in emails.

@@ -1,88 +1,76 @@
-# Meridian — CargoTrace Global Export Visibility, Physical Verification & Escrow Platform
+# Meridian — CargoTrace Global Third-Party Export, Import & Escrow Platform
 
-> Web Programming 2 — Final Project (UAS) · Multimodal Nusantara export logistics (**5 Major Indonesian Islands → Global & USA/Europe Hubs**), delay threshold **12 hours**, primary exception **CUSTOMS_HOLD**, KPI **on-time delivery rate**.
+> **Web Programming 2 — Final Project (UAS)** · Live on **Oracle Cloud Infrastructure (OCI): <http://168.110.216.40>** · Multimodal cross-border export & import clearing house (**5 Major Indonesian Islands ↔ Global, USA, Europe & Asia Hubs**), configurable delay threshold (**12 hours**), primary disruption scenario **`CUSTOMS_HOLD`**, and executive KPIs (**On-Time Rate**, **Delay Rate**, and **Exception Rate**).
 
-Meridian is a Laravel 12 enterprise web application for global export cargo visibility, anti-fraud physical inspection, non-marketplace Nusantara coffee discovery, and simulated buyer–shipper escrow (*Rekening Jaminan*). It separates roles strictly across **Administrator (`/admin`)**, **Branch Operator (`/operator`)**, **Shipper / Pengirim (`/shipper`)**, and **Buyer / Pembeli (`/buyer`)**, features a Clean Daylight Bahasa Indonesia UI responsive for Desktop & Mobile, and plots multimodal land–sea–air cargo movement on an interactive 3D globe.
+Meridian (**CargoTrace**) is a **Laravel 12** enterprise logistics and escrow platform acting as a **neutral third-party export & import clearing house** across all commodity sectors (manufacturing, machinery, furniture, agriculture, coffee, spices, electronics, and industrial raw materials). It combines anti-fraud physical branch inspection, privacy-preserving **Unique Buyer/Shipper IDs (`MRD-BYR-XXXX` / `MRD-SHP-XXXX`)**, multimodal 3D globe tracking with 7-stage transit corridors, official printable A4 Port Delivery Orders (*Surat Pengambilan Barang Pelabuhan*), and buyer–shipper escrow (*Rekening Jaminan*) across four strict RBAC workspaces (**Administrator `/admin`**, **Branch Operator `/operator`**, **Shipper `/shipper`**, and **Buyer `/buyer`**).
 
 ---
 
-## 1. Problem
+## 1. Problem Statement
 
-Cross-border agricultural/coffee exporters and international buyers face recurring operational gaps:
+Cross-border exporters, importers, and international buyers face four critical operational risks:
 
-- **Cargo fraud risk:** Self-reported manifests without neutral physical verification lead to weight, quality, or seal discrepancies.
-- **Fragmented shipment visibility:** Shippers and Buyers cannot inspect real-time multimodal routes (land truck → sea vessel / air freighter) or deterministic delay status in one place.
-- **Payment trust barrier:** Buyers hesitate to wire funds directly to overseas suppliers without milestone-linked escrow protection.
-- **Unstructured discovery & support:** Exporters across Indonesia's 5 major islands lack a verified identity directory (non-marketplace) with direct buyer–shipper–operator chat and admin escalation.
+- **Self-reported manifest fraud:** Unverified seller manifests lead to weight, commodity, or container seal discrepancies.
+- **Customer list & privacy exposure:** Listing global buyers in public dropdowns leaks commercial relationships and fails to scale.
+- **Multimodal visibility & delay opacity:** Shippers and buyers struggle to track inland branch trucks, ocean transshipment hubs, air cargo legs, and deterministic customs/weather delays in one place.
+- **Cross-border payment & port release friction:** Buyers risk losing funds if paying upfront before delivery, while port terminals require formal verified Delivery Orders (*D/O & Telex Release e-B/L*) before releasing containers.
 
-## 2. Solution & Features
+---
 
-| Area | What it does |
+## 2. Core Solution & Key Features
+
+| Module | Capabilities |
 |---|---|
-| **Anti-fraud physical verification** | Shippers do **not** self-create official manifests. Clicking **Buat Pengiriman** dispatches a **Branch Operator** (`pickup_requests`) with our internal branch land fleet (`MRDTRK`) to physically verify cargo (5-point checklist + seal number) before recording the official shipment manifest, which the Shipper then reviews and approves. |
-| **Nusantara Coffee Directory (Non-Marketplace)** | Displays verified Indonesian coffee origins across all 5 islands (`Sumatra`, `Jawa`, `Kalimantan`, `Sulawesi`, `Papua`) with **zero price fields**. Buyers inspect verified Shipper profiles and negotiate terms directly via in-app Chat. |
-| **Multimodal 5-Island + Global Network** | 17 UN/LOCODE ports & cargo airports: exactly 1 seaport + 1 cargo airport per major Indonesian island (`IDBLW`/`IDKNO`, `IDTPR`/`IDCGK`, `IDPNK`/`WIOO`, `IDMAK`/`IDUPG`, `IDDJJ`/`WAJJ`) plus global & US hubs (`USLAX`, `USJFK`, `SGSIN`, `NLRTM`, `DEHAM`, `CNSHA`, `JPTYO`). Target arrival `≤ 7` days auto-recommends **AIR** (cargo aircraft); `> 7` days selects **SEA** (ocean vessel). |
-| **Shipment lifecycle** | Strict backend state machine (`CREATED → BOOKED/CONFIRMED → PICKED_UP → IN_TRANSIT → DELIVERED`). Illegal transitions are rejected (`422`) and `DELIVERED` is terminal. |
-| **Tracking timeline** | Append-only history with historical `latitude`/`longitude` coordinates, automatic location/status synchronization, and full audit logging. |
-| **ETA & delay engine** | `calculated_eta = expected_arrival + Σ(open exception impact_hours)`. Flagged *delayed* when slip ≥ configurable threshold (default `12` hours) with `delay_severity` (`NONE`, `LOW`, `MEDIUM`, `HIGH`). |
-| **Exception management** | Operators log `CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, `DAMAGED`, `MISROUTED`, and `DOCUMENTATION_ISSUE` across `OPEN → INVESTIGATING → RESOLVED`, automatically freezing/unfreezing escrow and recalculating ETA. |
-| **Escrow & Virtual Wallet** | Simulated buyer-to-shipper escrow (`AWAITING_PAYMENT → HELD_IN_ESCROW → FROZEN_ON_EXCEPTION / RELEASED / DISPUTED`), virtual wallet top-up, atomic payout on buyer delivery confirmation, and shipper bank withdrawal ledger. |
-| **Digital Release Document** | Generates printable/PDF **Telex Release (e-B/L)**, **Air Waybill**, or physical courier tracking record (`POST /api/v1/shipments/{id}/release-document`) for customs pickup. |
-| **Direct Chat & Bantuan Admin** | Real-time thread messaging (`Buyer ↔ Shipper ↔ Operator`), public & authenticated **Bantuan Admin** support tickets (`support_tickets`), and Admin Inbox replies. |
-| **Verified Profiles & RBAC** | Full identity profiles (Company, Phone/WA, NIB/NPWP, Address) with Admin verification badge (`PATCH /admin/users/{id}/verify`), server-side `role` middleware, and strict cross-customer ownership isolation (`403 Forbidden`). |
-| **Interactive 3D Multimodal Map** | MapLibre GL JS v5 3D globe with Daylight OpenStreetMap & Esri Satellite layers, animated Truck / Ship / Airplane markers, and **`Besok (+1 Hari)`** time-travel simulation synced with live vehicle progression. |
-| **ISO 6346 & Open-Meteo Weather** | Official ISO 6346 container check-digit validation (`App\Rules\Iso6346Rule`) and cached live port weather via Open-Meteo HTTP Client with 5 s timeout & offline fallback. |
-| **Public Tracking & Audit Log** | Sanitized public tracking (`/track/{number}` & `/api/v1/public/track/{number}`) and immutable `audit_logs` capturing actor, action, before/after JSON snapshots, and IP address. |
+| **Anti-Fraud Branch Inspection** | Shippers cannot self-create official manifests. Clicking **Buat Pengiriman** creates a `pickup_request` summoning a regional **Branch Operator** (`MRDTRK` land fleet) to physically inspect, weigh, and seal the cargo (5-point checklist + seal number) before registering the official manifest. |
+| **Unique Buyer & Shipper IDs** | Privacy-preserving member codes (`MRD-BYR-0005`, `MRD-SHP-0010`, `MRD-OPR-0002`) with exact server-side lookup (`GET /api/v1/users/lookup-member`)—replacing unscalable global customer dropdowns. |
+| **Shipment Lifecycle Engine** | Strict backend state machine (`CREATED → BOOKED/CONFIRMED → PICKED_UP → IN_TRANSIT → DELIVERED`) in `ShipmentLifecycleService`. Illegal jumps are rejected (`422`) and `DELIVERED` / `CANCELLED` are terminal. |
+| **Chronological Tracking Timeline** | Append-only checkpoints (`tracking_events`) enforcing chronological `event_time` ordering, terminal-state guards, coordinate history, automatic status/location sync, and immutable `audit_logs`. |
+| **Deterministic ETA & Delay Engine** | `calculated_eta = expected_arrival + Σ(unresolved exception impact_hours)`. Automatically flags `is_delayed = true` when slip ≥ `CARGOTRACE_DELAY_THRESHOLD` (default `12` hours) and computes `delay_severity` (`NONE`, `LOW`, `MEDIUM`, `HIGH`). |
+| **Exception Workflow & Email Alerts** | Operators log, investigate, and resolve `CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, `DAMAGED`, `MISROUTED`, and `DOCUMENTATION_ISSUE` (`OPEN → INVESTIGATING → RESOLVED`), triggering transactional email alerts (`ShipmentAlertMailNotification`), escrow freeze/unfreeze, and ETA recalculation. |
+| **Liquid Glass UI & 3D Spline Globe** | Refractive Liquid Glass interface + **MapLibre GL JS v5** 3D satellite/OSM globe with official compact tile attribution, glowing Catmull-Rom spline corridors, 7-stage maritime/air transit itineraries, auto-rotating Ship/Aircraft/Truck SVG beacons, and `← Kemarin / Besok →` simulation arrows. |
+| **Executive Analytics (`Chart.js`)** | Real-time `on_time_rate`, `delay_rate`, and `exception_rate` KPIs plus interactive **Chart.js** Doughnut (*Shipment by Status*) and Bar (*Shipment by Carrier*) visualizations, paired with server-side table search, multi-filter, sort, and pagination. |
+| **Escrow, Dynamic QRIS & Bank Rails** | Buyer-to-shipper *Rekening Jaminan* (`PENDING_DEPOSIT → HELD_IN_ESCROW → FROZEN_ON_EXCEPTION / RELEASED / DISPUTED`), EMVCo CRC-16 dynamic QRIS top-up invoices, and saved bank account withdrawals (`BI-FAST / RTGS / SWIFT`). |
+| **Official A4 Port Release Letter** | Dedicated **Surat Pengambilan Pelabuhan** download center in `/buyer` generating an official A4 **Delivery Order (D/O) & Electronic Telex Release e-B/L / e-AWB** (`/shipments/{id}/release-document`) with scannable ISO/IEC 18004 QR verification, SHA-256 hash, and circular port authority seal. |
+| **Dual External APIs** | **Open-Meteo Weather API** (live port conditions) + **Open-Meteo Geocoding API** (automatic pickup city/address coordinate resolution), both using `Http::timeout(5)`, caching, and resilient offline fallbacks. |
+
+---
 
 ## 3. Tech Stack
 
-- **Backend:** PHP 8.2+, Laravel 12, Eloquent ORM, Laravel HTTP Client
-- **Database:** SQLite by default (zero-config), MySQL 8 compatible via `.env`
-- **Frontend:** Blade partials, Clean Daylight Enterprise CSS, vanilla JavaScript + Fetch API, MapLibre GL JS v5 (3D globe), OpenStreetMap & Esri World Imagery tiles
-- **External API:** Open-Meteo (no API key required)
-- **Testing:** PHPUnit 11 (feature + unit test suites)
+- **Backend:** PHP 8.2+, Laravel 12, Laravel Sanctum v4 (Stateful SPA Session + Stateless Bearer Token), Eloquent ORM, FormRequest Validation (`Iso6346Rule`)
+- **Cloud & Database:** Deployed on **Oracle Cloud Infrastructure (OCI) Compute (`http://168.110.216.40`)** backed by **MySQL 8.0** (also supports SQLite for zero-config offline development & fast unit testing)
+- **Frontend:** Blade Templates, Liquid Glass CSS, Vanilla ES6+ JavaScript, **MapLibre GL JS v5**, **Chart.js v4**, OpenStreetMap & Esri World Imagery tiles
+- **External APIs:** Open-Meteo Forecast API & Open-Meteo Geocoding API (zero secret keys required)
+- **DevOps & Quality:** PHPUnit 11 (**67 tests, 654+ assertions**), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI
 
-## 4. Architecture & Technical Documentation
+---
 
+## 4. Layered Architecture
+
+```text
+Browser / API Client
+   └──► Routes + Middleware (auth:sanctum, role:admin,operator)
+           └──► FormRequest Validation (Iso6346Rule, Chronological & Ownership Rules)
+                   └──► Thin Controllers (REST JSON + Printable A4 Document Controller)
+                           └──► Service Layer (app/Services/*, DB::transaction)
+                                   ├──► Eloquent Models ──► MySQL 8 / SQLite
+                                   └──► External HTTP Client (5s timeout + Cache + Fallback)
+                                           ├──► Open-Meteo Weather API
+                                           └──► Open-Meteo Geocoding API
 ```
-Browser ──► Routes + Middleware (auth, role) ──► Controllers ──► Service Layer ──► Eloquent Models ──► Database
-                                                                     │
-                                                                     └──► Open-Meteo API (HTTP Client)
-```
 
-Core business logic lives in `app/Services`; controllers remain thin HTTP adapters:
-
-| Service | Responsibility |
-|---|---|
-| `ShipmentLifecycleService` | Allowed status transitions and guarding against illegal ones |
-| `TrackingEventService` | Recording events with coordinates, syncing location/status, audit log (`DB::transaction`) |
-| `EtaCalculationService` | Deterministic ETA, delay flag, and `delay_severity` calculation |
-| `ExceptionManagementService` | Logging, investigating, and resolving exceptions; freezing/unfreezing escrow & recalculating ETA |
-| `EscrowService` | Virtual wallet top-up, escrow deposit, atomic settlement on delivery, dispute handling, withdrawal |
-| `NotificationService` | Creating and dispatching persistent in-app notifications per role/user |
-| `WeatherService` | Open-Meteo integration with timeout, cache, and fallback |
-
-Additional documentation in `docs/`:
-
-- [Architecture Overview](docs/ARCHITECTURE.md)
-- [Entity Relationship Diagram (ERD — 15 tables)](docs/ERD.md)
+Detailed technical references in `docs/`:
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Entity Relationship Diagram & 19-Table Data Dictionary](docs/ERD.md)
 - [REST API Documentation](docs/API_DOCUMENTATION.md)
-- [Postman Collection](docs/postman_collection.json)
+- [Postman Collection v2.1](docs/postman_collection.json)
+- [Cloud Deployment & Code Interview Guide](docs/DEPLOYMENT_AND_INTERVIEW_GUIDE.md)
 
-## 5. Data Model (15 Core Tables)
+---
 
-`users` · `shipments` · `shipment_items` · `carriers` · `locations` · `tracking_events` · `shipment_exceptions` · `audit_logs` · `notifications` · `escrow_transactions` · `wallet_mutations` · `export_products` · `pickup_requests` · `chat_messages` · `support_tickets`
+## 5. Quick Start (Local & Docker)
 
-Key relationships:
-
-- `Shipment` **hasMany** `TrackingEvent`, `ShipmentException`, `ShipmentItem`, `ChatMessage`, and **hasOne** `EscrowTransaction`, `PickupRequest`
-- `Shipment` **belongsTo** `User` (shipper), `User` (buyer), `Carrier`, and `Location` (origin / destination / current)
-- `User` **belongsTo** `Location` (operator island branch) and **hasMany** `ExportProduct`, `PickupRequest`, `ChatMessage`, `SupportTicket`, `AppNotification`, `WalletMutation`
-
-See [docs/ERD.md](docs/ERD.md) for the complete schema diagram and data dictionary.
-
-## 6. Setup
-
+### Option A — Standard Local Setup (XAMPP / PHP + Composer)
 ```bash
 git clone https://github.com/Joni21-hub/Cargo_trance-Tugas-UAS.git
 cd Cargo_trance-Tugas-UAS
@@ -90,103 +78,73 @@ composer install
 cp .env.example .env
 php artisan key:generate
 
-# SQLite (default)
-touch database/database.sqlite      # Windows: type nul > database\database.sqlite
-
-# Migrate and seed master data & demo scenarios
+# SQLite quick setup (or configure DB_CONNECTION=mysql in .env for MySQL 8)
+touch database/database.sqlite   # Windows PowerShell: New-Item -ItemType File database/database.sqlite -Force
 php artisan migrate:fresh --seed
-
 php artisan serve
 ```
+Visit **<http://127.0.0.1:8000>**.
 
-Open <http://127.0.0.1:8000>.
+### Option B — One-Command Docker Stack (PHP 8.3-FPM + Nginx + MySQL 8.0)
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --seed --force
+```
+Visit **<http://127.0.0.1:8080>**.
 
-To use **MySQL 8**, set `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`, then run `php artisan migrate --seed`.
+### Demo Accounts (Password: `password`)
 
-### Seeded Accounts (password: `password`)
+| Role | Official ID | Email | Workspace |
+|---|---|---|---|
+| **Administrator** | `MRD-ADM-0001` | `admin@cargotrace.com` | `/admin` |
+| **Branch Operator (Jawa)** | `MRD-OPR-0002` | `operator@cargotrace.com` | `/operator` |
+| **Island Operators** | `MRD-OPR-XXXX` | `operator.sumatra@cargotrace.com` (+ kalimantan, sulawesi, papua) | `/operator` |
+| **Shipper (Exporter)** | `MRD-SHP-0010` | `shipper@cargotrace.com` *(alias: `shipper@gmail.com`)* | `/shipper` |
+| **Buyer (Importer)** | `MRD-BYR-0005` | `buyer@cargotrace.com` *(alias: `buyer@gmail.com`)* | `/buyer` |
 
-| Role | Email | Workspace |
-|---|---|---|
-| Administrator | `admin@cargotrace.com` | `/admin` |
-| Branch Operator (Jawa — `IDTPR`) | `operator@cargotrace.com` | `/operator` |
-| Island Operators (Sumatra / Kalimantan / Sulawesi / Papua) | `operator.sumatra@cargotrace.com`, `operator.kalimantan@cargotrace.com`, `operator.sulawesi@cargotrace.com`, `operator.papua@cargotrace.com` | `/operator` |
-| Shipper (Pengirim) | `shipper@cargotrace.com` *(alias: `shipper@gmail.com`)* | `/shipper` |
-| Buyer (Penerima) | `buyer@cargotrace.com` *(alias: `buyer@gmail.com`)* | `/buyer` |
+---
 
-### Seeded Master Data (`DatabaseSeeder`)
-
-- **16 verified users** (Admin, 5 Indonesian island operators, Nusantara coffee exporters, international buyers)
-- **17 UN/LOCODE hubs** (5 major Indonesian islands × 1 seaport + 1 cargo airport + 7 international hubs including `USLAX` & `USJFK`)
-- **11 carriers** (6 international sea lines, 2 national sea lines, 2 air cargo lines, 1 internal branch land fleet `MRDTRK`)
-- **9 Nusantara coffee directory entries** across Sumatra, Jawa, Kalimantan, Sulawesi, and Papua (non-marketplace, zero prices)
-- **4 demonstration shipments** covering on-time transit, `CUSTOMS_HOLD` (24 h delay), delivered + settled escrow, and awaiting shipper confirmation
-
-## 7. REST API (prefix `/api/v1`)
-
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/register`, `/login`, `/logout` | Public (register locked to `customer`) |
-| GET | `/user`, `/bootstrap` | Public / Session |
-| GET / PUT | `/profile`, `/users/{id}/public-profile`, `/operators` | Auth / Public directory |
-| GET | `/public/track/{number}` | Public |
-| GET / POST / PUT / DELETE | `/export-products`, `/export-products/{id}` | Public read / Auth Shipper & Admin write |
-| GET / POST / PATCH | `/pickup-requests`, `/pickup-requests/{id}/dispatch`, `/pickup-requests/{id}/cancel` | Auth Shipper / Operator & Admin |
-| GET | `/shipments` (search, date/port/branch/status filters, sorting, pagination) | Session (customer-scoped) / Public |
-| GET | `/shipments/{tracking\|container\|id}` | Scoped by ownership/role |
-| POST / PUT / DELETE | `/shipments`, `/shipments/{id}` | Operator, Admin |
-| POST | `/shipments/{id}/release-document` | Operator, Admin, or Shipper owner |
-| GET / POST | `/shipments/{id}/tracking` | Scoped / Operator, Admin |
-| GET / POST | `/shipments/{id}/exceptions` | Scoped / Operator, Admin |
-| POST | `/exceptions/{id}/investigate`, `/exceptions/{id}/resolve` | Operator, Admin |
-| POST | `/shipments/{id}/confirm-shipper`, `/confirm-buyer` | Shipper / Buyer owner |
-| GET / POST | `/wallet`, `/wallet/topup`, `/wallet/withdraw` | Authenticated user |
-| POST | `/shipments/{id}/escrow/deposit`, `/shipments/{id}/escrow/dispute` | Buyer owner |
-| GET / POST | `/chats/threads`, `/chats/messages` | Authenticated user |
-| GET / POST | `/support-tickets` | Public & Auth create / Auth read |
-| GET / PATCH / POST | `/notifications`, `/notifications/{id}/read`, `/notifications/read-all` | Authenticated user |
-| GET | `/audit-logs` | Operator, Admin |
-| POST | `/demo/time-travel` | Operator, Admin (when enabled) |
-| GET/POST/PUT/PATCH | `/admin/overview`, `/admin/users`, `/admin/users/{id}/verify`, `/admin/carriers`, `/admin/locations`, `/admin/support-tickets/{id}/reply` | Admin only |
-| GET | `/weather?location_id=` | Public |
-
-Status codes: `200/201` success, `401` unauthenticated, `403` forbidden, `404` not found, `422` validation error. All responses use the consistent JSON envelope `{ success, message, data }`. See [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) for complete payloads.
-
-## 8. Running Tests
+## 6. Running Automated Tests
 
 ```bash
+# Fast in-memory SQLite test suite
 php artisan test
+
+# Full MySQL 8 compatibility test suite
+DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 ```
 
-Current result: **52 tests, 395 assertions, all passing.** Coverage includes:
+**Latest Test Result:** **67 passed (654+ assertions, 0 failed)** across Unit and Feature suites (Authentication, Sanctum Bearer Tokens, RBAC & Negative Ownership Guards, ISO 6346 Check-Digit, Lifecycle State Machine, Chronological Tracking Events, Deterministic ETA/Delay Boundary `11h / 12h / multi-exception`, `CUSTOMS_HOLD` Escrow Freeze & Resolution, Unique Buyer ID Lookup, A4 Port Release Document Security, QRIS & Bank Withdrawals, Weather & Geocoding `Http::fake()`).
 
-- Authentication: valid/invalid login, email aliases, logout, registration (with anti-privilege-escalation check)
-- RBAC & Data Isolation: guest → `401`, customer → `403` on operator/admin endpoints and other customers' shipments
-- Shipment CRUD, validation, ISO 6346 check digit, illegal status transition (`CREATED → DELIVERED`) rejection
-- Tracking events: coordinate history, location sync, auto status transition, audit log
-- ETA/delay engine: `< 12 h` not delayed, `= 12 h` delayed, accumulation, resolution, `delay_severity`
-- Escrow, Virtual Wallet (`topup`, `deposit`, `withdraw`, `dispute`), Exception Investigation (`OPEN → INVESTIGATING → RESOLVED`), Notifications, Admin Provisioning, and Demo Time Travel
-- Enterprise modules: Verified Profiles, Nusantara Coffee Directory (5 islands, no prices), Shipper Pickup Call (`≤ 7` days auto-AIR, truck dispatch, conversion to official manifest with 5-point checklist), Direct Chat, Bantuan Admin Tickets & Replies, and Digital Release Documents
+---
 
-## 9. Configuration
+## 7. Group Scenario Parameters
 
-| Key | Default | Description |
+| Parameter | Value | Configuration Location |
 |---|---|---|
-| `CARGOTRACE_DELAY_THRESHOLD` | `12` | Hours of ETA slip before a shipment is flagged delayed |
-| `CARGOTRACE_ENABLE_DEMO_TOOLS` | `true` | Enables/disables the demo time-travel endpoint (`Besok +1 Hari`) |
+| **Corridor Focus** | 5 Indonesian Islands ↔ Global (USA, Europe, East Asia) | `DatabaseSeeder.php`, `globe-engine.js` |
+| **Delay Threshold** | `12` hours (`CARGOTRACE_DELAY_THRESHOLD=12`) | `.env`, `config/cargotrace.php` |
+| **Primary Exception** | `CUSTOMS_HOLD` (+24h impact, freezes Escrow) | `ExceptionManagementService.php` |
+| **Executive KPIs** | `on_time_rate`, `delay_rate`, `exception_rate` | `AdminController.php`, `DashboardController.php` |
 
-## 10. Known Limitations & Notes
+---
 
-- Escrow and virtual wallet flows are internal simulations (no live banking or payment gateway API integration).
-- API authentication uses Laravel stateful session cookies; stateless Sanctum bearer tokens can be added for external mobile clients.
-- Map visualization uses MapLibre GL JS v5 (OpenStreetMap & Esri tiles) to support 3D globe projection and animated multimodal vehicle icons.
-- Live deployment URL: _to be added after cloud deployment_.
+## 8. Known Limitations & Future Work
 
-## 11. Attribution
+- **Simulated Financial Settlement:** Escrow (*Rekening Jaminan*), dynamic QRIS confirmation, and bank clearing (`BI-FAST / RTGS / SWIFT`) are deterministic internal ledger simulations designed for academic safety without charging real bank cards.
+- **Polling vs. WebSockets:** Chat and notifications update on workspace actions/refresh rather than persistent WebSocket (`Laravel Reverb`) channels.
+- **Weather Informative Scope:** Live Open-Meteo port weather is presented strictly as real-time situational awareness at origin/current/destination hubs; ETA shifts are calculated deterministically from logged operational exceptions rather than black-box AI predictions.
 
-- [Laravel](https://laravel.com) — MIT
-- [MapLibre GL JS](https://maplibre.org) — BSD-3-Clause
-- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
-- Satellite imagery © Esri, Maxar, Earthstar Geographics
-- Weather data © [Open-Meteo](https://open-meteo.com) — CC BY 4.0
-- Fonts: Plus Jakarta Sans, JetBrains Mono (Google Fonts, OFL)
-- Parts of this code were produced with AI assistance and reviewed by the team.
+---
+
+## 9. Attribution & Licenses
+
+- [Laravel 12](https://laravel.com) & [Laravel Sanctum](https://laravel.com/docs/sanctum) — MIT License
+- [MapLibre GL JS v5](https://maplibre.org) — BSD-3-Clause License
+- [Chart.js v4](https://www.chartjs.org) — MIT License
+- Map tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; Satellite imagery © Esri, Maxar
+- Weather & Geocoding data © [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
+- Typography: Plus Jakarta Sans & JetBrains Mono (SIL Open Font License)
+- Portions of this project were developed and refined with AI pair-programming assistance and thoroughly verified by the engineering team.

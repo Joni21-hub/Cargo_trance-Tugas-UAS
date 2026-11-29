@@ -1,22 +1,40 @@
 {
   "info": {
-    "name": "Meridian (CargoTrace) REST API v1",
+    "name": "Meridian (CargoTrace) Enterprise REST API — UAS Complete",
     "_postman_id": "8e3b7e20-6c4d-4d89-9a4a-3b6e82c41101",
-    "description": "Postman collection for Meridian (CargoTrace) Global Shipment Visibility & Tracking Platform. Run Login first so Postman stores the Laravel session cookie automatically.",
+    "description": "Complete Postman v2.1 collection for Meridian (CargoTrace). Run '1.1 Login (Admin / Operator)' first — it automatically saves the Sanctum Bearer Token into {{bearer_token}} for all protected requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "base_url", "value": "http://127.0.0.1:8000/api/v1", "type": "string" },
-    { "key": "tracking_number", "value": "MRD-20261122-0001", "type": "string" },
+    { "key": "base_url", "value": "http://168.110.216.40/api/v1", "type": "string" },
+    { "key": "local_base_url", "value": "http://127.0.0.1:8000/api/v1", "type": "string" },
+    { "key": "bearer_token", "value": "", "type": "string" },
+    { "key": "tracking_number", "value": "CTG-20261101-0001", "type": "string" },
     { "key": "shipment_id", "value": "1", "type": "string" },
-    { "key": "exception_id", "value": "1", "type": "string" }
+    { "key": "exception_id", "value": "1", "type": "string" },
+    { "key": "buyer_code", "value": "MRD-BYR-0005", "type": "string" },
+    { "key": "shipper_code", "value": "MRD-SHP-0010", "type": "string" }
   ],
   "item": [
     {
-      "name": "1. Authentication & Bootstrap",
+      "name": "1. Auth, Sanctum Token & Member ID Lookup",
       "item": [
         {
-          "name": "Login (Operator)",
+          "name": "1.1 Login (Operator — Auto-Saves Bearer Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('bearer_token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -27,15 +45,25 @@
               "mode": "raw",
               "raw": "{\n  \"email\": \"operator@cargotrace.com\",\n  \"password\": \"password\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/login",
-              "host": ["{{base_url}}"],
-              "path": ["login"]
-            }
+            "url": "{{base_url}}/login"
           }
         },
         {
-          "name": "Login (Admin)",
+          "name": "1.2 Login (Admin — Auto-Saves Bearer Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('bearer_token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -46,401 +74,178 @@
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@cargotrace.com\",\n  \"password\": \"password\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/login",
-              "host": ["{{base_url}}"],
-              "path": ["login"]
-            }
+            "url": "{{base_url}}/login"
           }
         },
         {
-          "name": "Register Customer",
+          "name": "1.3 Get Authenticated User (Bearer Token)",
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [
               { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"PT Nusantara Ekspor\",\n  \"email\": \"eksportir@nusantara.id\",\n  \"password\": \"password123\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/register",
-              "host": ["{{base_url}}"],
-              "path": ["register"]
-            }
+            "url": "{{base_url}}/user"
           }
         },
         {
-          "name": "Get Current User",
+          "name": "1.4 Lookup Buyer by Unique ID (MRD-BYR-0005)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/user",
-              "host": ["{{base_url}}"],
-              "path": ["user"]
-            }
-          }
-        },
-        {
-          "name": "Bootstrap Metadata & KPIs",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/bootstrap",
-              "host": ["{{base_url}}"],
-              "path": ["bootstrap"]
-            }
-          }
-        },
-        {
-          "name": "Logout",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/logout",
-              "host": ["{{base_url}}"],
-              "path": ["logout"]
-            }
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/users/lookup-member?code={{buyer_code}}&type=buyer"
           }
         }
       ]
     },
     {
-      "name": "2. Shipments & Lifecycle",
+      "name": "2. Shipments, ISO 6346 & Negative Security Checks",
       "item": [
         {
-          "name": "List Shipments (Search & Filter)",
+          "name": "2.1 Sanitized Public Tracking (200 OK — No Auth)",
           "request": {
             "method": "GET",
             "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/shipments?per_page=15",
-              "host": ["{{base_url}}"],
-              "path": ["shipments"],
-              "query": [
-                { "key": "per_page", "value": "15" },
-                { "key": "status", "value": "IN_TRANSIT", "disabled": true },
-                { "key": "is_delayed", "value": "true", "disabled": true },
-                { "key": "search", "value": "CSQU", "disabled": true }
-              ]
-            }
+            "url": "{{base_url}}/public/track/{{tracking_number}}"
           }
         },
         {
-          "name": "Get Shipment Detail & Weather",
+          "name": "2.2 Guest Blocked on Private Shipments (401 Unauthorized)",
           "request": {
             "method": "GET",
             "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/shipments/{{tracking_number}}",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{tracking_number}}"]
-            }
+            "url": "{{base_url}}/shipments"
           }
         },
         {
-          "name": "Create Shipment (ISO 6346)",
+          "name": "2.3 List Shipments with Filter, Sort & Pagination (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/shipments?status=IN_TRANSIT&sort_by=calculated_eta&sort_dir=asc&per_page=15"
+          }
+        },
+        {
+          "name": "2.4 Create Official Shipment via Shipper/Buyer Codes & Valid ISO 6346 (201)",
           "request": {
             "method": "POST",
             "header": [
               { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tracking_number\": \"MRD-20261122-0001\",\n  \"container_number\": \"CSQU3054383\",\n  \"customer_id\": 3,\n  \"buyer_id\": 5,\n  \"carrier_id\": 1,\n  \"origin_location_id\": 1,\n  \"destination_location_id\": 3,\n  \"cargo_description\": \"Kopi Arabika Gayo Grade 1 (500 karung)\",\n  \"weight_kg\": 18500,\n  \"volume_cbm\": 64,\n  \"expected_departure\": \"2026-11-23 08:00:00\",\n  \"expected_arrival\": \"2026-12-10 18:00:00\",\n  \"notes\": \"Sertifikat phytosanitary terlampir\",\n  \"items\": [\n    {\n      \"item_name\": \"Kopi Arabika Gayo Grade 1\",\n      \"category\": \"Hasil Bumi & Kopi\",\n      \"quantity\": 500,\n      \"weight_kg\": 18500,\n      \"condition\": \"BAIK & SEGEL UTUH\"\n    }\n  ]\n}"
+              "raw": "{\n  \"customer_code\": \"{{shipper_code}}\",\n  \"buyer_code\": \"{{buyer_code}}\",\n  \"carrier_id\": 1,\n  \"origin_location_id\": 3,\n  \"destination_location_id\": 11,\n  \"container_number\": \"CSQU3054383\",\n  \"seal_number\": \"SEAL-MRD-8821\",\n  \"pickup_address\": \"Jepara, Jawa Tengah\",\n  \"cargo_description\": \"Furnitur Jati Ekspor SVLK (250 Koli)\",\n  \"weight_kg\": 14500,\n  \"volume_cbm\": 52,\n  \"contract_amount_usd\": 28000,\n  \"expected_departure\": \"2026-12-02\",\n  \"expected_arrival\": \"2026-12-20\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/shipments",
-              "host": ["{{base_url}}"],
-              "path": ["shipments"]
-            }
+            "url": "{{base_url}}/shipments"
           }
         },
         {
-          "name": "Update Shipment (Operator/Admin)",
+          "name": "2.5 Invalid ISO 6346 Check Digit Rejected (422 Validation Error)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_code\": \"{{shipper_code}}\",\n  \"carrier_id\": 1,\n  \"origin_location_id\": 3,\n  \"destination_location_id\": 11,\n  \"container_number\": \"CSQU3054384\",\n  \"cargo_description\": \"Bad Check Digit Test\",\n  \"weight_kg\": 5000,\n  \"expected_departure\": \"2026-12-02\",\n  \"expected_arrival\": \"2026-12-20\"\n}"
+            },
+            "url": "{{base_url}}/shipments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Chronological Tracking, Exceptions & Master Data",
+      "item": [
+        {
+          "name": "3.1 Add Chronological Checkpoint (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"location_id\": 13,\n  \"event_type\": \"IN_TRANSIT_CHECKPOINT\",\n  \"remarks\": \"Transiting Singapore Hub on schedule.\"\n}"
+            },
+            "url": "{{base_url}}/shipments/{{shipment_id}}/tracking"
+          }
+        },
+        {
+          "name": "3.2 Log CUSTOMS_HOLD Exception (+24h Delay & Freezes Escrow — 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exception_type\": \"CUSTOMS_HOLD\",\n  \"severity\": \"HIGH\",\n  \"impact_hours\": 24,\n  \"description\": \"Customs Hold 24 hours for export phytosanitary inspection.\"\n}"
+            },
+            "url": "{{base_url}}/shipments/{{shipment_id}}/exceptions"
+          }
+        },
+        {
+          "name": "3.3 Update / Resolve Exception via Standard PATCH (200 OK)",
           "request": {
             "method": "PATCH",
             "header": [
               { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"notes\": \"Dokumen ekspor terverifikasi oleh operator pelabuhan.\"\n}"
+              "raw": "{\n  \"status\": \"RESOLVED\",\n  \"resolution_notes\": \"Customs inspection cleared; vessel released.\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}"]
-            }
+            "url": "{{base_url}}/exceptions/{{exception_id}}"
           }
         },
         {
-          "name": "Confirm by Shipper",
+          "name": "3.4 Admin Overview Metrics (On-Time, Delay & Exception Rates)",
           "request": {
-            "method": "POST",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}/confirm-shipper",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}", "confirm-shipper"]
-            }
-          }
-        },
-        {
-          "name": "Confirm Receipt by Buyer",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}/confirm-buyer",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}", "confirm-buyer"]
-            }
-          }
-        },
-        {
-          "name": "Delete Shipment (Operator/Admin)",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}"]
-            }
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/admin/overview"
           }
         }
       ]
     },
     {
-      "name": "3. Tracking & Exceptions",
+      "name": "4. External APIs (Open-Meteo Weather & Geocoding)",
       "item": [
         {
-          "name": "Get Shipment Tracking History",
+          "name": "4.1 Live Port Weather Lookup",
           "request": {
             "method": "GET",
             "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}/tracking",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}", "tracking"]
-            }
+            "url": "{{base_url}}/weather?lat=-6.1018&lng=106.8836"
           }
         },
         {
-          "name": "Add Tracking Checkpoint (Operator/Admin)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"location_id\": 2,\n  \"event_type\": \"IN_TRANSIT_CHECKPOINT\",\n  \"remarks\": \"Kapal transit di Port of Singapore untuk pengisian bahan bakar.\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}/tracking",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}", "tracking"]
-            }
-          }
-        },
-        {
-          "name": "List Shipment Exceptions",
+          "name": "4.2 Live City/Address Geocoding Lookup",
           "request": {
             "method": "GET",
             "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}/exceptions",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}", "exceptions"]
-            }
-          }
-        },
-        {
-          "name": "Record Exception & Recalculate ETA (Operator/Admin)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"exception_type\": \"CUSTOMS_HOLD\",\n  \"severity\": \"HIGH\",\n  \"impact_hours\": 24,\n  \"description\": \"Penahanan kontainer oleh otoritas bea cukai untuk pemeriksaan dokumen ekspor.\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/shipments/{{shipment_id}}/exceptions",
-              "host": ["{{base_url}}"],
-              "path": ["shipments", "{{shipment_id}}", "exceptions"]
-            }
-          }
-        },
-        {
-          "name": "Resolve Exception (Operator/Admin)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"resolution_notes\": \"Dokumen terverifikasi, kontainer melanjutkan pelayaran.\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/exceptions/{{exception_id}}/resolve",
-              "host": ["{{base_url}}"],
-              "path": ["exceptions", "{{exception_id}}", "resolve"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "4. Master Data, Weather & Audit",
-      "item": [
-        {
-          "name": "List Locations",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/locations",
-              "host": ["{{base_url}}"],
-              "path": ["locations"]
-            }
-          }
-        },
-        {
-          "name": "List Active Carriers",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/carriers",
-              "host": ["{{base_url}}"],
-              "path": ["carriers"]
-            }
-          }
-        },
-        {
-          "name": "Get Live Port Weather",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/weather?location_id=1",
-              "host": ["{{base_url}}"],
-              "path": ["weather"],
-              "query": [{ "key": "location_id", "value": "1" }]
-            }
-          }
-        },
-        {
-          "name": "Get Audit Logs (Operator/Admin)",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/audit-logs",
-              "host": ["{{base_url}}"],
-              "path": ["audit-logs"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "5. Admin Exclusive Management",
-      "item": [
-        {
-          "name": "Admin Executive Overview",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/admin/overview",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "overview"]
-            }
-          }
-        },
-        {
-          "name": "List Users",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": {
-              "raw": "{{base_url}}/admin/users",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "users"]
-            }
-          }
-        },
-        {
-          "name": "Create User",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Operator Baru\",\n  \"email\": \"op.baru@meridian.id\",\n  \"password\": \"password123\",\n  \"role\": \"operator\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/admin/users",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "users"]
-            }
-          }
-        },
-        {
-          "name": "Create Carrier",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"code\": \"ZIMU\",\n  \"name\": \"ZIM Integrated Shipping\",\n  \"transport_mode\": \"SEA\",\n  \"contact_email\": \"ops@zim.com\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/admin/carriers",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "carriers"]
-            }
-          }
-        },
-        {
-          "name": "Create Location / Port",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"code\": \"IDSUB\",\n  \"name\": \"Port of Tanjung Perak (Surabaya)\",\n  \"type\": \"PORT\",\n  \"country\": \"Indonesia\",\n  \"latitude\": -7.2047,\n  \"longitude\": 112.7294\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/admin/locations",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "locations"]
-            }
+            "url": "{{base_url}}/geocode?q=Lhokseumawe"
           }
         }
       ]
