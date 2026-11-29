@@ -1,6 +1,6 @@
 # Meridian — CargoTrace Global Third-Party Export, Import & Escrow Platform
 
-> **Web Programming 2 — Final Project (UAS)** · Live on **Oracle Cloud Infrastructure (OCI): <http://168.110.216.40>** · Multimodal cross-border export & import clearing house (**5 Major Indonesian Islands ↔ Global, USA, Europe & Asia Hubs**), configurable delay threshold (**12 hours**), primary disruption scenario **`CUSTOMS_HOLD`**, and executive KPIs (**On-Time Rate**, **Delay Rate**, and **Exception Rate**).
+> **Web Programming 2 — Final Project (UAS)** · Live on **Oracle Cloud Infrastructure (OCI): <https://mymeridian.my.id>** (`168.110.216.40`) · Multimodal cross-border export & import clearing house (**5 Major Indonesian Islands ↔ Global, USA, Europe & Asia Hubs**), configurable delay threshold (**12 hours**), primary disruption scenario **`CUSTOMS_HOLD`**, and executive KPIs (**On-Time Rate**, **Delay Rate**, and **Exception Rate**).
 
 Meridian (**CargoTrace**) is a **Laravel 12** enterprise logistics and escrow platform acting as a **neutral third-party export & import clearing house** across all commodity sectors (manufacturing, machinery, furniture, agriculture, coffee, spices, electronics, and industrial raw materials). It combines anti-fraud physical branch inspection, privacy-preserving **Unique Buyer/Shipper IDs (`MRD-BYR-XXXX` / `MRD-SHP-XXXX`)**, multimodal 3D globe tracking with 7-stage transit corridors, official printable A4 Port Delivery Orders (*Surat Pengambilan Barang Pelabuhan*), and buyer–shipper escrow (*Rekening Jaminan*) across four strict RBAC workspaces (**Administrator `/admin`**, **Branch Operator `/operator`**, **Shipper `/shipper`**, and **Buyer `/buyer`**).
 
@@ -38,7 +38,7 @@ Cross-border exporters, importers, and international buyers face four critical o
 ## 3. Tech Stack
 
 - **Backend:** PHP 8.2+, Laravel 12, Laravel Sanctum v4 (Stateful SPA Session + Stateless Bearer Token), Eloquent ORM, FormRequest Validation (`Iso6346Rule`)
-- **Cloud & Database:** Deployed on **Oracle Cloud Infrastructure (OCI) Compute (`http://168.110.216.40`)** backed by **MySQL 8.0** (also supports SQLite for zero-config offline development & fast unit testing)
+- **Cloud & Database:** Deployed with **HTTPS/TLS (Certbot Let's Encrypt)** on **Oracle Cloud Infrastructure (OCI) Compute (`https://mymeridian.my.id` · `168.110.216.40`)** backed by **MySQL 8.0** (also supports SQLite for zero-config offline development & fast unit testing)
 - **Frontend:** Blade Templates, Liquid Glass CSS, Vanilla ES6+ JavaScript, **MapLibre GL JS v5**, **Chart.js v4**, OpenStreetMap & Esri World Imagery tiles
 - **External APIs:** Open-Meteo Forecast API & Open-Meteo Geocoding API (zero secret keys required)
 - **DevOps & Quality:** PHPUnit 11 (**67 tests, 654+ assertions**), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI

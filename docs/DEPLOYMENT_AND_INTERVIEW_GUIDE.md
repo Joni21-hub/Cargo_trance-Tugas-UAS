@@ -4,22 +4,22 @@ Dokumen ini disiapkan khusus untuk memenuhi **Fase 5 (Slide 18–24)** dari rubr
 
 ---
 
-## 1. Server Produksi Aktif — Oracle Cloud Infrastructure (OCI) + MySQL 8
+## 1. Server Produksi Aktif — Oracle Cloud Infrastructure (OCI) + MySQL 8 + SSL HTTPS
 
-Aplikasi dan database produksi berjalan di **Oracle Cloud Compute Server (`http://168.110.216.40`)** dengan **MySQL 8 (`cargotrace`)**.
+Aplikasi dan database produksi berjalan aman menggunakan **HTTPS (Let's Encrypt Certbot)** di **`https://mymeridian.my.id`** (`www.mymeridian.my.id` $\rightarrow$ Oracle Cloud Compute `168.110.216.40`) dengan **MySQL 8 (`cargotrace`)**.
 
-### Cara Sinkronisasi Pembaruan Terbaru ke Server Oracle Cloud (`168.110.216.40`)
+### Cara Sinkronisasi Pembaruan Terbaru ke Server Oracle Cloud (`mymeridian.my.id`)
 Setelah Anda melakukan `git commit` dan `git push` dari laptop ke GitHub, masuk ke server Oracle Cloud via SSH lalu jalankan perintah aman berikut (menggunakan `migrate --force` **tanpa** `migrate:fresh` agar data produksi Anda tidak terhapus):
 
 ```bash
-cd /var/www/Cargo_trance-Tugas-UAS   # sesuaikan dengan folder aplikasi di server Oracle Anda
+cd /var/www/cargotrace
 git pull origin main
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
 php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+sudo -u www-data php artisan config:cache
+sudo -u www-data php artisan route:cache
+sudo -u www-data php artisan view:cache
 ```
 
 ### Alternatif Menjalankan via Docker Compose (Lokal / Penguji)

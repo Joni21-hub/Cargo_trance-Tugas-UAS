@@ -20,7 +20,7 @@ return [
 
     'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
         '%s%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,168.110.216.40,::1',
+        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,168.110.216.40,mymeridian.my.id,www.mymeridian.my.id,::1',
         Sanctum::currentApplicationUrlWithPort(),
         Sanctum::currentRequestHost(),
     ))),

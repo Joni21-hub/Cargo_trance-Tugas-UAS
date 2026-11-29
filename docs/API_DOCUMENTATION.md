@@ -1,6 +1,6 @@
 # Meridian (CargoTrace) — REST API Documentation
 
-**Live Production Base URL (Oracle Cloud):** `http://168.110.216.40/api/v1`  
+**Live Production Base URL (Oracle Cloud HTTPS):** `https://mymeridian.my.id/api/v1` *(Server IP: `168.110.216.40`)*  
 **Local Development Base URL:** `http://127.0.0.1:8000/api/v1` *(also compatible directly at `/api`)*  
 **Content-Type & Accept:** `application/json`  
 **Authentication (`auth:sanctum`):**
