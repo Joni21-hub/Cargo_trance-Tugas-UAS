@@ -41,7 +41,7 @@ Cross-border exporters, importers, and international buyers face four critical o
 - **Cloud & Database:** Deployed with **HTTPS/TLS (Certbot Let's Encrypt)** on **Oracle Cloud Infrastructure (OCI) Compute (`https://mymeridian.my.id` · `168.110.216.40`)** backed by **MySQL 8.0** (also supports SQLite for zero-config offline development & fast unit testing)
 - **Frontend:** Blade Templates, Liquid Glass CSS, Vanilla ES6+ JavaScript, **MapLibre GL JS v5**, **Chart.js v4**, OpenStreetMap & Esri World Imagery tiles
 - **External APIs:** Open-Meteo Forecast API & Open-Meteo Geocoding API (zero secret keys required)
-- **DevOps & Quality:** PHPUnit 11 (**68 tests, 745 assertions**), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI
+- **DevOps & Quality:** PHPUnit 11 (**68 tests, 749 assertions**), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI
 
 ---
 
@@ -60,12 +60,19 @@ Browser / API Client
 ```
 
 Detailed technical references in `docs/`:
-- [System Architecture & Tech Stack Justification](docs/ARCHITECTURE.md)
+- [System Architecture & Tech Stack Justification](docs/ARCHITECTURE.md) · [Draw.io Diagram](docs/diagrams/Arsitektur_Meridian.drawio)
 - [Entity Relationship Diagram & 19-Table Data Dictionary](docs/ERD.md)
 - [REST API Documentation](docs/API_DOCUMENTATION.md)
 - [Postman Collection v2.1](docs/postman_collection.json)
 - [Automated Test Evidence](docs/TEST_EVIDENCE.md)
 - [Cloud Deployment & Code Interview Guide](docs/DEPLOYMENT_AND_INTERVIEW_GUIDE.md)
+- [Application Screenshots Gallery](docs/screenshots/)
+
+### Screenshots Preview
+
+| 3D Satellite Globe & Multimodal Corridor | Executive Analytics (`Chart.js`) | Official A4 Port Delivery Order (`D/O`) |
+|---|---|---|
+| ![3D Globe Route](docs/screenshots/01_buyer_3d_globe_route.png) | ![Admin Dashboard Charts](docs/screenshots/05_admin_dashboard_charts.png) | ![Port Release Order](docs/screenshots/08_port_release_header.png) |
 
 ---
 
@@ -121,7 +128,7 @@ php artisan test
 DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 ```
 
-**Latest Test Result:** **68 passed (745 assertions, 0 failed)** across Unit and Feature suites (Authentication, Sanctum Bearer Tokens, RBAC & Negative Ownership Guards, ISO 6346 Check-Digit, Lifecycle State Machine, Chronological Tracking Events, Deterministic ETA/Delay Boundary `11h / 12h / multi-exception` & Explicit `delay_explanation`, Date Range Filtering, `CUSTOMS_HOLD` Escrow Freeze & Resolution, Unique Buyer ID Lookup, A4 Port Release Document Security, QRIS & Bank Withdrawals, Weather & Geocoding `Http::fake()`).
+**Latest Test Result:** **68 passed (749 assertions, 0 failed)** across Unit and Feature suites (Authentication, Sanctum Bearer Tokens, RBAC & Negative Ownership Guards, ISO 6346 Check-Digit, Lifecycle State Machine, Chronological Tracking Events, Deterministic ETA/Delay Boundary `11h / 12h / multi-exception` & Explicit `delay_explanation`, Date Range Filtering, `CUSTOMS_HOLD` Escrow Freeze & 98%/2% Platform Fee Settlement, Unique Buyer ID Lookup, A4 Port Release Document Security, QRIS & Bank Withdrawals, Weather & Geocoding `Http::fake()`).
 
 ---
 
@@ -154,4 +161,5 @@ DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 - Map tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; Satellite imagery © Esri, Maxar
 - Weather & Geocoding data © [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
 - Typography: Plus Jakarta Sans & JetBrains Mono (SIL Open Font License)
+- Commodity Coffee Photography (`public/assets/images/coffee/`): Wikimedia Commons contributors (CC BY-SA / Public Domain) & Unsplash License
 - Portions of this project were developed and refined with AI pair-programming assistance and thoroughly verified by the engineering team.

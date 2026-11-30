@@ -266,7 +266,8 @@ body {
   top: 12px;
   margin: 12px 24px 0;
   border-radius: 20px !important;
-  padding: 11px 18px !important;
+  padding: 10px 16px !important;
+  gap: 10px;
   background-color: rgba(9, 20, 42, 0.40) !important;
   background-image: linear-gradient(
     180deg,
@@ -299,6 +300,32 @@ body {
   color: #e0f2fe !important;
 }
 
+.console-header-right {
+  gap: 6px;
+}
+.console-header-right .btn-sm {
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+.header-titles {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.header-page-title {
+  font-size: 15px;
+}
+.header-page-sub {
+  font-size: 11.5px;
+}
+@media (min-width: 961px) and (max-width: 1420px) {
+  #ws-btn-help-top {
+    display: none;
+  }
+  .console-header .user-chip-name {
+    max-width: 110px;
+  }
+}
 .user-chip {
   background: rgba(255, 255, 255, 0.09) !important;
   backdrop-filter: var(--lg-blur-pill);
