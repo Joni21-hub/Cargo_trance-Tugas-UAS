@@ -183,23 +183,41 @@ class UasRoadmapModulesTest extends TestCase
             'status' => 'HELD_IN_ESCROW',
         ]);
 
-        // 5. Buyer confirms receipt -> DELIVERED & Escrow automatically released to Shipper wallet!
+        // 5. Buyer confirms receipt -> DELIVERED: 98% ($24,500) to Shipper wallet & 2% ($500) to Meridian Admin treasury!
+        $admin = User::where('role', 'admin')->orderBy('id')->firstOrFail();
+        $adminInitialBal = (float) $admin->wallet_balance_usd;
+
         $this->actingAs($buyer)->postJson("/api/v1/shipments/{$shipmentId}/confirm-buyer")
             ->assertStatus(200);
 
         $this->assertDatabaseHas('escrow_transactions', [
             'shipment_id' => $shipmentId,
             'status' => 'RELEASED',
+            'amount_usd' => 25000,
+            'platform_fee_rate' => 2.00,
+            'platform_fee_usd' => 500.00,
+            'net_payout_usd' => 24500.00,
         ]);
-        $this->assertEquals(25000.0, (float) $shipper->fresh()->wallet_balance_usd);
+        $this->assertEquals(24500.0, (float) $shipper->fresh()->wallet_balance_usd);
+        $this->assertEquals($adminInitialBal + 500.0, (float) $admin->fresh()->wallet_balance_usd);
+        $this->assertDatabaseHas('wallet_mutations', [
+            'user_id' => $admin->id,
+            'shipment_id' => $shipmentId,
+            'type' => 'PLATFORM_FEE',
+            'amount_usd' => 500.00,
+        ]);
 
-        // 6. Shipper withdraws $10,000 from virtual wallet
+        $this->actingAs($admin)->getJson('/api/v1/admin/overview')
+            ->assertStatus(200)
+            ->assertJsonPath('data.metrics.platform_fee_rate', 2);
+
+        // 6. Shipper withdraws $10,000 from virtual wallet -> $14,500 remaining
         $this->actingAs($shipper)->postJson('/api/v1/wallet/withdraw', [
             'amount_usd' => 10000,
             'bank_destination' => 'Bank Mandiri #108-00-1928',
         ])->assertStatus(201);
 
-        $this->assertEquals(15000.0, (float) $shipper->fresh()->wallet_balance_usd);
+        $this->assertEquals(14500.0, (float) $shipper->fresh()->wallet_balance_usd);
     }
 
     public function test_demo_time_travel_triggers_delay_detection(): void

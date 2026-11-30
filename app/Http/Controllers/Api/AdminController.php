@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\AuditLog;
 use App\Models\Carrier;
+use App\Models\EscrowTransaction;
 use App\Models\ExportProduct;
 use App\Models\Location;
 use App\Models\PickupRequest;
@@ -68,6 +69,11 @@ class AdminController extends BaseApiController
                 'total_products' => ExportProduct::count(),
                 'pending_pickups' => PickupRequest::whereIn('status', ['PENDING_INSPECTION', 'OPERATOR_DISPATCHED'])->count(),
                 'open_tickets' => SupportTicket::whereIn('status', ['OPEN', 'IN_PROGRESS'])->count(),
+                'platform_fee_rate' => (float) config('cargotrace.platform_fee_percent', 2.0),
+                'platform_revenue_usd' => round((float) EscrowTransaction::where('status', 'RELEASED')->sum('platform_fee_usd'), 2),
+                'pending_fee_usd' => round((float) EscrowTransaction::whereIn('status', ['PENDING_DEPOSIT', 'HELD_IN_ESCROW', 'FROZEN_ON_EXCEPTION'])->sum('platform_fee_usd'), 2),
+                'escrow_volume_usd' => round((float) EscrowTransaction::whereNotIn('status', ['REFUNDED'])->sum('amount_usd'), 2),
+                'released_net_shipper_usd' => round((float) EscrowTransaction::where('status', 'RELEASED')->sum('net_payout_usd'), 2),
             ],
             'by_status' => $byStatus,
             'by_carrier' => $byCarrier,

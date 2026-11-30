@@ -14,6 +14,9 @@ class EscrowTransaction extends Model
         'shipper_id',
         'buyer_id',
         'amount_usd',
+        'platform_fee_rate',
+        'platform_fee_usd',
+        'net_payout_usd',
         'status',
         'deposited_at',
         'released_at',
@@ -22,6 +25,9 @@ class EscrowTransaction extends Model
 
     protected $casts = [
         'amount_usd' => 'float',
+        'platform_fee_rate' => 'float',
+        'platform_fee_usd' => 'float',
+        'net_payout_usd' => 'float',
         'deposited_at' => 'datetime',
         'released_at' => 'datetime',
     ];

@@ -255,8 +255,8 @@
 
         <div class="auth-feature-list">
           <div class="auth-feature-item">
-            <strong>1. Pihak Ketiga Netral (Tanpa Potongan Harga)</strong>
-            <span>Pembeli &amp; Pengirim negosiasi bebas via Chat; Meridian mengurus verifikasi, pelacakan &amp; Rekening Jaminan.</span>
+            <strong>1. Pihak Ketiga Netral (Biaya Layanan Transparan 2%)</strong>
+            <span>Buyer menyetor 100% kontrak ke Rekening Jaminan; saat barang tiba, Shipper menerima bersih 98% setelah potongan otomatis biaya layanan Meridian 2%.</span>
           </div>
           <div class="auth-feature-item">
             <strong>2. Cek Fisik di 5 Pulau &amp; Hub Global</strong>

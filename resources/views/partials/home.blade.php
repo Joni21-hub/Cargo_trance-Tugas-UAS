@@ -11,6 +11,7 @@
       <nav class="pub-nav-links">
         <a class="pub-nav-link" href="#beranda-lacak">Lacak Resi</a>
         <a class="pub-nav-link" href="#beranda-sistem-kerja">Sistem Kerja</a>
+        <a class="pub-nav-link" href="#beranda-biaya">Skema Biaya 2%</a>
         <a class="pub-nav-link" href="#beranda-keamanan">Keamanan &amp; Fitur</a>
         <a class="pub-nav-link" href="#beranda-jaringan">Jaringan &amp; Tujuan</a>
       </nav>
@@ -129,8 +130,45 @@
 
       <div class="role-showcase-card glass-surface">
         <div class="role-showcase-idx">LANGKAH 04 &middot; RILIS &amp; DANA CAIR</div>
-        <h3>Surat Rilis Digital &amp; Pencairan Otomatis</h3>
-        <p>Dokumen pengambilan resmi (e-B/L / Air Waybill / Resi Kurir) diterbitkan satu klik. Begitu Pembeli mengonfirmasi barang diterima sesuai kondisi, Rekening Jaminan langsung mencairkan dana ke Pengirim.</p>
+        <h3>Surat Rilis Digital &amp; Pencairan Bersih 98%</h3>
+        <p>Dokumen pengambilan resmi (D/O &amp; e-B/L / Air Waybill) diterbitkan satu klik. Saat Pembeli konfirmasi barang tiba, Shipper menerima bersih <strong>98%</strong> setelah potongan otomatis biaya layanan pihak ketiga Meridian <strong>2%</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- BAGIAN 1B: TRANSPARANSI SKEMA BIAYA LAYANAN PIHAK KETIGA MERIDIAN (2%) -->
+  <section class="home-band" id="beranda-biaya" style="padding-top:0;">
+    <div class="band-header">
+      <div class="band-kicker">SKEMA BIAYA PIHAK KETIGA TRANSPARAN · HANYA 2% SAAT TRANSAKSI SELESAI</div>
+      <h2 class="band-title">Bagaimana sistem pembagian Rekening Jaminan &amp; biaya layanan 2% bekerja.</h2>
+      <p class="band-desc">
+        Pendaftaran akun, direktori komoditas, dan negosiasi Chat 100% gratis. Meridian hanya mengenakan biaya layanan pihak ketiga sebesar <strong>2%</strong> dari nilai kontrak yang dipotong otomatis saat dana berhasil dicairkan ke Shipper.
+      </p>
+    </div>
+
+    <div class="roles-showcase" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:18px;">
+      <div class="role-showcase-card glass-surface">
+        <div class="role-showcase-idx">TAHAP 1 &middot; SETORAN PEMBELI (100%)</div>
+        <h3>Buyer Transfer 100% Sesuai Kontrak</h3>
+        <p>Pembeli menyetor penuh nilai kesepakatan ke Rekening Jaminan Meridian tanpa biaya tambahan di atas harga kontrak. Contoh kontrak <strong>$25,000 USD</strong> &rarr; Buyer setor tepat <strong>$25,000 USD</strong>.</p>
+      </div>
+
+      <div class="role-showcase-card glass-surface">
+        <div class="role-showcase-idx">TAHAP 2 &middot; PENGAWALAN PIHAK KETIGA</div>
+        <h3>Dana Dijaga &amp; Barang Dicek Fisik</h3>
+        <p>Selama barang dijemput truk cabang, disegel ISO 6346, hingga berlayar/terbang di rute 3D, dana 100% dikunci aman di Meridian (otomatis dibekukan bila terjadi kendala <em>Customs Hold</em> atau kerusakan).</p>
+      </div>
+
+      <div class="role-showcase-card glass-surface">
+        <div class="role-showcase-idx">TAHAP 3 &middot; POTONGAN OTOMATIS 2%</div>
+        <h3>Biaya Layanan Meridian 2%</h3>
+        <p>Begitu Buyer menekan <strong>Barang Diterima</strong>, sistem memotong otomatis <strong>2%</strong> (contoh: <strong>$500 USD</strong> dari $25,000) sebagai pendapatan jasa inspeksi fisik, segel resmi, dokumen D/O pelabuhan, dan proteksi Escrow.</p>
+      </div>
+
+      <div class="role-showcase-card glass-surface">
+        <div class="role-showcase-idx">TAHAP 4 &middot; HAK BERSIH SHIPPER (98%)</div>
+        <h3>Shipper Terima Bersih 98% Instan</h3>
+        <p>Sisa bersih <strong>98%</strong> (contoh: <strong>$24,500 USD</strong>) langsung masuk ke dompet Shipper detik itu juga dan siap ditarik ke rekening bank lokal (BI-FAST / RTGS) maupun valas (SWIFT) tanpa biaya admin penarikan.</p>
       </div>
     </div>
   </section>
@@ -161,7 +199,7 @@
         <div class="trust-card-badge trust-badge-ok">PERLINDUNGAN PENGIRIM (SHIPPER / EKSPORTIR)</div>
         <h3>Kirim produk apa saja keluar/dalam negeri tanpa ribet &amp; pasti terbayar</h3>
         <ul class="trust-list">
-          <li><strong>Bebas Semua Komoditas &amp; 0% Potongan Harga:</strong> Tidak dibatasi jenis barang tertentu—dari hasil pertanian hingga produk pabrik—dengan kebebasan penuh menentukan harga langsung bersama Buyer.</li>
+          <li><strong>Harga Bebas Dinegosiasikan &amp; Biaya Layanan Jelas 2%:</strong> Anda bebas menentukan harga langsung bersama Buyer di Chat. Buyer menyetor 100% kontrak, dan biaya layanan pihak ketiga Meridian sebesar 2% hanya dipotong otomatis saat dana cair (98% bersih masuk ke dompet Anda).</li>
           <li><strong>Kepastian Dana Pembeli Sebelum Rilis Barang:</strong> Anda dapat melihat status dana Pembeli yang sudah masuk di Rekening Jaminan sebelum menerbitkan Surat Rilis Digital.</li>
           <li><strong>Penjemputan Cabang &amp; Pencairan Otomatis:</strong> Tinggal panggil Operator lewat satu tombol; truk cabang membantu proses muat dan dana otomatis cair ke dompet saat Buyer konfirmasi terima.</li>
         </ul>

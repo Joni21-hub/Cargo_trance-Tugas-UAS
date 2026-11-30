@@ -18,8 +18,29 @@ use Illuminate\Support\Facades\DB;
 class EscrowService
 {
     public const USD_TO_IDR_RATE = 16200.0;
+    public const PLATFORM_FEE_PERCENT = 2.0;
     public const QRIS_NMID = 'ID1026008819201';
     public const QRIS_MERCHANT_NAME = 'MERIDIAN ESCROW & CARGO';
+
+    /**
+     * Compute deterministic 2% Meridian third-party fee and 98% net Shipper payout.
+     *
+     * @return array{gross_usd: float, fee_rate: float, fee_usd: float, net_payout_usd: float}
+     */
+    public static function calculateBreakdown(float $grossUsd, ?float $feeRate = null): array
+    {
+        $gross = round(max(0.0, $grossUsd), 2);
+        $rate = round($feeRate ?? (float) config('cargotrace.platform_fee_percent', self::PLATFORM_FEE_PERCENT), 2);
+        $fee = round($gross * ($rate / 100.0), 2);
+        $net = round(max(0.0, $gross - $fee), 2);
+
+        return [
+            'gross_usd' => $gross,
+            'fee_rate' => $rate,
+            'fee_usd' => $fee,
+            'net_payout_usd' => $net,
+        ];
+    }
 
     /**
      * Official clearing banks supported for Indonesian BI-FAST/RTGS and International SWIFT payouts.
@@ -72,14 +93,19 @@ class EscrowService
             return null;
         }
 
+        $calc = self::calculateBreakdown($amountUsd);
+
         return EscrowTransaction::firstOrCreate(
             ['shipment_id' => $shipment->id],
             [
                 'shipper_id' => $shipment->customer_id,
                 'buyer_id' => $shipment->buyer_id,
-                'amount_usd' => $amountUsd,
+                'amount_usd' => $calc['gross_usd'],
+                'platform_fee_rate' => $calc['fee_rate'],
+                'platform_fee_usd' => $calc['fee_usd'],
+                'net_payout_usd' => $calc['net_payout_usd'],
                 'status' => 'PENDING_DEPOSIT',
-                'notes' => 'Menunggu setoran dana oleh Buyer ke Rekening Jaminan (Escrow) Meridian.',
+                'notes' => "Menunggu setoran penuh 100% Buyer ke Rekening Jaminan Meridian (Biaya Layanan Pihak Ketiga {$calc['fee_rate']}% dipotong otomatis saat dana cair ke Shipper).",
             ]
         );
     }
@@ -124,11 +150,16 @@ class EscrowService
                 'description' => "Setoran Rekening Jaminan untuk {$shipment->tracking_number}",
             ]);
 
+            $calc = self::calculateBreakdown((float) $escrow->amount_usd, $escrow->platform_fee_rate > 0 ? (float) $escrow->platform_fee_rate : null);
+
             $escrow->update([
                 'buyer_id' => $freshBuyer->id,
+                'platform_fee_rate' => $calc['fee_rate'],
+                'platform_fee_usd' => $calc['fee_usd'],
+                'net_payout_usd' => $calc['net_payout_usd'],
                 'status' => 'HELD_IN_ESCROW',
                 'deposited_at' => now(),
-                'notes' => 'Dana ditahan aman di rekening bersama Escrow Meridian hingga barang diterima Buyer.',
+                'notes' => 'Dana 100% ditahan aman di Rekening Jaminan Meridian. Saat barang diterima Buyer, Shipper menerima bersih 98% ($' . number_format($calc['net_payout_usd'], 2) . ') setelah potongan Biaya Layanan Meridian ' . $calc['fee_rate'] . '% ($' . number_format($calc['fee_usd'], 2) . ').',
             ]);
 
             AuditLog::create([
@@ -137,7 +168,12 @@ class EscrowService
                 'model_type' => EscrowTransaction::class,
                 'model_id' => $escrow->id,
                 'old_values' => ['status' => 'PENDING_DEPOSIT'],
-                'new_values' => ['status' => 'HELD_IN_ESCROW', 'amount_usd' => $escrow->amount_usd],
+                'new_values' => [
+                    'status' => 'HELD_IN_ESCROW',
+                    'amount_usd' => $calc['gross_usd'],
+                    'platform_fee_usd' => $calc['fee_usd'],
+                    'net_payout_usd' => $calc['net_payout_usd'],
+                ],
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
 
@@ -146,7 +182,7 @@ class EscrowService
                 $shipment->id,
                 'ESCROW_UPDATE',
                 "Dana Escrow Ditahan ({$shipment->tracking_number})",
-                'Buyer telah menyetor $' . number_format($escrow->amount_usd, 2) . ' USD ke Escrow. Pengiriman aman untuk dikonfirmasi.'
+                'Buyer telah menyetor penuh $' . number_format($calc['gross_usd'], 2) . ' USD ke Rekening Jaminan Meridian. Estimasi pencairan bersih Anda (98%): $' . number_format($calc['net_payout_usd'], 2) . ' USD setelah biaya layanan pihak ketiga ' . $calc['fee_rate'] . '% ($' . number_format($calc['fee_usd'], 2) . ' USD).'
             );
 
             $shipment->ensureReleaseDocumentIssued();
@@ -239,25 +275,50 @@ class EscrowService
                 throw new DomainException("Dana Escrow berstatus '{$escrow->status}' dan tidak dapat dicairkan.");
             }
 
+            $calc = self::calculateBreakdown((float) $escrow->amount_usd, $escrow->platform_fee_rate > 0 ? (float) $escrow->platform_fee_rate : null);
+            $gross = $calc['gross_usd'];
+            $rate = $calc['fee_rate'];
+            $fee = $calc['fee_usd'];
+            $net = $calc['net_payout_usd'];
+
             $shipper = User::where('id', $escrow->shipper_id)->lockForUpdate()->firstOrFail();
-            $shipper->wallet_balance_usd = round($shipper->wallet_balance_usd + $escrow->amount_usd, 2);
+            $shipper->wallet_balance_usd = round($shipper->wallet_balance_usd + $net, 2);
             $shipper->save();
 
             WalletMutation::create([
                 'user_id' => $shipper->id,
                 'shipment_id' => $shipment->id,
                 'type' => 'ESCROW_RELEASE',
-                'amount_usd' => $escrow->amount_usd,
+                'amount_usd' => $net,
                 'balance_after_usd' => $shipper->wallet_balance_usd,
                 'reference_code' => 'ESC-REL-' . strtoupper(substr(uniqid(), -6)),
-                'description' => "Pencairan Rekening Jaminan dari pengiriman {$shipment->tracking_number}",
+                'description' => "Pencairan Bersih 98% Rekening Jaminan {$shipment->tracking_number} (Kontrak $" . number_format($gross, 2) . " - Biaya Layanan Meridian {$rate}% $" . number_format($fee, 2) . ')',
             ]);
+
+            $admin = User::where('role', 'admin')->orderBy('id')->lockForUpdate()->first();
+            if ($admin && $fee > 0) {
+                $admin->wallet_balance_usd = round($admin->wallet_balance_usd + $fee, 2);
+                $admin->save();
+
+                WalletMutation::create([
+                    'user_id' => $admin->id,
+                    'shipment_id' => $shipment->id,
+                    'type' => 'PLATFORM_FEE',
+                    'amount_usd' => $fee,
+                    'balance_after_usd' => $admin->wallet_balance_usd,
+                    'reference_code' => 'MRD-FEE-' . strtoupper(substr(uniqid(), -6)),
+                    'description' => "Pendapatan Komisi Pihak Ketiga {$rate}% dari pengiriman {$shipment->tracking_number} (Kontrak $" . number_format($gross, 2) . ')',
+                ]);
+            }
 
             $oldStatus = $escrow->status;
             $escrow->update([
+                'platform_fee_rate' => $rate,
+                'platform_fee_usd' => $fee,
+                'net_payout_usd' => $net,
                 'status' => 'RELEASED',
                 'released_at' => now(),
-                'notes' => 'Dana Escrow 100% resmi dicairkan ke saldo dompet Shipper setelah konfirmasi Buyer.',
+                'notes' => 'Dana dicairkan: $' . number_format($net, 2) . ' USD (98%) ke saldo dompet Shipper & $' . number_format($fee, 2) . " USD ({$rate}%) tercatat sebagai Biaya Layanan Pihak Ketiga Meridian.",
             ]);
 
             AuditLog::create([
@@ -266,7 +327,13 @@ class EscrowService
                 'model_type' => EscrowTransaction::class,
                 'model_id' => $escrow->id,
                 'old_values' => ['status' => $oldStatus],
-                'new_values' => ['status' => 'RELEASED', 'amount_usd' => $escrow->amount_usd],
+                'new_values' => [
+                    'status' => 'RELEASED',
+                    'gross_amount_usd' => $gross,
+                    'platform_fee_rate' => $rate,
+                    'platform_fee_usd' => $fee,
+                    'net_payout_usd' => $net,
+                ],
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
 
@@ -274,9 +341,19 @@ class EscrowService
                 $shipper->id,
                 $shipment->id,
                 'ESCROW_UPDATE',
-                "Dana Escrow Cair ({$shipment->tracking_number})",
-                '$' . number_format($escrow->amount_usd, 2) . ' USD telah masuk ke saldo dompet Anda dan siap ditarik ke rekening bank.'
+                "Dana Escrow Cair 98% ({$shipment->tracking_number})",
+                '$' . number_format($net, 2) . ' USD telah masuk ke saldo dompet Anda (Kontrak $' . number_format($gross, 2) . ' − Biaya Layanan Meridian ' . $rate . '% $' . number_format($fee, 2) . ') dan siap ditarik ke rekening bank.'
             );
+
+            if ($admin && $fee > 0) {
+                $this->notificationService->notify(
+                    $admin->id,
+                    $shipment->id,
+                    'ESCROW_UPDATE',
+                    "Komisi Layanan 2% Masuk ({$shipment->tracking_number})",
+                    'Kas Meridian menerima komisi layanan pihak ketiga sebesar +$' . number_format($fee, 2) . ' USD (' . $rate . '% dari kontrak $' . number_format($gross, 2) . ').'
+                );
+            }
 
             return $escrow->fresh();
         });

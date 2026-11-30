@@ -554,9 +554,9 @@
         $escrowStatusText = !$escrow
             ? 'NON-ESCROW / DISETUJUI PENGIRIM'
             : ($escrow->status === 'RELEASED'
-                ? 'LUNAS & DANA TELAH DICAIRKAN ($' . number_format((float) $escrow->amount_usd, 0) . ' USD)'
+                ? 'LUNAS & DICAIRKAN ($' . number_format((float) $escrow->amount_usd, 0) . ' USD · 98% Shipper / 2% Komisi Meridian)'
                 : ($escrow->status === 'HELD_IN_ESCROW'
-                    ? 'DIJAMIN PENUH DI ESCROW MERIDIAN ($' . number_format((float) $escrow->amount_usd, 0) . ' USD)'
+                    ? 'DIJAMIN PENUH DI ESCROW MERIDIAN ($' . number_format((float) $escrow->amount_usd, 0) . ' USD · Biaya Layanan 2%)'
                     : $escrow->status));
         $backPortal = $user->isBuyer() ? '/buyer' : ($user->isShipper() ? '/shipper' : ($user->isOperator() ? '/operator' : '/admin'));
     @endphp

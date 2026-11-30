@@ -14,6 +14,7 @@ window.MeridianApp = (function () {
     operators: [],
     stats: {},
     delayThresholdHours: 12,
+    platformFeePercent: 2.0,
     demoToolsEnabled: true,
     unreadNotifications: 0,
     unreadChats: 0,
@@ -313,6 +314,17 @@ window.MeridianApp = (function () {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
   }
 
+  function getAuthToken() {
+    try { return window.sessionStorage.getItem('meridian_api_token') || ''; } catch { return ''; }
+  }
+
+  function setAuthToken(token) {
+    try {
+      if (token) window.sessionStorage.setItem('meridian_api_token', token);
+      else window.sessionStorage.removeItem('meridian_api_token');
+    } catch {}
+  }
+
   function esc(str) {
     if (str === null || str === undefined) return '';
     return String(str)
@@ -408,11 +420,13 @@ window.MeridianApp = (function () {
   }
 
   async function api(path, options = {}) {
+    const token = getAuthToken();
     const opts = {
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
         'X-CSRF-TOKEN': csrfToken(),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
         ...(options.headers || {}),
       },
@@ -509,9 +523,40 @@ window.MeridianApp = (function () {
     return ['CONFIRMED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED'].includes(s.status);
   }
 
+  function calcEscrowBreakdown(escrowOrAmount) {
+    if (escrowOrAmount && typeof escrowOrAmount === 'object') {
+      const gross = Math.round(Number(escrowOrAmount.amount_usd || 0) * 100) / 100;
+      const rate = Number(escrowOrAmount.platform_fee_rate || state.platformFeePercent || 2.0);
+      const fee = escrowOrAmount.platform_fee_usd !== undefined && Number(escrowOrAmount.platform_fee_usd) > 0
+        ? Number(escrowOrAmount.platform_fee_usd)
+        : Math.round(gross * (rate / 100) * 100) / 100;
+      const net = escrowOrAmount.net_payout_usd !== undefined && Number(escrowOrAmount.net_payout_usd) > 0
+        ? Number(escrowOrAmount.net_payout_usd)
+        : Math.max(0, Math.round((gross - fee) * 100) / 100);
+      return { gross, rate, fee, net };
+    }
+    const gross = Math.max(0, Math.round(Number(escrowOrAmount || 0) * 100) / 100);
+    const rate = Number(state.platformFeePercent || 2.0);
+    const fee = Math.round(gross * (rate / 100) * 100) / 100;
+    const net = Math.max(0, Math.round((gross - fee) * 100) / 100);
+    return { gross, rate, fee, net };
+  }
+
+  function updateEscrowBreakdownHint(inputId, hintId) {
+    const inp = document.getElementById(inputId);
+    const hint = document.getElementById(hintId);
+    if (!inp || !hint) return;
+    const b = calcEscrowBreakdown(inp.value);
+    if (b.gross <= 0) {
+      hint.innerHTML = 'Tanpa kontrak Rekening Jaminan ($0 USD).';
+      return;
+    }
+    hint.innerHTML = `Setor Buyer 100%: <strong>${fmtMoney(b.gross)}</strong> &middot; Komisi Meridian ${b.rate}%: <strong style="color:var(--warn);">-${fmtMoney(b.fee)}</strong> &middot; Cair Bersih Shipper (98%): <strong style="color:var(--ok);">${fmtMoney(b.net)}</strong>`;
+  }
+
   function renderMemberVerifiedCardHtml(member, expectedType = 'buyer') {
     if (!member || !member.id) {
-      const ex = expectedType === 'shipper' ? 'MRD-SHP-0004' : 'MRD-BYR-0005';
+      const ex = expectedType === 'shipper' ? 'MRD-SHP-0008' : 'MRD-BYR-0013';
       const roleName = expectedType === 'shipper' ? 'Pengirim (Shipper)' : 'Pembeli (Buyer)';
       return `
         <div class="member-hint-card">
@@ -636,6 +681,7 @@ window.MeridianApp = (function () {
     state.operators = d.operators || [];
     state.stats = d.stats || {};
     state.delayThresholdHours = d.delay_threshold_hours || 12;
+    state.platformFeePercent = Number(d.platform_fee_percent ?? 2.0);
     state.demoToolsEnabled = d.demo_tools_enabled !== false;
     state.unreadNotifications = d.unread_notifications || 0;
     state.unreadChats = d.unread_chats || 0;
@@ -731,7 +777,7 @@ window.MeridianApp = (function () {
       state.notifications = nRes.data?.items || [];
       state.unreadNotifications = nRes.data?.unread_count ?? 0;
     } catch {}
-    if (state.user.role === 'customer') {
+    if (['customer', 'admin'].includes(state.user.role)) {
       try {
         const wRes = await api('/api/v1/wallet');
         state.wallet = wRes.data || { balance_usd: 0, mutations: [] };
@@ -1118,6 +1164,7 @@ window.MeridianApp = (function () {
     if (btn) btn.disabled = true;
     try {
       const res = await api('/api/v1/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      if (res.data?.token) setAuthToken(res.data.token);
       state.user = res.data.user;
       toast(`Selamat datang, ${state.user.name}`, 'ok');
       const target = resolveHomeWorkspaceForUser(state.user);
@@ -1181,6 +1228,7 @@ window.MeridianApp = (function () {
     if (btn) btn.disabled = true;
     try {
       const res = await api('/api/v1/register', { method: 'POST', body: JSON.stringify(payload) });
+      if (res.data?.token) setAuthToken(res.data.token);
       state.user = res.data.user;
       const target = resolveHomeWorkspaceForUser(state.user);
       const roleLabel = target === 'buyer' ? 'Pembeli (Buyer)' : 'Pengirim (Shipper)';
@@ -1296,6 +1344,7 @@ window.MeridianApp = (function () {
 
   async function handleLogout() {
     try { await api('/api/v1/logout', { method: 'POST' }); } catch {}
+    setAuthToken(null);
     state.user = null;
     state.selectedShipment = null;
     state.shipments = [];
@@ -1360,11 +1409,11 @@ window.MeridianApp = (function () {
 
     const btnWallet = document.getElementById('ws-btn-wallet');
     if (btnWallet) {
-      const showW = logged && ['shipper', 'buyer'].includes(state.page);
+      const showW = logged && ['shipper', 'buyer', 'admin'].includes(state.page);
       btnWallet.classList.toggle('hidden', !showW);
       if (showW) {
         const bal = state.wallet.balance_usd ?? state.user.wallet_balance_usd ?? 0;
-        btnWallet.textContent = `Dompet: ${fmtMoney(bal)}`;
+        btnWallet.textContent = state.page === 'admin' ? `Kas Komisi: ${fmtMoney(bal)}` : `Dompet: ${fmtMoney(bal)}`;
       }
     }
 
@@ -1796,6 +1845,38 @@ window.MeridianApp = (function () {
             <div class="kpi-label">Jaringan &amp; Tiket Bantuan</div>
             <div class="kpi-val">${m.total_locations ?? state.locations.length}</div>
             <div class="kpi-sub">${m.total_carriers ?? state.adminCarriers.length} mitra &middot; ${m.open_tickets ?? 0} tiket bantuan</div>
+          </div>
+        </div>
+
+        <div class="surface-card card-pad" style="margin-bottom:18px;border-color:rgba(56,189,248,0.32);">
+          <div class="section-bar" style="margin-bottom:12px;">
+            <div>
+              <div class="section-title">Pendapatan Komisi Pihak Ketiga Meridian (${m.platform_fee_rate ?? state.platformFeePercent}% per Transaksi Cair)</div>
+              <div class="muted-sm">Buyer menyetor 100% kontrak ke Rekening Jaminan; saat pengiriman berstatus Diterima (DELIVERED), sistem memotong otomatis ${m.platform_fee_rate ?? state.platformFeePercent}% untuk Kas Meridian dan mencairkan 98% bersih ke Shipper.</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'history')">Buka Kas &amp; Mutasi Komisi 2% &rarr;</button>
+          </div>
+          <div class="kpi-grid" style="margin-bottom:0;">
+            <div class="kpi-card">
+              <div class="kpi-label">Pendapatan Komisi Realisasi (${m.platform_fee_rate ?? 2}%)</div>
+              <div class="kpi-val" style="color:var(--ok);">${fmtMoney(m.platform_revenue_usd ?? state.wallet.balance_usd ?? 0)}</div>
+              <div class="kpi-sub">Sudah masuk Kas Meridian (DELIVERED)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Potensi Komisi Escrow Aktif (${m.platform_fee_rate ?? 2}%)</div>
+              <div class="kpi-val" style="color:var(--warn);">${fmtMoney(m.pending_fee_usd ?? 0)}</div>
+              <div class="kpi-sub">Menunggu serah terima selesai</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Cair Bersih ke Shipper (98%)</div>
+              <div class="kpi-val" style="color:var(--primary);">${fmtMoney(m.released_net_shipper_usd ?? 0)}</div>
+              <div class="kpi-sub">Diterima eksportir setelah potongan 2%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Volume Kontrak Escrow (100%)</div>
+              <div class="kpi-val">${fmtMoney(m.escrow_volume_usd ?? 0)}</div>
+              <div class="kpi-sub">Nilai kontrak yang dikawal Meridian</div>
+            </div>
           </div>
         </div>
 
@@ -2420,7 +2501,13 @@ window.MeridianApp = (function () {
                 <div class="form-grid-3">
                   <div class="field"><label>Tanggal Berangkat <span class="req">*</span></label><input id="ns-departure" type="date" value="${dep}" class="input mono" required></div>
                   <div class="field"><label>Perkiraan Tiba <span class="req">*</span></label><input id="ns-arrival" type="date" value="${arr}" class="input mono" required></div>
-                  <div class="field"><label>Nilai Rekening Jaminan ($ USD)</label><input id="ns-contract-usd" type="number" step="100" min="0" value="${pkp?.agreed_escrow_usd ?? 25000}" class="input mono"></div>
+                  <div class="field">
+                    <label>Nilai Rekening Jaminan ($ USD)</label>
+                    <input id="ns-contract-usd" type="number" step="100" min="0" value="${pkp?.agreed_escrow_usd ?? 25000}" class="input mono" oninput="MeridianApp.updateEscrowBreakdownHint('ns-contract-usd', 'ns-escrow-hint')">
+                  </div>
+                </div>
+                <div id="ns-escrow-hint" class="muted-sm" style="margin:-6px 0 12px;padding:8px 12px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.22);">
+                  ${(() => { const b = calcEscrowBreakdown(pkp?.agreed_escrow_usd ?? 25000); return `Setor Buyer 100%: <strong>${fmtMoney(b.gross)}</strong> &middot; Komisi Meridian ${b.rate}%: <strong style="color:var(--warn);">-${fmtMoney(b.fee)}</strong> &middot; Cair Bersih Shipper (98%): <strong style="color:var(--ok);">${fmtMoney(b.net)}</strong>`; })()}
                 </div>
 
                 <div class="field">
@@ -3061,7 +3148,11 @@ window.MeridianApp = (function () {
                         </td>
                         <td>
                           ${escrowBadge(s.escrow)}
-                          ${s.escrow ? `<div class="mono" style="font-weight:700;font-size:12.5px;margin-top:4px;">${fmtMoney(s.escrow.amount_usd)}</div>` : ''}
+                          ${s.escrow ? (() => {
+                            const eb = calcEscrowBreakdown(s.escrow);
+                            return `<div class="mono" style="font-weight:700;font-size:12.5px;margin-top:4px;">${fmtMoney(eb.gross)}</div>
+                                    <div class="muted-sm" style="font-size:10.5px;">Shipper 98%: ${fmtMoney(eb.net)} &middot; Fee ${eb.rate}%: ${fmtMoney(eb.fee)}</div>`;
+                          })() : ''}
                         </td>
                         <td onclick="event.stopPropagation()">
                           <div class="btn-group" style="flex-wrap:wrap;">
@@ -3274,7 +3365,32 @@ window.MeridianApp = (function () {
               <div class="kpi-card"><div class="kpi-label">Cuaca Lokasi Saat Ini</div><strong>${s.live_weather?.current ? `${esc(s.live_weather.current.temperature_c)}°C · ${esc(s.live_weather.current.condition)}` : 'Cerah / Normal'}</strong></div>
             </div>
 
-            ${renderDelayExplanationHtml(s)}
+            ${s.escrow ? (() => {
+          const eb = calcEscrowBreakdown(s.escrow);
+          return `
+            <div style="margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.26);">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                <strong style="font-size:13px;color:#7dd3fc;">Rincian Rekening Jaminan &amp; Biaya Pihak Ketiga (${eb.rate}%)</strong>
+                ${escrowBadge(s.escrow)}
+              </div>
+              <div class="form-grid-3" style="gap:8px;margin-bottom:0;">
+                <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);">
+                  <div class="muted-sm" style="font-size:11px;">Setoran Penuh Buyer (100%)</div>
+                  <strong class="mono" style="font-size:14px;">${fmtMoney(eb.gross)} USD</strong>
+                </div>
+                <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);">
+                  <div class="muted-sm" style="font-size:11px;">Biaya Layanan Meridian (${eb.rate}%)</div>
+                  <strong class="mono" style="font-size:14px;color:var(--warn);">-${fmtMoney(eb.fee)} USD</strong>
+                </div>
+                <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);">
+                  <div class="muted-sm" style="font-size:11px;">Cair Bersih ke Shipper (98%)</div>
+                  <strong class="mono" style="font-size:14px;color:var(--ok);">${fmtMoney(eb.net)} USD</strong>
+                </div>
+              </div>
+            </div>`;
+        })() : ''}
+
+        ${renderDelayExplanationHtml(s)}
 
             <div class="section-title" style="margin-bottom:12px;">Riwayat Perjalanan Kargo</div>
             <div class="timeline">
@@ -3353,6 +3469,31 @@ window.MeridianApp = (function () {
             <div class="muted-sm">Perkiraan Tiba: <strong>${fmtDate(s.calculated_eta || s.expected_arrival)}</strong></div>
           </div>
         </div>
+
+        ${s.escrow ? (() => {
+          const eb = calcEscrowBreakdown(s.escrow);
+          return `
+            <div style="margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.26);">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                <strong style="font-size:13px;color:#7dd3fc;">Rincian Rekening Jaminan &amp; Biaya Pihak Ketiga (${eb.rate}%)</strong>
+                ${escrowBadge(s.escrow)}
+              </div>
+              <div class="form-grid-3" style="gap:8px;margin-bottom:0;">
+                <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);">
+                  <div class="muted-sm" style="font-size:11px;">Setoran Penuh Buyer (100%)</div>
+                  <strong class="mono" style="font-size:14px;">${fmtMoney(eb.gross)} USD</strong>
+                </div>
+                <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);">
+                  <div class="muted-sm" style="font-size:11px;">Biaya Layanan Meridian (${eb.rate}%)</div>
+                  <strong class="mono" style="font-size:14px;color:var(--warn);">-${fmtMoney(eb.fee)} USD</strong>
+                </div>
+                <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);">
+                  <div class="muted-sm" style="font-size:11px;">Cair Bersih ke Shipper (98%)</div>
+                  <strong class="mono" style="font-size:14px;color:var(--ok);">${fmtMoney(eb.net)} USD</strong>
+                </div>
+              </div>
+            </div>`;
+        })() : ''}
 
         ${renderDelayExplanationHtml(s)}
 
@@ -3470,8 +3611,8 @@ window.MeridianApp = (function () {
           </div>
           <div class="field">
             <label>Nominal Jaminan Kesepakatan ($ USD)</label>
-            <input id="pk-escrow" type="number" min="0" step="100" value="25000" class="input mono">
-            <span class="field-hint">Dana jaminan yang disepakati bersama Pembeli di Chat.</span>
+            <input id="pk-escrow" type="number" min="0" step="100" value="25000" class="input mono" oninput="MeridianApp.updateEscrowBreakdownHint('pk-escrow', 'pk-escrow-hint')">
+            <span class="field-hint" id="pk-escrow-hint">Setor Buyer 100%: <strong>$25,000</strong> &middot; Komisi Meridian 2%: <strong style="color:var(--warn);">-$500</strong> &middot; Cair Bersih Shipper (98%): <strong style="color:var(--ok);">$24,500</strong></span>
           </div>
         </div>
 
@@ -3939,8 +4080,9 @@ window.MeridianApp = (function () {
   const MUTATION_LABEL_ID = {
     TOPUP: { text: 'TOP UP QRIS', cls: 'badge-ok' },
     WITHDRAWAL: { text: 'PENCAIRAN BANK', cls: 'badge-warn' },
-    ESCROW_DEPOSIT: { text: 'SETOR JAMINAN', cls: 'badge-sky' },
-    ESCROW_RELEASE: { text: 'PENCAIRAN JAMINAN', cls: 'badge-ok' },
+    ESCROW_DEPOSIT: { text: 'SETOR JAMINAN 100%', cls: 'badge-sky' },
+    ESCROW_RELEASE: { text: 'CAIR BERSIH 98%', cls: 'badge-ok' },
+    PLATFORM_FEE: { text: 'KOMISI MERIDIAN 2%', cls: 'badge-indigo' },
   };
 
   const DEFAULT_SUPPORTED_BANKS = [
@@ -3968,6 +4110,7 @@ window.MeridianApp = (function () {
   }
 
   function resolveDefaultWalletTab() {
+    if (state.page === 'admin') return 'history';
     return state.page === 'buyer' ? 'topup' : 'withdraw';
   }
 
@@ -4603,7 +4746,8 @@ window.MeridianApp = (function () {
       return;
     }
 
-    const amount = Number(s.escrow.amount_usd || 0);
+    const eb = calcEscrowBreakdown(s.escrow);
+    const amount = eb.gross;
     const bal = Number(state.wallet.balance_usd ?? state.user?.wallet_balance_usd ?? 0);
     const shortfall = Math.max(0, Math.round((amount - bal) * 100) / 100);
     const remaining = Math.max(0, Math.round((bal - amount) * 100) / 100);
@@ -4611,7 +4755,7 @@ window.MeridianApp = (function () {
 
     const body = `
       <div class="alert-box alert-info" style="margin-bottom:14px;">
-        <strong>Perlindungan Rekening Jaminan (Escrow):</strong> Dana tidak langsung dikirim ke Pengirim. Uang disimpan aman di Rekening Jaminan Meridian hingga barang tiba dan Anda menekan <em>Konfirmasi Barang Diterima</em>.
+        <strong>Perlindungan Rekening Jaminan &amp; Skema Pihak Ketiga (${eb.rate}%):</strong> Anda cukup menyetor <strong>100% sesuai harga kesepakatan</strong> tanpa biaya tambahan di sisi Pembeli. Saat barang tiba dan Anda konfirmasi diterima, Meridian menyalurkan <strong>98% (${fmtMoney(eb.net)})</strong> ke Shipper dan memotong otomatis <strong>${eb.rate}% (${fmtMoney(eb.fee)})</strong> sebagai biaya layanan pihak ketiga.
       </div>
 
       <div class="surface-card card-pad" style="margin-bottom:14px;">
@@ -4622,6 +4766,12 @@ window.MeridianApp = (function () {
         <div style="font-weight:700;font-size:14.5px;margin-bottom:4px;">${esc(s.cargo_description)}</div>
         <div class="muted-sm">Pengirim: <strong>${esc(s.customer?.name || 'Pengirim')}</strong> &middot; Rute: <span class="mono">${esc(s.origin_location?.code || '—')} &rarr; ${esc(s.destination_location?.code || '—')}</span></div>
         ${s.seal_number ? `<div class="muted-sm" style="margin-top:2px;">Segel Fisik Operator: <span class="mono">${esc(s.seal_number)}</span> &middot; Berat Sah: ${Number(s.weight_kg || 0).toLocaleString('id-ID')} kg</div>` : ''}
+      </div>
+
+      <div class="wallet-summary-box" style="margin-bottom:14px;">
+        <div class="wsb-row"><span>Setoran Penuh Pembeli (100% Kontrak)</span><strong class="mono">${fmtMoney(eb.gross)} USD</strong></div>
+        <div class="wsb-row"><span>Biaya Layanan Pihak Ketiga Meridian (${eb.rate}%)</span><span class="mono" style="color:var(--warn);">-${fmtMoney(eb.fee)} USD (dari sisi Shipper)</span></div>
+        <div class="wsb-row wsb-total"><span>Pencairan Bersih ke Shipper saat Tiba (98%)</span><strong class="mono" style="color:var(--ok);">${fmtMoney(eb.net)} USD</strong></div>
       </div>
 
       <div class="form-grid-2" style="margin-bottom:14px;">
@@ -5510,6 +5660,7 @@ window.MeridianApp = (function () {
     copyMyMemberId,
     copyMemberCode,
     lookupMemberInput,
+    updateEscrowBreakdownHint,
     selectMemberQuickChip,
     startChatByCode,
     syncPickupModeHint,

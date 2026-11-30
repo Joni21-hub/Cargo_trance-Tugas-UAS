@@ -67,6 +67,7 @@ class EscrowWalletController extends BaseApiController
 
         return $this->sendResponse([
             'balance_usd' => (float) $user->wallet_balance_usd,
+            'platform_fee_percent' => (float) config('cargotrace.platform_fee_percent', EscrowService::PLATFORM_FEE_PERCENT),
             'exchange_rate_idr' => EscrowService::USD_TO_IDR_RATE,
             'supported_banks' => EscrowService::supportedBanksList(),
             'bank_accounts' => $bankAccounts,

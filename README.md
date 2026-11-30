@@ -29,7 +29,7 @@ Cross-border exporters, importers, and international buyers face four critical o
 | **Exception Workflow & Email Alerts** | Operators log, investigate, and resolve `CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, `DAMAGED`, `MISROUTED`, and `DOCUMENTATION_ISSUE` (`OPEN → INVESTIGATING → RESOLVED`), triggering transactional email alerts (`ShipmentAlertMailNotification`), escrow freeze/unfreeze, and ETA recalculation. |
 | **Liquid Glass UI & 3D Spline Globe** | Refractive Liquid Glass interface + **MapLibre GL JS v5** 3D satellite/OSM globe with official compact tile attribution, glowing Catmull-Rom spline corridors, 7-stage maritime/air transit itineraries, auto-rotating Ship/Aircraft/Truck SVG beacons, and `← Kemarin / Besok →` simulation arrows. |
 | **Executive Analytics (`Chart.js`)** | Real-time `on_time_rate`, `delay_rate`, and `exception_rate` KPIs plus interactive **Chart.js** Doughnut (*Shipment by Status*) and Bar (*Shipment by Carrier*) visualizations, paired with server-side table search, multi-filter, sort, and pagination. |
-| **Escrow, Dynamic QRIS & Bank Rails** | Buyer-to-shipper *Rekening Jaminan* (`PENDING_DEPOSIT → HELD_IN_ESCROW → FROZEN_ON_EXCEPTION / RELEASED / DISPUTED`), EMVCo CRC-16 dynamic QRIS top-up invoices, and saved bank account withdrawals (`BI-FAST / RTGS / SWIFT`). |
+| **Escrow, 2% Third-Party Fee, QRIS & Bank Rails** | Buyer deposits 100% into *Rekening Jaminan* (`PENDING_DEPOSIT → HELD_IN_ESCROW → FROZEN_ON_EXCEPTION / RELEASED / DISPUTED`); on `DELIVERED`, **98%** is disbursed net to the Shipper's wallet and **2%** is credited automatically to Meridian's platform treasury (`PLATFORM_FEE`), with EMVCo CRC-16 QRIS top-ups and `BI-FAST / RTGS / SWIFT` withdrawals. |
 | **Official A4 Port Release Letter** | Dedicated **Surat Pengambilan Pelabuhan** download center in `/buyer` generating an official A4 **Delivery Order (D/O) & Electronic Telex Release e-B/L / e-AWB** (`/shipments/{id}/release-document`) with scannable ISO/IEC 18004 QR verification, SHA-256 hash, and circular port authority seal. |
 | **Dual External APIs** | **Open-Meteo Weather API** (live port conditions) + **Open-Meteo Geocoding API** (automatic pickup city/address coordinate resolution), both using `Http::timeout(5)`, caching, and resilient offline fallbacks. |
 
@@ -41,7 +41,7 @@ Cross-border exporters, importers, and international buyers face four critical o
 - **Cloud & Database:** Deployed with **HTTPS/TLS (Certbot Let's Encrypt)** on **Oracle Cloud Infrastructure (OCI) Compute (`https://mymeridian.my.id` · `168.110.216.40`)** backed by **MySQL 8.0** (also supports SQLite for zero-config offline development & fast unit testing)
 - **Frontend:** Blade Templates, Liquid Glass CSS, Vanilla ES6+ JavaScript, **MapLibre GL JS v5**, **Chart.js v4**, OpenStreetMap & Esri World Imagery tiles
 - **External APIs:** Open-Meteo Forecast API & Open-Meteo Geocoding API (zero secret keys required)
-- **DevOps & Quality:** PHPUnit 11 (**67 tests, 654+ assertions**), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI
+- **DevOps & Quality:** PHPUnit 11 (**68 tests, 745 assertions**), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI
 
 ---
 
@@ -121,7 +121,7 @@ php artisan test
 DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 ```
 
-**Latest Test Result:** **67 passed (654+ assertions, 0 failed)** across Unit and Feature suites (Authentication, Sanctum Bearer Tokens, RBAC & Negative Ownership Guards, ISO 6346 Check-Digit, Lifecycle State Machine, Chronological Tracking Events, Deterministic ETA/Delay Boundary `11h / 12h / multi-exception`, `CUSTOMS_HOLD` Escrow Freeze & Resolution, Unique Buyer ID Lookup, A4 Port Release Document Security, QRIS & Bank Withdrawals, Weather & Geocoding `Http::fake()`).
+**Latest Test Result:** **68 passed (745 assertions, 0 failed)** across Unit and Feature suites (Authentication, Sanctum Bearer Tokens, RBAC & Negative Ownership Guards, ISO 6346 Check-Digit, Lifecycle State Machine, Chronological Tracking Events, Deterministic ETA/Delay Boundary `11h / 12h / multi-exception` & Explicit `delay_explanation`, Date Range Filtering, `CUSTOMS_HOLD` Escrow Freeze & Resolution, Unique Buyer ID Lookup, A4 Port Release Document Security, QRIS & Bank Withdrawals, Weather & Geocoding `Http::fake()`).
 
 ---
 

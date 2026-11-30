@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Carrier;
+use App\Models\EscrowTransaction;
 use App\Models\ExportProduct;
 use App\Models\Location;
 use App\Models\Shipment;
@@ -10,6 +11,7 @@ use App\Models\ShipmentException;
 use App\Models\ShipmentItem;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Models\WalletMutation;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -1073,6 +1075,95 @@ class DatabaseSeeder extends Seeder
         ShipmentItem::firstOrCreate(
             ['shipment_id' => $shipment4->id, 'item_name' => 'Kopi Mandheling Lintong Double Picked'],
             ['category' => 'Kopi', 'quantity' => 320, 'weight_kg' => 19200.00, 'condition' => 'BAIK (MENUNGGU PERSETUJUAN)']
+        );
+
+        // ====================================================================
+        // 6. KONTRAK ESCROW DEMO & PEMBAGIAN BIAYA PIHAK KETIGA MERIDIAN (2%)
+        // ====================================================================
+        EscrowTransaction::updateOrCreate(
+            ['shipment_id' => $shipment1->id],
+            [
+                'shipper_id' => $shipperSumatra->id,
+                'buyer_id' => $buyer->id,
+                'amount_usd' => 68000.00,
+                'platform_fee_rate' => 2.00,
+                'platform_fee_usd' => 1360.00,
+                'net_payout_usd' => 66640.00,
+                'status' => 'HELD_IN_ESCROW',
+                'deposited_at' => $departure1,
+                'notes' => 'Buyer telah menyetor penuh $68,000.00 USD. Saat tiba, Shipper menerima bersih 98% ($66,640.00) & Komisi Meridian 2% ($1,360.00).',
+            ]
+        );
+        $shipment1->ensureReleaseDocumentIssued();
+
+        EscrowTransaction::updateOrCreate(
+            ['shipment_id' => $shipment2->id],
+            [
+                'shipper_id' => $shipperSumatra->id,
+                'buyer_id' => $buyer->id,
+                'amount_usd' => 36000.00,
+                'platform_fee_rate' => 2.00,
+                'platform_fee_usd' => 720.00,
+                'net_payout_usd' => 35280.00,
+                'status' => 'FROZEN_ON_EXCEPTION',
+                'deposited_at' => $departure2,
+                'notes' => 'Pencairan dibekukan sementara karena Customs Hold 24 jam. Estimasi cair bersih Shipper 98%: $35,280.00 USD (Biaya Layanan 2%: $720.00 USD).',
+            ]
+        );
+        $shipment2->ensureReleaseDocumentIssued();
+
+        $escrow3 = EscrowTransaction::where('shipment_id', $shipment3->id)->first();
+        if (!$escrow3) {
+            EscrowTransaction::create([
+                'shipment_id' => $shipment3->id,
+                'shipper_id' => $shipperJawa->id,
+                'buyer_id' => $buyer->id,
+                'amount_usd' => 85000.00,
+                'platform_fee_rate' => 2.00,
+                'platform_fee_usd' => 1700.00,
+                'net_payout_usd' => 83300.00,
+                'status' => 'RELEASED',
+                'deposited_at' => $departure3,
+                'released_at' => $arrival3,
+                'notes' => 'Dana dicairkan: $83,300.00 USD (98%) ke saldo dompet Shipper Jawa & $1,700.00 USD (2%) masuk ke Kas Komisi Meridian.',
+            ]);
+            $shipment3->ensureReleaseDocumentIssued();
+
+            $shipperJawa->update(['wallet_balance_usd' => 83300.00]);
+            WalletMutation::create([
+                'user_id' => $shipperJawa->id,
+                'shipment_id' => $shipment3->id,
+                'type' => 'ESCROW_RELEASE',
+                'amount_usd' => 83300.00,
+                'balance_after_usd' => 83300.00,
+                'reference_code' => 'ESC-REL-DEMO03',
+                'description' => 'Pencairan Bersih 98% Rekening Jaminan CTG-20261103-0003 (Kontrak $85,000.00 - Biaya Layanan Meridian 2% $1,700.00)',
+            ]);
+
+            $admin->update(['wallet_balance_usd' => 1700.00]);
+            WalletMutation::create([
+                'user_id' => $admin->id,
+                'shipment_id' => $shipment3->id,
+                'type' => 'PLATFORM_FEE',
+                'amount_usd' => 1700.00,
+                'balance_after_usd' => 1700.00,
+                'reference_code' => 'MRD-FEE-DEMO03',
+                'description' => 'Pendapatan Komisi Pihak Ketiga 2% dari pengiriman CTG-20261103-0003 (Kontrak $85,000.00)',
+            ]);
+        }
+
+        EscrowTransaction::updateOrCreate(
+            ['shipment_id' => $shipment4->id],
+            [
+                'shipper_id' => $shipperSumatra->id,
+                'buyer_id' => $buyer->id,
+                'amount_usd' => 32000.00,
+                'platform_fee_rate' => 2.00,
+                'platform_fee_usd' => 640.00,
+                'net_payout_usd' => 31360.00,
+                'status' => 'PENDING_DEPOSIT',
+                'notes' => 'Menunggu setoran penuh $32,000.00 USD oleh Buyer (Cair bersih Shipper 98%: $31,360.00 · Biaya Layanan Meridian 2%: $640.00).',
+            ]
         );
     }
 }

@@ -119,6 +119,7 @@ class DashboardController extends BaseApiController
             'operators' => $operators,
             'stats' => $stats,
             'delay_threshold_hours' => (int) config('cargotrace.delay_threshold_hours', 12),
+            'platform_fee_percent' => (float) config('cargotrace.platform_fee_percent', 2.0),
             'demo_tools_enabled' => !app()->isProduction() || (bool) config('cargotrace.enable_demo_tools', false),
         ], 'Platform metadata retrieved successfully');
     }
