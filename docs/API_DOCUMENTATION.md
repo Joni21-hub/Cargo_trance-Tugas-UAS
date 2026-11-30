@@ -92,8 +92,36 @@ Every endpoint returns a consistent JSON structure without leaking internal stac
 
 ## 5. Master Data, Analytics & Dual External APIs
 
-- `GET /api/v1/locations` (Public) & `POST /api/v1/locations` (`role:admin`)
-- `GET /api/v1/carriers` (Public) & `POST /api/v1/carriers` (`role:admin`)
-- `GET /api/v1/admin/overview` (`role:admin`) — Returns `total_shipments`, `on_time_rate`, `delay_rate`, `exception_rate`, `by_status`, and `by_carrier`.
-- `GET /api/v1/weather?location_id={id}` — Live Open-Meteo port weather (`Http::timeout(5)` + 10m cache + fallback).
-- `GET /api/v1/geocode?q={city_or_address}` — Live Open-Meteo Geocoding coordinates (`Http::timeout(5)` + 24h cache + fallback).
+### `GET /api/v1/carriers` & `POST /api/v1/carriers`
+- **Access:** `GET` is Public; `POST` requires `auth:sanctum` + `role:admin`.
+
+### `GET /api/v1/locations` & `POST /api/v1/locations`
+- **Access:** `GET` is Public; `POST` requires `auth:sanctum` + `role:admin`.
+
+### `GET /api/v1/admin/overview` & `GET /api/v1/audit-logs`
+- **Access:** `overview` (`role:admin`), `audit-logs` (`role:admin,operator`) — Returns `total_shipments`, `on_time_rate`, `delay_rate`, `exception_rate`, `by_status`, `by_carrier`, and immutable audit trail records.
+
+### `GET /api/v1/weather?location_id={id}` & `GET /api/v1/geocode?q={city_or_address}`
+- **Access:** Public — Live Open-Meteo Weather & Geocoding integration (`Http::timeout(5)` + caching + resilient offline fallbacks).
+
+---
+
+## 6. Virtual Wallet, Saved Bank Accounts, Dynamic QRIS Top-Up & Escrow
+
+All endpoints below require `auth:sanctum`:
+
+- `GET /api/v1/wallet` — Returns `balance_usd`, `exchange_rate_idr` (`16200.0`), `supported_banks` (13 Indonesian/global banks), saved `bank_accounts`, `pending_topups`, `withdrawals`, `mutations`, and `escrows`.
+- `GET /api/v1/wallet/bank-accounts` & `POST /api/v1/wallet/bank-accounts` — Manage saved withdrawal bank accounts (`bank_code`, `account_number`, `account_holder_name`, `branch_or_swift`, `is_primary`).
+- `PATCH /api/v1/wallet/bank-accounts/{id}/primary` & `DELETE /api/v1/wallet/bank-accounts/{id}` — Set primary bank account or remove unused account with ownership enforcement.
+- `POST /api/v1/wallet/topup/qris` — Creates a 15-minute dynamic EMVCo QRIS invoice (`amount_usd`, unique 3-digit IDR verification suffix, CRC-16 payload, and zero-dependency ISO/IEC 18004 QR SVG).
+- `GET /api/v1/wallet/topup/qris/{code}`, `POST /api/v1/wallet/topup/qris/{code}/confirm`, `POST /api/v1/wallet/topup/qris/{code}/cancel` — Inspect, atomically verify & credit wallet balance (with RRN & audit log), or cancel pending QRIS invoice.
+- `POST /api/v1/wallet/withdraw` & `GET /api/v1/wallet/withdrawals/{code}` — Process withdrawal to a saved `bank_account_id` with automatic clearing rail selection (**BI-FAST** `< Rp250M`, **RTGS** `>= Rp250M`, **SWIFT** for Citibank/HSBC) and digital receipt lookup.
+- `POST /api/v1/shipments/{id}/escrow/deposit` & `POST /api/v1/shipments/{id}/escrow/dispute` — Lock buyer escrow funds (unlocking A4 Port Release Order) or freeze disputed escrow for Admin review.
+
+---
+
+## 7. Complete Shipment CRUD & Delay Explanation Endpoints (Slide 12 Parity)
+
+- `GET /api/v1/shipments/{tracking_number}` — Returns full shipment manifest, `live_weather`, `delay_severity` (`NONE|LOW|MEDIUM|HIGH`), and deterministic `delay_explanation` (`formula`, `expected_arrival`, `calculated_eta`, `delay_hours`, `threshold_hours`, `active_exceptions`, `reason`).
+- `PUT/PATCH /api/v1/shipments/{id}` & `DELETE /api/v1/shipments/{id}` — `auth:sanctum` + `role:admin,operator` with lifecycle transition guard (`ShipmentLifecycleService`) and audit logging.
+- `GET /api/v1/shipments/{id}/tracking` & `GET /api/v1/shipments/{id}/exceptions` — Chronological tracking checkpoints and exception history scoped by ownership.

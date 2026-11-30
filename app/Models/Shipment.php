@@ -104,6 +104,7 @@ class Shipment extends Model
     protected $appends = [
         'delay_severity',
         'travel_progress_pct',
+        'delay_explanation',
     ];
 
     public function getTravelProgressPctAttribute(): int
@@ -146,6 +147,51 @@ class Shipment extends Model
             return 'MEDIUM';
         }
         return 'HIGH';
+    }
+
+    /**
+     * Deterministic explanation and numerical inputs used to evaluate ETA delay (Slide 08).
+     */
+    public function getDelayExplanationAttribute(): array
+    {
+        $thresholdHours = (int) config('cargotrace.delay_threshold_hours', 12);
+        $delayHours = max(0, (int) ($this->delay_hours ?? 0));
+        $severity = $this->delay_severity;
+        $isDelayed = (bool) $this->is_delayed;
+
+        $exceptions = $this->relationLoaded('exceptions')
+            ? $this->exceptions->whereIn('status', ['OPEN', 'INVESTIGATING', 'UNDER_INVESTIGATION'])->values()
+            : $this->activeExceptions()->get();
+
+        $breakdown = $exceptions->map(fn ($ex) => [
+            'exception_type' => $ex->exception_type,
+            'severity' => $ex->severity,
+            'impact_hours' => (int) ($ex->impact_hours ?? 0),
+            'status' => $ex->status,
+        ])->values()->all();
+
+        $activeImpactSum = (int) $exceptions->sum('impact_hours');
+
+        if ($delayHours <= 0) {
+            $reason = "Tepat waktu: belum ada akumulasi keterlambatan terhadap jadwal tiba rencana (ambang batas kelompok {$thresholdHours} jam).";
+        } elseif (!$isDelayed) {
+            $reason = "Deviasi ETA +{$delayHours} jam masih di bawah ambang batas keterlambatan {$thresholdHours} jam (tingkat {$severity}).";
+        } else {
+            $reason = "Terlambat +{$delayHours} jam (>= ambang batas {$thresholdHours} jam; tingkat keparahan {$severity}) akibat akumulasi dampak kendala aktif +{$activeImpactSum} jam.";
+        }
+
+        return [
+            'formula' => 'calculated_eta = expected_arrival + sum(active_exceptions.impact_hours)',
+            'expected_arrival' => $this->expected_arrival?->toIso8601String(),
+            'calculated_eta' => ($this->calculated_eta ?: $this->expected_arrival)?->toIso8601String(),
+            'delay_hours' => $delayHours,
+            'threshold_hours' => $thresholdHours,
+            'is_delayed' => $isDelayed,
+            'severity' => $severity,
+            'active_exception_impact_hours' => $activeImpactSum,
+            'active_exceptions' => $breakdown,
+            'reason' => $reason,
+        ];
     }
 
     public function escrow()

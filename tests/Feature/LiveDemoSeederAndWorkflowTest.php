@@ -43,17 +43,35 @@ class LiveDemoSeederAndWorkflowTest extends TestCase
         $this->assertEquals('surveyor', $surveyor->role);
         $this->assertTrue($surveyor->isSurveyor());
 
-        $customer = User::where('email', 'customer@cargotrace.com')->first();
-        $this->assertNotNull($customer);
-        $this->assertEquals('customer', $customer->role);
+        $sumatra = User::where('email', 'shipper.sumatra@cargotrace.com')->first();
+        $this->assertNotNull($sumatra);
+        $this->assertEquals('customer', $sumatra->role);
+        $this->assertEquals('MRD-SHP-0008', $sumatra->member_code);
 
-        $koperasi = User::where('email', 'koperasi@cargotrace.com')->first();
-        $this->assertNotNull($koperasi);
-        $this->assertEquals('customer', $koperasi->role);
+        $jawa = User::where('email', 'shipper.jawa@cargotrace.com')->first();
+        $this->assertNotNull($jawa);
+        $this->assertEquals('MRD-SHP-0009', $jawa->member_code);
+
+        $kalimantan = User::where('email', 'shipper.kalimantan@cargotrace.com')->first();
+        $this->assertNotNull($kalimantan);
+        $this->assertEquals('MRD-SHP-0010', $kalimantan->member_code);
+
+        $sulawesi = User::where('email', 'shipper.sulawesi@cargotrace.com')->first();
+        $this->assertNotNull($sulawesi);
+        $this->assertEquals('MRD-SHP-0011', $sulawesi->member_code);
+
+        $papua = User::where('email', 'shipper.papua@cargotrace.com')->first();
+        $this->assertNotNull($papua);
+        $this->assertEquals('MRD-SHP-0012', $papua->member_code);
 
         $buyer = User::where('email', 'buyer@cargotrace.com')->first();
         $this->assertNotNull($buyer);
         $this->assertEquals('customer', $buyer->role);
+        $this->assertEquals('MRD-BYR-0013', $buyer->member_code);
+
+        // Pastikan tidak ada akun @gmail.com duplikat dalam DB
+        $this->assertNull(User::where('email', 'shipper@gmail.com')->first());
+        $this->assertNull(User::where('email', 'buyer@gmail.com')->first());
 
         $buyerRotterdam = User::where('email', 'buyer.rotterdam@cargotrace.com')->first();
         $this->assertNotNull($buyerRotterdam);

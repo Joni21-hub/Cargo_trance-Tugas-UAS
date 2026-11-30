@@ -27,7 +27,7 @@ class UasFullRoadmapCompletionTest extends TestCase
     public function test_phase1_negative_authorization_on_confirmations_exceptions_and_json_404(): void
     {
         $shipment = Shipment::where('tracking_number', 'CTG-20261101-0001')->firstOrFail();
-        $unrelatedCustomer = User::where('email', 'koperasi@cargotrace.com')->firstOrFail();
+        $unrelatedCustomer = User::where('email', 'shipper.kalimantan@cargotrace.com')->firstOrFail();
 
         // 1. Unauthenticated guests get 401 JSON on confirm-shipper, confirm-buyer, and exceptions list
         $this->postJson("/api/v1/shipments/{$shipment->id}/confirm-shipper")
@@ -65,7 +65,7 @@ class UasFullRoadmapCompletionTest extends TestCase
     public function test_phase2_chronological_tracking_event_order_and_terminal_delivered_guard(): void
     {
         $operator = User::where('role', 'operator')->firstOrFail();
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $carrier = Carrier::firstOrFail();
         $origin = Location::where('code', 'IDTPR')->firstOrFail();
         $transit = Location::where('code', 'SGSIN')->firstOrFail();
@@ -221,5 +221,41 @@ class UasFullRoadmapCompletionTest extends TestCase
             ->assertJsonPath('data.source', 'Open-Meteo Geocoding API')
             ->assertJsonPath('data.latitude', -1.2675)
             ->assertJsonPath('data.longitude', 116.8289);
+    }
+
+    public function test_phase6_date_range_filter_and_delay_explanation_contract(): void
+    {
+        $admin = User::where('email', 'admin@cargotrace.com')->firstOrFail();
+
+        // Date range filter should exclude future shipments when filtering past window
+        $pastWindow = $this->actingAs($admin)->getJson('/api/v1/shipments?date_from=2020-01-01&date_to=2020-12-31');
+        $pastWindow->assertStatus(200);
+        $this->assertCount(0, $pastWindow->json('data.data'));
+
+        // Public & private shipment endpoints expose deterministic delay_explanation payload (Slide 08)
+        $delayed = Shipment::where('is_delayed', true)->firstOrFail();
+
+        $privRes = $this->actingAs($admin)->getJson("/api/v1/shipments/{$delayed->id}")->assertStatus(200);
+        $privRes->assertJsonStructure([
+            'data' => [
+                'delay_severity',
+                'delay_explanation' => [
+                    'formula',
+                    'expected_arrival',
+                    'calculated_eta',
+                    'delay_hours',
+                    'threshold_hours',
+                    'is_delayed',
+                    'severity',
+                    'active_exception_impact_hours',
+                    'active_exceptions',
+                    'reason',
+                ],
+            ],
+        ]);
+
+        $pubRes = $this->getJson("/api/v1/public/track/{$delayed->tracking_number}")->assertStatus(200);
+        $pubRes->assertJsonPath('data.delay_explanation.is_delayed', true)
+            ->assertJsonPath('data.delay_explanation.threshold_hours', 12);
     }
 }

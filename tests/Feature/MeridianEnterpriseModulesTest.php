@@ -64,18 +64,25 @@ class MeridianEnterpriseModulesTest extends TestCase
             $this->assertContains($island, $islands);
         }
 
-        // Verify Bengkulu Curup, Kalimantan Liberika, Papua Wamena exist and NO price field
+        // Verify Bengkulu Curup, Kalimantan Liberika, Papua Wamena exist, NO price field, owned by their own Island Shipper & has multiple images
         $names = implode(' | ', array_column($products, 'name'));
         $this->assertStringContainsString('Curup', $names);
         $this->assertStringContainsString('Kayong Utara', $names);
         $this->assertStringContainsString('Wamena', $names);
         $this->assertArrayNotHasKey('price', $products[0]);
         $this->assertArrayNotHasKey('price_usd', $products[0]);
+
+        foreach ($products as $prod) {
+            $this->assertNotEmpty($prod['images'], "Produk {$prod['name']} harus memiliki foto");
+            $this->assertGreaterThanOrEqual(2, count($prod['images']), "Produk {$prod['name']} harus memiliki lebih dari 1 foto untuk auto-scroll");
+            $expectedShipperEmail = 'shipper.' . strtolower($prod['island']) . '@cargotrace.com';
+            $this->assertSame($expectedShipperEmail, $prod['shipper']['email'] ?? null);
+        }
     }
 
     public function test_profile_update_public_visibility_and_admin_verification(): void
     {
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $admin = User::where('email', 'admin@cargotrace.com')->firstOrFail();
 
         $this->actingAs($shipper)->putJson('/api/v1/profile', [
@@ -99,7 +106,7 @@ class MeridianEnterpriseModulesTest extends TestCase
 
     public function test_shipper_call_operator_dispatch_physical_verification_chat_and_release_doc(): void
     {
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
         $operator = User::where('email', 'operator.sumatra@cargotrace.com')->firstOrFail();
         $belawan = Location::where('code', 'IDBLW')->firstOrFail();
@@ -275,7 +282,7 @@ class MeridianEnterpriseModulesTest extends TestCase
 
     public function test_shipper_can_register_universal_non_coffee_export_and_import_commodities(): void
     {
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $tokyo = Location::where('code', 'JPTYO')->firstOrFail();
 
         $res = $this->actingAs($shipper)->postJson('/api/v1/export-products', [
@@ -288,10 +295,12 @@ class MeridianEnterpriseModulesTest extends TestCase
             'supply_capacity' => '5 Unit / Bulan',
             'tasting_notes' => 'Tegangan 380V 3-phase, kemasan peti kayu ekspor',
             'description' => 'Solusi pengadaan & pengiriman mesin pabrik melalui pihak ketiga Meridian.',
+            'images' => ['/assets/images/coffee/roasted-beans.jpg', '/assets/images/coffee/coffee-macro-roast.jpg'],
         ]);
 
         $res->assertStatus(201)
             ->assertJsonPath('data.island', 'Internasional')
-            ->assertJsonPath('data.bean_type', 'Manufaktur & Mesin');
+            ->assertJsonPath('data.bean_type', 'Manufaktur & Mesin')
+            ->assertJsonCount(2, 'data.images');
     }
 }

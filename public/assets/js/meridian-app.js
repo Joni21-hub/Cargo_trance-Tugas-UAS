@@ -67,6 +67,8 @@ window.MeridianApp = (function () {
     filterOrigin: '',
     filterDest: '',
     filterDelayed: '',
+    filterDateFrom: '',
+    filterDateTo: '',
     sortOption: 'created_at:desc',
     shipmentPage: 1,
     shipmentPerPage: 15,
@@ -150,6 +152,128 @@ window.MeridianApp = (function () {
     if (!u) return 'public';
     if (u.role === 'customer') return getUserCustomerType(u) || 'shipper';
     return u.role || 'public';
+  }
+
+  function parseProductImages(p) {
+    if (Array.isArray(p?.images) && p.images.length > 0) {
+      const cleaned = p.images.map(u => String(u || '').trim()).filter(Boolean);
+      if (cleaned.length > 0) return cleaned;
+    }
+    return defaultCoffeeImagesForIsland(p?.island);
+  }
+
+  function defaultCoffeeImagesForIsland(island) {
+    const map = {
+      Sumatra: [
+        '/assets/images/coffee/gayo-beans.jpg',
+        '/assets/images/coffee/green-coffee-closeup.jpg',
+        '/assets/images/coffee/coffee-plantation-cherries.jpg',
+        '/assets/images/coffee/gayo-black-cup.jpg',
+      ],
+      Jawa: [
+        '/assets/images/coffee/indonesia-drying-racks.png',
+        '/assets/images/coffee/java-kalibaru-drying.jpg',
+        '/assets/images/coffee/arabica-cherries.jpg',
+      ],
+      Kalimantan: [
+        '/assets/images/coffee/arabica-cherries.jpg',
+        '/assets/images/coffee/coffee-plantation-cherries.jpg',
+        '/assets/images/coffee/arabica-green-sorted.jpg',
+      ],
+      Sulawesi: [
+        '/assets/images/coffee/toraja-roasted-robusta.jpg',
+        '/assets/images/coffee/coffee-macro-roast.jpg',
+        '/assets/images/coffee/arabica-green-sorted.jpg',
+      ],
+      Papua: [
+        '/assets/images/coffee/arabica-green-sorted.jpg',
+        '/assets/images/coffee/coffee-plantation-cherries.jpg',
+        '/assets/images/coffee/indonesia-drying-racks.png',
+      ],
+    };
+    return map[island] || [
+      '/assets/images/coffee/gayo-beans.jpg',
+      '/assets/images/coffee/coffee-plantation-cherries.jpg',
+      '/assets/images/coffee/roasted-beans.jpg',
+    ];
+  }
+
+  let productCarouselTimers = [];
+
+  function clearProductCarousels() {
+    productCarouselTimers.forEach(id => clearInterval(id));
+    productCarouselTimers = [];
+  }
+
+  function moveProductCarousel(carouselId, stepOrIndex, isAbsolute = false) {
+    const box = document.getElementById(carouselId);
+    if (!box) return;
+    const total = Number(box.dataset.total || 0);
+    if (total <= 1) return;
+    const current = Number(box.dataset.index || 0);
+    const nextIdx = isAbsolute
+      ? ((Number(stepOrIndex) % total) + total) % total
+      : (((current + Number(stepOrIndex)) % total) + total) % total;
+
+    box.dataset.index = String(nextIdx);
+    const track = box.querySelector('.coffee-carousel-track');
+    if (track) track.style.transform = `translateX(-${nextIdx * 100}%)`;
+
+    const counter = box.querySelector('.coffee-carousel-counter');
+    if (counter) counter.textContent = `${nextIdx + 1}/${total} Auto`;
+
+    box.querySelectorAll('.coffee-carousel-dot').forEach((dot, i) => {
+      dot.classList.toggle('is-active', i === nextIdx);
+    });
+  }
+
+  function initProductCarousels() {
+    clearProductCarousels();
+    document.querySelectorAll('.coffee-carousel[data-total]').forEach((box, cardIdx) => {
+      const total = Number(box.dataset.total || 0);
+      if (total <= 1) return;
+      const cid = box.id;
+      let paused = false;
+      box.addEventListener('mouseenter', () => { paused = true; });
+      box.addEventListener('mouseleave', () => { paused = false; });
+
+      const intervalMs = 3100 + ((cardIdx % 4) * 320);
+      const timerId = setInterval(() => {
+        if (paused || !document.body.contains(box)) return;
+        moveProductCarousel(cid, 1, false);
+      }, intervalMs);
+      productCarouselTimers.push(timerId);
+    });
+  }
+
+  function renderCommodityCarouselHtml(p, scopePrefix = 'pc') {
+    const imgs = parseProductImages(p);
+    const cid = `${scopePrefix}-${p.id}`;
+    const islandLabel = p.island === 'Internasional' ? 'Global / Impor' : `Pulau ${p.island || 'Nusantara'}`;
+    const multi = imgs.length > 1;
+    return `
+      <div class="coffee-carousel" id="${cid}" data-index="0" data-total="${imgs.length}">
+        <div class="coffee-carousel-track">
+          ${imgs.map((src, idx) => `
+            <div class="coffee-carousel-slide">
+              <img src="${esc(src)}" alt="${esc(p.name)} - Foto ${idx + 1}" loading="lazy" onerror="this.src='/assets/images/coffee/gayo-beans.jpg'">
+            </div>`).join('')}
+        </div>
+        <div class="coffee-carousel-gradient"></div>
+        <div class="coffee-carousel-badges">
+          <span class="badge badge-sky">${esc(islandLabel)}</span>
+          <span class="badge badge-neutral">${esc(p.bean_type || 'Kopi')}</span>
+        </div>
+        ${multi ? `
+          <button type="button" class="coffee-carousel-nav prev" aria-label="Foto sebelumnya" onclick="MeridianApp.moveProductCarousel('${cid}', -1, false)">&#8249;</button>
+          <button type="button" class="coffee-carousel-nav next" aria-label="Foto berikutnya" onclick="MeridianApp.moveProductCarousel('${cid}', 1, false)">&#8250;</button>
+          <div class="coffee-carousel-footer">
+            <div class="coffee-carousel-dots">
+              ${imgs.map((_, i) => `<button type="button" class="coffee-carousel-dot ${i === 0 ? 'is-active' : ''}" aria-label="Foto ${i + 1}" onclick="MeridianApp.moveProductCarousel('${cid}', ${i}, true)"></button>`).join('')}
+            </div>
+            <span class="coffee-carousel-counter">1/${imgs.length} Auto</span>
+          </div>` : ''}
+      </div>`;
   }
 
   function formatUserRole(u) {
@@ -237,6 +361,37 @@ window.MeridianApp = (function () {
     if (m === 'AIR') return '<span class="badge badge-indigo">Pesawat (Cepat)</span>';
     if (m === 'LAND') return '<span class="badge badge-warn">Truk Darat</span>';
     return '<span class="badge badge-sky">Kapal Laut</span>';
+  }
+
+  function renderDelayExplanationHtml(s) {
+    const exp = s.delay_explanation || {};
+    const threshold = exp.threshold_hours ?? state.delayThresholdHours ?? 12;
+    const delayHrs = Number(exp.delay_hours ?? s.delay_hours ?? 0);
+    const sev = (exp.severity || s.delay_severity || 'NONE').toUpperCase();
+    const isDelayed = Boolean(exp.is_delayed ?? s.is_delayed);
+    const sevCls = sev === 'HIGH' ? 'badge-danger' : (sev === 'MEDIUM' ? 'badge-warn' : (sev === 'LOW' ? 'badge-sky' : 'badge-ok'));
+    const reasonText = exp.reason || (delayHrs > 0
+      ? `Selisih ETA +${delayHrs} jam terhadap jadwal rencana (ambang batas ${threshold} jam).`
+      : `Tepat waktu sesuai jadwal rencana (ambang batas keterlambatan ${threshold} jam).`);
+
+    return `
+      <div class="delay-breakdown-box ${isDelayed ? 'is-delayed' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong style="font-size:12.5px;">Evaluasi ETA &amp; Aturan Keterlambatan Deterministik</strong>
+          <span class="badge ${sevCls}">Tingkat: ${esc(sev)}</span>
+        </div>
+        <div class="muted-sm" style="margin-top:4px;font-size:12px;">${esc(reasonText)}</div>
+        <div class="delay-breakdown-grid">
+          <div class="delay-metric-pill"><span>Jadwal Tiba Rencana</span><strong class="mono">${fmtDate(exp.expected_arrival || s.expected_arrival)}</strong></div>
+          <div class="delay-metric-pill"><span>ETA Terkalkulasi</span><strong class="mono">${fmtDate(exp.calculated_eta || s.calculated_eta || s.expected_arrival)}</strong></div>
+          <div class="delay-metric-pill"><span>Durasi Keterlambatan</span><strong class="mono">+${delayHrs} Jam</strong></div>
+          <div class="delay-metric-pill"><span>Ambang Kelompok</span><strong class="mono">&ge; ${threshold} Jam</strong></div>
+        </div>
+        <div class="muted-sm mono" style="margin-top:8px;font-size:11px;opacity:0.9;">
+          Rumus: calculated_eta = expected_arrival + &Sigma;(impact_hours kendala aktif = +${exp.active_exception_impact_hours ?? 0} jam)
+        </div>
+      </div>
+    `;
   }
 
   function toast(msg, type = 'info') {
@@ -506,6 +661,8 @@ window.MeridianApp = (function () {
     if (state.filterOrigin) params.set('origin_location_id', state.filterOrigin);
     if (state.filterDest) params.set('destination_location_id', state.filterDest);
     if (state.filterDelayed !== '') params.set('is_delayed', state.filterDelayed);
+    if (state.filterDateFrom) params.set('date_from', state.filterDateFrom);
+    if (state.filterDateTo) params.set('date_to', state.filterDateTo);
 
     if (state.page === 'shipper' && state.user) params.set('customer_id', state.user.id);
     else if (state.page === 'buyer' && state.user) params.set('buyer_id', state.user.id);
@@ -1213,12 +1370,15 @@ window.MeridianApp = (function () {
 
     renderSidebarAndMobileNav();
     syncWorkspaceInlineGlobe();
+    clearProductCarousels();
 
     if (state.page === 'admin') renderAdminConsole();
     else if (state.page === 'operator') renderOperatorConsole();
     else if (state.page === 'shipper') renderShipperConsole();
     else if (state.page === 'buyer') renderBuyerConsole();
     else renderPublicTrackConsole();
+
+    initProductCarousels();
   }
 
   function shouldShowInlineGlobe() {
@@ -1470,7 +1630,7 @@ window.MeridianApp = (function () {
         { id: 'overview', label: 'Ringkasan Utama', short: 'Ringkas' },
         { id: 'users', label: 'Pengguna & Verifikasi', short: 'Akun', count: state.adminUsers.length },
         { id: 'shipments', label: 'Semua Pengiriman', short: 'Kargo', count: state.shipments.length },
-        { id: 'products', label: 'Direktori Komoditas', short: 'Katalog', count: state.exportProducts.length },
+        { id: 'products', label: 'Direktori Kopi Nusantara', short: 'Katalog', count: state.exportProducts.length },
         { id: 'locations', label: 'Pelabuhan & Bandara', short: 'Jaringan', count: state.locations.length },
         { id: 'carriers', label: 'Mitra Kapal & Pesawat', short: 'Mitra', count: state.adminCarriers.length },
         { id: 'support', label: 'Kotak Bantuan Masuk', short: 'Bantuan', count: openTickets },
@@ -1494,7 +1654,7 @@ window.MeridianApp = (function () {
       setter = 'setShipperTab';
       items = [
         { id: 'shipments', label: 'Pengiriman & Konfirmasi', short: 'Kirim', count: state.shipments.length },
-        { id: 'products', label: 'Katalog Komoditas Saya', short: 'Katalog', count: state.exportProducts.length },
+        { id: 'products', label: 'Katalog Kopi Saya', short: 'Kopi', count: state.exportProducts.length },
         { id: 'chat', label: 'Obrolan (Chat)', short: 'Chat', count: state.unreadChats },
         { id: 'branches', label: 'Kantor Cabang 5 Pulau', short: 'Cabang' },
         { id: 'profile', label: 'Profil & Identitas', short: 'Profil' },
@@ -1506,7 +1666,7 @@ window.MeridianApp = (function () {
       items = [
         { id: 'orders', label: 'Pengiriman & Jaminan', short: 'Pesanan', count: state.shipments.length },
         { id: 'documents', label: 'Surat Pengambilan Pelabuhan', short: 'Surat DO', count: readyDocs },
-        { id: 'directory', label: 'Direktori Komoditas Global', short: 'Katalog', count: state.exportProducts.length },
+        { id: 'directory', label: 'Direktori Kopi Nusantara', short: 'Kopi', count: state.exportProducts.length },
         { id: 'chat', label: 'Obrolan (Chat)', short: 'Chat', count: state.unreadChats },
         { id: 'profile', label: 'Profil & Identitas', short: 'Profil' },
       ];
@@ -1797,32 +1957,47 @@ window.MeridianApp = (function () {
     } else if (state.adminTab === 'products') {
       main.innerHTML = `
         <div class="section-bar">
-          <div class="section-title">Direktori Komoditas Ekspor &amp; Impor (${state.exportProducts.length} Item · Non-Marketplace Tanpa Harga)</div>
+          <div class="section-title">Direktori Kopi Nusantara 5 Pulau (${state.exportProducts.length} Item · Non-Marketplace Tanpa Harga)</div>
         </div>
         <div class="surface-card table-card">
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Nama Komoditas / Produk</th>
-                  <th>Wilayah &amp; Daerah</th>
-                  <th>Kategori / Jenis</th>
+                  <th>Produk Kopi</th>
+                  <th>Pulau &amp; Daerah</th>
+                  <th>Jenis Biji</th>
                   <th>Pelabuhan / Bandara Muat</th>
-                  <th>Pengirim (Shipper)</th>
+                  <th>Akun Pengirim (Shipper)</th>
                 </tr>
               </thead>
               <tbody>
-                ${state.exportProducts.map(p => `
+                ${state.exportProducts.map(p => {
+                  const thumb = parseProductImages(p)[0] || '/assets/images/coffee/gayo-beans.jpg';
+                  const shpCode = formatMemberCode(p.shipper);
+                  return `
                   <tr>
-                    <td><strong>${esc(p.name)}</strong><div class="muted-sm">${esc(p.process_method || '')}</div></td>
-                    <td><span class="badge badge-sky">${esc(p.island)}</span><div class="muted-sm">${esc(p.region)}</div></td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:10px;">
+                        <img src="${esc(thumb)}" alt="${esc(p.name)}" style="width:48px;height:36px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.18);flex-shrink:0;">
+                        <div>
+                          <strong>${esc(p.name)}</strong>
+                          <div class="muted-sm">${esc(p.process_method || '')}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge badge-sky">Pulau ${esc(p.island)}</span><div class="muted-sm">${esc(p.region)}</div></td>
                     <td>${esc(p.bean_type)}</td>
                     <td class="mono" style="font-size:12.5px;">${esc(p.origin_location?.code || '—')} · ${esc(p.origin_location?.name || '—')}</td>
                     <td>
-                      <a class="text-link" onclick="MeridianApp.openUserProfileModal(${p.shipper_id})">${esc(p.shipper?.name || 'Pengirim')}</a>
-                      ${p.shipper?.is_verified ? ' <span class="verified-badge">Terverifikasi</span>' : ''}
+                      <div>
+                        <a class="text-link" onclick="MeridianApp.openUserProfileModal(${p.shipper_id})">${esc(p.shipper?.company_name || p.shipper?.name || 'Pengirim')}</a>
+                        ${p.shipper?.is_verified ? ' <span class="verified-badge">Terverifikasi</span>' : ''}
+                      </div>
+                      <div class="muted-sm mono" style="margin-top:2px;">${esc(shpCode)} · ${esc(p.shipper?.email || '')}</div>
                     </td>
-                  </tr>`).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -2428,72 +2603,73 @@ window.MeridianApp = (function () {
         ${renderShipmentsFullTable('shipper', 'Daftar Pengiriman Resmi Anda')}
       `;
     } else if (state.shipperTab === 'products') {
+      const myIsland = state.user?.branch_location?.island || 'Sumatra';
+      const defaultImgs = defaultCoffeeImagesForIsland(myIsland).join(',\n');
+      const myPorts = state.locations.filter(l => l.island !== 'Internasional');
+      const portOptions = myPorts.length ? myPorts : state.locations;
       main.innerHTML = `
         <div class="surface-card card-pad" style="margin-bottom:18px;">
-          <div class="section-title" style="margin-bottom:6px;">Tambah Barang / Komoditas Ekspor &amp; Impor ke Direktori (Tanpa Harga)</div>
-          <div class="muted-sm" style="margin-bottom:14px;">Pajang produk atau hasil bumi apa saja agar Buyer luar/dalam negeri menemukan profil terverifikasi Anda dan bernegosiasi langsung lewat Chat.</div>
+          <div class="section-title" style="margin-bottom:6px;">Tambah Komoditas Kopi Pulau Anda ke Direktori Pembeli (Tanpa Harga)</div>
+          <div class="muted-sm" style="margin-bottom:14px;">Setiap produk yang Anda unggah otomatis membawa identitas akun Pengirim pulau Anda (<span class="mono">${esc(state.user?.email || '')}</span>). Masukkan lebih dari 1 URL foto agar galeri kartu otomatis bergeser (<em>auto-scroll carousel</em>).</div>
           <form onsubmit="MeridianApp.handleAddExportProduct(event)">
             <div class="form-grid-3">
-              <div class="field"><label>Nama Barang / Komoditas <span class="req">*</span></label><input id="ep-name" class="input" required placeholder="Cth: Furnitur Kayu Jati / Suku Cadang / Kopi Gayo"></div>
+              <div class="field"><label>Nama Kopi / Varietas <span class="req">*</span></label><input id="ep-name" class="input" required placeholder="Cth: Kopi Arabika Gayo Wine Reserve (Aceh)"></div>
               <div class="field">
-                <label>Wilayah / Pulau Asal <span class="req">*</span></label>
+                <label>Pulau Asal Kopi <span class="req">*</span></label>
                 <select id="ep-island" class="select">
-                  <option value="Sumatra">Pulau Sumatra</option>
-                  <option value="Jawa" selected>Pulau Jawa</option>
-                  <option value="Kalimantan">Pulau Kalimantan</option>
-                  <option value="Sulawesi">Pulau Sulawesi</option>
-                  <option value="Papua">Pulau Papua</option>
-                  <option value="Internasional">Internasional (Mitra Impor Global)</option>
+                  ${['Sumatra', 'Jawa', 'Kalimantan', 'Sulawesi', 'Papua'].map(isl => `
+                    <option value="${isl}" ${myIsland === isl ? 'selected' : ''}>Pulau ${isl}</option>`).join('')}
                 </select>
               </div>
-              <div class="field"><label>Kota / Daerah <span class="req">*</span></label><input id="ep-region" class="input" required placeholder="Cth: Jepara, Jawa Tengah / Osaka / Jakarta"></div>
+              <div class="field"><label>Daerah Sentra Kebun <span class="req">*</span></label><input id="ep-region" class="input" required placeholder="Cth: Takengon, Aceh Tengah / Tana Toraja"></div>
             </div>
             <div class="form-grid-4">
               <div class="field">
-                <label>Kategori Komoditas <span class="req">*</span></label>
+                <label>Jenis Biji Kopi <span class="req">*</span></label>
                 <select id="ep-bean" class="select">
-                  <option value="Manufaktur & Mesin">Manufaktur &amp; Mesin</option>
-                  <option value="Elektronik & Suku Cadang">Elektronik &amp; Suku Cadang</option>
-                  <option value="Hasil Bumi & Perkebunan">Hasil Bumi &amp; Perkebunan</option>
-                  <option value="Tekstil & Furnitur">Tekstil &amp; Furnitur</option>
-                  <option value="Bahan Baku & Industri">Bahan Baku &amp; Industri</option>
                   <option value="Arabika">Kopi Arabika</option>
                   <option value="Robusta">Kopi Robusta</option>
                   <option value="Liberika">Kopi Liberika</option>
+                  <option value="Excelsa">Kopi Excelsa</option>
                 </select>
               </div>
-              <div class="field"><label>Proses / Standar Mutu</label><input id="ep-process" class="input" placeholder="Cth: SNI / ISO 9001 / Full Washed / Kiln Dried"></div>
-              <div class="field"><label>Kapasitas Pasok</label><input id="ep-cap" class="input" placeholder="Cth: 2 Kontainer 40ft / Bulan"></div>
+              <div class="field"><label>Metode Proses</label><input id="ep-process" class="input" placeholder="Cth: Full Washed / Semi-Washed / Honey"></div>
+              <div class="field"><label>Ketinggian (mdpl)</label><input id="ep-alt" class="input" placeholder="Cth: 1.400 – 1.700 mdpl"></div>
               <div class="field">
                 <label>Pelabuhan / Bandara Asal</label>
                 <select id="ep-port" class="select">
-                  ${state.locations.map(l => `<option value="${l.id}">${esc(l.island || l.country)} · ${esc(l.name)}</option>`).join('')}
+                  ${portOptions.map(l => `<option value="${l.id}" ${Number(state.user?.location_id) === Number(l.id) ? 'selected' : ''}>${esc(l.island || l.country)} · ${esc(l.name)}</option>`).join('')}
                 </select>
               </div>
             </div>
-            <div class="form-grid-2">
-              <div class="field"><label>Spesifikasi / Catatan Utama</label><input id="ep-notes" class="input" placeholder="Cth: Mutu ekspor siap kirim udara atau laut, kemasan peti kayu"></div>
-              <div class="field"><label>Deskripsi Singkat</label><input id="ep-desc" class="input" placeholder="Detail singkat barang, minimal order, siap negosiasi via Chat"></div>
+            <div class="form-grid-3">
+              <div class="field"><label>Kapasitas Pasok</label><input id="ep-cap" class="input" placeholder="Cth: 15 Ton / Bulan (Siap Ekspor)"></div>
+              <div class="field"><label>Cita Rasa &amp; Aroma (Tasting Notes)</label><input id="ep-notes" class="input" placeholder="Cth: Rempah hangat, cokelat hitam, karamel, clean cup"></div>
+              <div class="field"><label>Deskripsi Singkat</label><input id="ep-desc" class="input" placeholder="Kadar air 11–12%, karung GrainPro, negosiasi via Chat"></div>
             </div>
-            <button type="submit" class="btn btn-primary">+ Pajang di Direktori Pembeli</button>
+            <div class="field">
+              <label>URL Foto Kopi (Lebih dari 1 URL = Slide Otomatis / Auto-Scroll)</label>
+              <textarea id="ep-images" class="textarea mono" rows="2" placeholder="/assets/images/coffee/gayo-beans.jpg, https://...">${esc(defaultImgs)}</textarea>
+              <div class="field-hint">Pisahkan setiap URL gambar dengan tanda koma atau baris baru. Foto pulau Anda sudah diisi sebagai contoh awal.</div>
+            </div>
+            <button type="submit" class="btn btn-primary">+ Pajang Kopi di Direktori Pembeli</button>
           </form>
         </div>
 
         <div class="coffee-grid">
           ${state.exportProducts.map(p => `
             <div class="surface-card coffee-card">
-              <div>
-                <div style="display:flex;justify-content:space-between;gap:6px;">
-                  <span class="badge badge-sky">${esc(p.island === 'Internasional' ? 'Global / Impor' : 'Pulau ' + p.island)}</span>
-                  <span class="badge badge-neutral">${esc(p.bean_type)}</span>
+              ${renderCommodityCarouselHtml(p, 'shp-pc')}
+              <div class="coffee-card-body">
+                <div>
+                  <div class="coffee-title">${esc(p.name)}</div>
+                  <div class="muted-sm" style="margin:4px 0 8px;">${esc(p.region)}${p.altitude_mdpl ? ' · ' + esc(p.altitude_mdpl) : ''} · ${esc(p.supply_capacity || 'Siap Ekspor')}</div>
+                  <div style="font-size:13px;color:var(--ink-2);">${esc(p.tasting_notes || p.description || '')}</div>
                 </div>
-                <div class="coffee-title">${esc(p.name)}</div>
-                <div class="muted-sm" style="margin:4px 0 8px;">${esc(p.region)} · ${esc(p.supply_capacity || 'Siap Ekspor/Impor')}</div>
-                <div style="font-size:13px;color:var(--ink-2);">${esc(p.tasting_notes || p.description || '')}</div>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);">
-                <span class="muted-sm">Negosiasi harga via Chat</span>
-                <button type="button" class="btn btn-sm btn-danger-soft" onclick="MeridianApp.handleDeleteExportProduct(${p.id})">Hapus</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);">
+                  <span class="muted-sm">${parseProductImages(p).length} Foto · Negosiasi via Chat</span>
+                  <button type="button" class="btn btn-sm btn-danger-soft" onclick="MeridianApp.handleDeleteExportProduct(${p.id})">Hapus</button>
+                </div>
               </div>
             </div>`).join('')}
         </div>
@@ -2540,14 +2716,17 @@ window.MeridianApp = (function () {
      ======================================================================== */
   function renderBuyerConsole() {
     const main = document.getElementById('console-main');
-    setHeader('Portal Pembeli (Buyer / Importir)', 'Temukan komoditas ekspor/impor beserta profil pengirim terverifikasi, negosiasi di Chat, dan selesaikan transaksi lewat Rekening Jaminan');
+    setHeader('Portal Pembeli (Buyer / Importir)', 'Temukan komoditas Kopi Nusantara 5 Pulau beserta akun pengirim resminya, negosiasi di Chat, dan selesaikan transaksi lewat Rekening Jaminan');
 
     if (state.buyerTab === 'directory') {
-      const islands = ['ALL', 'Sumatra', 'Jawa', 'Kalimantan', 'Sulawesi', 'Papua', 'Internasional'];
+      const islands = ['ALL', 'Sumatra', 'Jawa', 'Kalimantan', 'Sulawesi', 'Papua'];
+      if (!islands.includes(state.coffeeIslandFilter)) {
+        state.coffeeIslandFilter = 'ALL';
+      }
       main.innerHTML = `
         <div class="alert-box alert-info" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <strong>Direktori Komoditas Ekspor &amp; Impor (Bukan Marketplace):</strong> Harga tidak ditampilkan di sini—silakan cek profil Pengirim terverifikasi lalu tekan <strong>Chat Negosiasi</strong> untuk bersepakat harga &amp; jumlah, dan biar Meridian urus pengirimannya.
+            <strong>Direktori Kopi Nusantara · 5 Pulau Indonesia (Bukan Marketplace):</strong> Harga tidak ditampilkan di sini—setiap listing terhubung ke akun resmi <strong>Shipper Pulau Terverifikasi</strong>. Tekan <strong>Chat Negosiasi</strong> untuk bersepakat langsung dengan pemilik kopi daerah tersebut.
           </div>
           <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.openRoutePlannerModal()">Cek Estimasi Jalur Kapal vs Pesawat</button>
         </div>
@@ -2556,52 +2735,58 @@ window.MeridianApp = (function () {
           <div class="filter-chips">
             ${islands.map(isl => `
               <button type="button" class="chip-btn ${state.coffeeIslandFilter === isl ? 'active' : ''}" onclick="MeridianApp.setCoffeeIslandFilter('${isl}')">
-                ${isl === 'ALL' ? 'Semua Wilayah' : (isl === 'Internasional' ? 'Global / Impor' : 'Pulau ' + isl)}
+                ${isl === 'ALL' ? 'Semua Pulau (5 Pulau)' : 'Pulau ' + isl}
               </button>`).join('')}
           </div>
-          <input type="text" class="input" style="max-width:300px;" value="${esc(state.coffeeSearch)}" placeholder="Cari komoditas, kategori, atau daerah..." oninput="MeridianApp.handleCoffeeSearch(this.value)">
+          <input type="text" class="input" style="max-width:300px;" value="${esc(state.coffeeSearch)}" placeholder="Cari kopi, daerah, atau cita rasa..." oninput="MeridianApp.handleCoffeeSearch(this.value)">
         </div>
 
         ${state.exportProducts.length === 0
-          ? `<div class="empty-box"><div class="empty-title">Komoditas Tidak Ditemukan</div><div class="empty-desc">Coba pilih wilayah lain atau hapus kata pencarian.</div></div>`
+          ? `<div class="empty-box"><div class="empty-title">Kopi Tidak Ditemukan</div><div class="empty-desc">Coba pilih pulau lain atau hapus kata pencarian.</div></div>`
           : `<div class="coffee-grid">
-              ${state.exportProducts.map(p => `
+              ${state.exportProducts.map(p => {
+                const shpCode = formatMemberCode(p.shipper);
+                return `
                 <div class="surface-card coffee-card card-hover">
-                  <div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                      <span class="badge badge-sky">${esc(p.island === 'Internasional' ? 'Global / Impor' : 'Pulau ' + p.island)}</span>
-                      <span class="badge badge-neutral">${esc(p.bean_type)}</span>
-                    </div>
-                    <div class="coffee-title">${esc(p.name)}</div>
-                    <div class="coffee-meta" style="margin:6px 0 10px;">
-                      <span>Daerah: <strong>${esc(p.region)}</strong></span>
-                      ${p.altitude_mdpl ? `<span>&middot; ${esc(p.altitude_mdpl)}</span>` : ''}
-                    </div>
-                    <div style="font-size:13px;color:var(--ink-2);margin-bottom:8px;">
-                      <strong>Spesifikasi:</strong> ${esc(p.tasting_notes || p.description || 'Standar ekspor/impor terverifikasi')}
-                    </div>
-                    <div class="muted-sm" style="margin-bottom:10px;">
-                      Mutu: ${esc(p.process_method || 'Standar Ekspor/Impor')} &middot; Pasokan: ${esc(p.supply_capacity || 'Tersedia')} &middot; Hub: <strong>${esc(p.origin_location?.code || '—')}</strong>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div class="coffee-shipper-strip" style="margin-bottom:10px;">
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                        <strong>${esc(p.shipper?.company_name || p.shipper?.name || 'Pengirim')}</strong>
-                        ${p.shipper?.is_verified ? '<span class="verified-badge">Terverifikasi</span>' : '<span class="badge badge-warn">Belum Verifikasi</span>'}
+                  ${renderCommodityCarouselHtml(p, 'byr-pc')}
+                  <div class="coffee-card-body">
+                    <div>
+                      <div class="coffee-title">${esc(p.name)}</div>
+                      <div class="coffee-meta" style="margin:6px 0 8px;">
+                        <span>Daerah: <strong>${esc(p.region)}</strong></span>
+                        ${p.altitude_mdpl ? `<span>&middot; ${esc(p.altitude_mdpl)}</span>` : ''}
                       </div>
-                      <div class="muted-sm" style="margin-top:3px;">
-                        ${esc(p.shipper?.city || 'Indonesia')} &middot; Telp: <span class="mono">${esc(p.shipper?.phone || '—')}</span>
+                      <div style="font-size:13px;color:var(--ink-2);margin-bottom:8px;">
+                        <strong>Cita Rasa:</strong> ${esc(p.tasting_notes || p.description || 'Standar ekspor terverifikasi')}
+                      </div>
+                      <div class="muted-sm">
+                        Proses: ${esc(p.process_method || 'Standar Ekspor')} &middot; Pasokan: ${esc(p.supply_capacity || 'Tersedia')} &middot; Hub: <strong>${esc(p.origin_location?.code || '—')}</strong>
                       </div>
                     </div>
 
-                    <div class="btn-group" style="width:100%;">
-                      <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="MeridianApp.openUserProfileModal(${p.shipper_id})">Profil Pengirim</button>
-                      <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="MeridianApp.startChatWith(${p.shipper_id}, ${p.id}, '${esc(p.name)}')">Chat Negosiasi</button>
+                    <div>
+                      <div class="coffee-shipper-strip" style="margin-bottom:10px;">
+                        <div class="coffee-shipper-id-row">
+                          <span class="coffee-shipper-id-pill">${esc(shpCode || 'SHIPPER')}</span>
+                          ${p.shipper?.is_verified ? '<span class="verified-badge">Terverifikasi</span>' : '<span class="badge badge-warn">Belum Verifikasi</span>'}
+                        </div>
+                        <div style="font-weight:800;color:var(--ink-1);font-size:13px;">${esc(p.shipper?.company_name || p.shipper?.name || 'Pengirim')}</div>
+                        <div class="muted-sm" style="margin-top:2px;">
+                          ${esc(p.shipper?.city || 'Indonesia')} &middot; <span class="mono">${esc(p.shipper?.email || '')}</span>
+                        </div>
+                        <div class="muted-sm" style="margin-top:2px;">
+                          Telp: <span class="mono">${esc(p.shipper?.phone || '—')}</span>
+                        </div>
+                      </div>
+
+                      <div class="btn-group" style="width:100%;">
+                        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="MeridianApp.openUserProfileModal(${p.shipper_id})">Profil Shipper</button>
+                        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="MeridianApp.startChatWith(${p.shipper_id}, ${p.id}, '${esc(p.name)}')">Chat Negosiasi</button>
+                      </div>
                     </div>
                   </div>
-                </div>`).join('')}
+                </div>`;
+              }).join('')}
             </div>`}
       `;
     } else if (state.buyerTab === 'orders') {
@@ -2773,7 +2958,7 @@ window.MeridianApp = (function () {
      ======================================================================== */
   function renderShipmentsFullTable(role, title) {
     const hasActiveFilter = Boolean(
-      state.searchQuery.trim() || state.filterStatus || state.filterCarrier || state.filterOrigin || state.filterDest || state.filterDelayed !== '' || state.sortOption !== 'created_at:desc'
+      state.searchQuery.trim() || state.filterStatus || state.filterCarrier || state.filterOrigin || state.filterDest || state.filterDelayed !== '' || state.filterDateFrom || state.filterDateTo || state.sortOption !== 'created_at:desc'
     );
     const totalCount = state.shipmentMeta?.total ?? state.shipments.length;
     const curPage = state.shipmentMeta?.current_page || 1;
@@ -2820,6 +3005,14 @@ window.MeridianApp = (function () {
             <option value="calculated_eta:asc" ${state.sortOption === 'calculated_eta:asc' ? 'selected' : ''}>ETA Tiba Terdekat</option>
             <option value="weight_kg:desc" ${state.sortOption === 'weight_kg:desc' ? 'selected' : ''}>Berat Kargo Terbesar</option>
           </select>
+          <div class="shipment-filter-date-wrap">
+            <label class="shipment-filter-date-label" for="flt-date-from">Dari Berangkat</label>
+            <input type="date" id="flt-date-from" class="input" aria-label="Tanggal Berangkat Awal" value="${esc(state.filterDateFrom)}" onchange="MeridianApp.handleShipmentFilterChange('filterDateFrom', this.value)">
+          </div>
+          <div class="shipment-filter-date-wrap">
+            <label class="shipment-filter-date-label" for="flt-date-to">Sampai Tiba</label>
+            <input type="date" id="flt-date-to" class="input" aria-label="Tanggal Tiba Akhir" value="${esc(state.filterDateTo)}" onchange="MeridianApp.handleShipmentFilterChange('filterDateTo', this.value)">
+          </div>
         </div>
         ${state.shipments.length === 0
           ? `<div style="padding:18px 16px;text-align:center;">
@@ -3081,6 +3274,8 @@ window.MeridianApp = (function () {
               <div class="kpi-card"><div class="kpi-label">Cuaca Lokasi Saat Ini</div><strong>${s.live_weather?.current ? `${esc(s.live_weather.current.temperature_c)}°C · ${esc(s.live_weather.current.condition)}` : 'Cerah / Normal'}</strong></div>
             </div>
 
+            ${renderDelayExplanationHtml(s)}
+
             <div class="section-title" style="margin-bottom:12px;">Riwayat Perjalanan Kargo</div>
             <div class="timeline">
               ${(s.tracking_events || []).length === 0
@@ -3158,6 +3353,8 @@ window.MeridianApp = (function () {
             <div class="muted-sm">Perkiraan Tiba: <strong>${fmtDate(s.calculated_eta || s.expected_arrival)}</strong></div>
           </div>
         </div>
+
+        ${renderDelayExplanationHtml(s)}
 
         ${chk ? `
           <div class="alert-box alert-ok">
@@ -4095,6 +4292,10 @@ window.MeridianApp = (function () {
 
   async function handleAddExportProduct(e) {
     e.preventDefault();
+    const rawImgs = (document.getElementById('ep-images')?.value || '')
+      .split(/[\n,]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
     try {
       await api('/api/v1/export-products', {
         method: 'POST',
@@ -4104,13 +4305,15 @@ window.MeridianApp = (function () {
           region: document.getElementById('ep-region').value.trim(),
           bean_type: document.getElementById('ep-bean').value,
           process_method: document.getElementById('ep-process').value.trim(),
+          altitude_mdpl: document.getElementById('ep-alt')?.value.trim() || null,
           supply_capacity: document.getElementById('ep-cap').value.trim(),
           origin_location_id: Number(document.getElementById('ep-port').value) || null,
           tasting_notes: document.getElementById('ep-notes').value.trim(),
           description: document.getElementById('ep-desc').value.trim(),
+          images: rawImgs.length ? rawImgs : defaultCoffeeImagesForIsland(document.getElementById('ep-island').value),
         }),
       });
-      toast('Komoditas berhasil ditambahkan ke Direktori Pembeli.', 'ok');
+      toast('Produk kopi berhasil dipajang ke Direktori Pembeli.', 'ok');
       await refreshCurrentWorkspace();
     } catch (err) { toast(err.message, 'err'); }
   }
@@ -5168,6 +5371,8 @@ window.MeridianApp = (function () {
     state.filterOrigin = '';
     state.filterDest = '';
     state.filterDelayed = '';
+    state.filterDateFrom = '';
+    state.filterDateTo = '';
     state.sortOption = 'created_at:desc';
     state.shipmentPage = 1;
     await loadRoleShipments();
@@ -5314,6 +5519,7 @@ window.MeridianApp = (function () {
     openReleaseDocModal,
     openProfileTab,
     handleSaveProfile,
+    moveProductCarousel,
     handleAddExportProduct,
     handleDeleteExportProduct,
     togglePasswordVisibility,

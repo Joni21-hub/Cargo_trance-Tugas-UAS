@@ -10,6 +10,28 @@ use Illuminate\Support\Facades\Validator;
 
 class ExportProductController extends BaseApiController
 {
+    private const SHIPPER_SELECT = 'shipper:id,name,email,role,customer_type,phone,company_name,address,city,country,identity_number,bio,is_verified';
+
+    private function normalizeImages(?array $images): array
+    {
+        if (!$images) {
+            return [];
+        }
+
+        $cleaned = [];
+        foreach ($images as $raw) {
+            $url = trim((string) $raw);
+            if ($url === '') {
+                continue;
+            }
+            if (str_starts_with($url, '/') || preg_match('/^https?:\/\//i', $url)) {
+                $cleaned[] = $url;
+            }
+        }
+
+        return array_values(array_unique(array_slice($cleaned, 0, 8)));
+    }
+
     /**
      * GET /api/v1/export-products
      * Universal Export/Import Commodity Directory (Non-Marketplace: NO price column; Buyer negotiates via Chat).
@@ -17,7 +39,7 @@ class ExportProductController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $query = ExportProduct::with([
-            'shipper:id,name,email,phone,company_name,address,city,country,identity_number,bio,is_verified',
+            self::SHIPPER_SELECT,
             'originLocation:id,code,name,island,type,country,latitude,longitude',
         ]);
 
@@ -77,6 +99,8 @@ class ExportProductController extends BaseApiController
             'tasting_notes' => ['nullable', 'string', 'max:255'],
             'supply_capacity' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'images' => ['nullable', 'array', 'max:8'],
+            'images.*' => ['string', 'max:500'],
         ]);
 
         if ($validator->fails()) {
@@ -84,6 +108,9 @@ class ExportProductController extends BaseApiController
         }
 
         $data = $validator->validated();
+        if (array_key_exists('images', $data)) {
+            $data['images'] = $this->normalizeImages($data['images']);
+        }
         $data['shipper_id'] = $user->role === 'admin' && $request->filled('shipper_id')
             ? (int) $request->input('shipper_id')
             : $user->id;
@@ -102,7 +129,7 @@ class ExportProductController extends BaseApiController
         ]);
 
         return $this->sendResponse(
-            $product->load(['shipper:id,name,email,phone,company_name,city,country,is_verified', 'originLocation:id,code,name,island,type']),
+            $product->load([self::SHIPPER_SELECT, 'originLocation:id,code,name,island,type']),
             'Komoditas berhasil ditambahkan ke Direktori Meridian',
             201
         );
@@ -134,6 +161,8 @@ class ExportProductController extends BaseApiController
             'tasting_notes' => ['nullable', 'string', 'max:255'],
             'supply_capacity' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'images' => ['nullable', 'array', 'max:8'],
+            'images.*' => ['string', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -141,10 +170,15 @@ class ExportProductController extends BaseApiController
             return $this->sendError('Validasi pembaruan komoditas gagal', $validator->errors(), 422);
         }
 
-        $product->update($validator->validated());
+        $validated = $validator->validated();
+        if (array_key_exists('images', $validated)) {
+            $validated['images'] = $this->normalizeImages($validated['images']);
+        }
+
+        $product->update($validated);
 
         return $this->sendResponse(
-            $product->fresh(['shipper:id,name,email,phone,company_name,city,country,is_verified', 'originLocation:id,code,name,island,type']),
+            $product->fresh([self::SHIPPER_SELECT, 'originLocation:id,code,name,island,type']),
             'Data komoditas berhasil diperbarui'
         );
     }

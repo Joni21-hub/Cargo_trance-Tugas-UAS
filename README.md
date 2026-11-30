@@ -60,10 +60,11 @@ Browser / API Client
 ```
 
 Detailed technical references in `docs/`:
-- [System Architecture](docs/ARCHITECTURE.md)
+- [System Architecture & Tech Stack Justification](docs/ARCHITECTURE.md)
 - [Entity Relationship Diagram & 19-Table Data Dictionary](docs/ERD.md)
 - [REST API Documentation](docs/API_DOCUMENTATION.md)
 - [Postman Collection v2.1](docs/postman_collection.json)
+- [Automated Test Evidence](docs/TEST_EVIDENCE.md)
 - [Cloud Deployment & Code Interview Guide](docs/DEPLOYMENT_AND_INTERVIEW_GUIDE.md)
 
 ---
@@ -100,9 +101,13 @@ Visit **<http://127.0.0.1:8080>**.
 |---|---|---|---|
 | **Administrator** | `MRD-ADM-0001` | `admin@cargotrace.com` | `/admin` |
 | **Branch Operator (Jawa)** | `MRD-OPR-0002` | `operator@cargotrace.com` | `/operator` |
-| **Island Operators** | `MRD-OPR-XXXX` | `operator.sumatra@cargotrace.com` (+ kalimantan, sulawesi, papua) | `/operator` |
-| **Shipper (Exporter)** | `MRD-SHP-0010` | `shipper@cargotrace.com` *(alias: `shipper@gmail.com`)* | `/shipper` |
-| **Buyer (Importer)** | `MRD-BYR-0005` | `buyer@cargotrace.com` *(alias: `buyer@gmail.com`)* | `/buyer` |
+| **Island Operators** | `MRD-OPR-0003..0006` | `operator.{sumatra,kalimantan,sulawesi,papua}@cargotrace.com` | `/operator` |
+| **Field Surveyor** | `MRD-SRV-0007` | `surveyor@cargotrace.com` | `/operator` |
+| **Shipper 5 Pulau (Kopi Nusantara)** | `MRD-SHP-0008..0012` | `shipper.{sumatra,jawa,kalimantan,sulawesi,papua}@cargotrace.com` | `/shipper` |
+| **Buyer Utama (USA)** | `MRD-BYR-0013` | `buyer@cargotrace.com` | `/buyer` |
+| **Buyer Global Mitra** | `MRD-BYR-0014..0016` | `buyer.{rotterdam,hamburg,tokyo}@cargotrace.com` | `/buyer` |
+
+> *(Alias login `shipper@cargotrace.com` / `shipper@gmail.com` $\rightarrow$ `shipper.sumatra@cargotrace.com`, dan `buyer@gmail.com` $\rightarrow$ `buyer@cargotrace.com` tanpa baris akun duplikat di database.)*
 
 ---
 
@@ -131,8 +136,10 @@ DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 
 ---
 
-## 8. Known Limitations & Future Work
+## 8. Engineering Design Justifications, Known Limitations & Future Work
 
+- **3D Globe Mapping (`MapLibre GL JS v5` vs `Leaflet.js`):** Slide 09 recommends OpenStreetMap tiles via Leaflet.js. Meridian retains full **OpenStreetMap** + Esri attribution (`AttributionControl`) while adopting **MapLibre GL JS v5** to deliver true WebGL 3D global sphere projection, smooth Catmull-Rom maritime/air spline arcs, and GPU-accelerated multimodal beacons for cross-continental ocean corridors.
+- **Modular Liquid Glass CSS vs Utility Classes:** The presentation layer uses zero-build modular vanilla ES6+ JavaScript + Liquid Glass CSS with automatic `@filemtime()` cache-busting, avoiding heavy frontend build coupling inside shared XAMPP/cloud environments.
 - **Simulated Financial Settlement:** Escrow (*Rekening Jaminan*), dynamic QRIS confirmation, and bank clearing (`BI-FAST / RTGS / SWIFT`) are deterministic internal ledger simulations designed for academic safety without charging real bank cards.
 - **Polling vs. WebSockets:** Chat and notifications update on workspace actions/refresh rather than persistent WebSocket (`Laravel Reverb`) channels.
 - **Weather Informative Scope:** Live Open-Meteo port weather is presented strictly as real-time situational awareness at origin/current/destination hubs; ETA shifts are calculated deterministically from logged operational exceptions rather than black-box AI predictions.

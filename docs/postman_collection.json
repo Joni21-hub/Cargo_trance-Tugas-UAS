@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Meridian (CargoTrace) Enterprise REST API — UAS Complete",
+    "name": "Meridian (CargoTrace) Enterprise REST API — Complete UAS Collection",
     "_postman_id": "8e3b7e20-6c4d-4d89-9a4a-3b6e82c41101",
-    "description": "Complete Postman v2.1 collection for Meridian (CargoTrace). Run '1.1 Login (Admin / Operator)' first — it automatically saves the Sanctum Bearer Token into {{bearer_token}} for all protected requests.",
+    "description": "Complete Postman v2.1 collection covering 100% of Slide 12 mandatory endpoints plus Meridian Wallet, Saved Bank Accounts, Dynamic EMVCo QRIS Top-Up, Escrow, and Pickup Inspection APIs. Run '1.1 Login' first to auto-populate {{bearer_token}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,12 +12,14 @@
     { "key": "tracking_number", "value": "CTG-20261101-0001", "type": "string" },
     { "key": "shipment_id", "value": "1", "type": "string" },
     { "key": "exception_id", "value": "1", "type": "string" },
+    { "key": "bank_account_id", "value": "1", "type": "string" },
+    { "key": "qris_invoice_code", "value": "QRIS-20261130-XXXX", "type": "string" },
     { "key": "buyer_code", "value": "MRD-BYR-0005", "type": "string" },
     { "key": "shipper_code", "value": "MRD-SHP-0010", "type": "string" }
   ],
   "item": [
     {
-      "name": "1. Auth, Sanctum Token & Member ID Lookup",
+      "name": "1. Auth, Sanctum Token & Member Lookup (Slide 12)",
       "item": [
         {
           "name": "1.1 Login (Operator — Auto-Saves Bearer Token)",
@@ -78,7 +80,22 @@
           }
         },
         {
-          "name": "1.3 Get Authenticated User (Bearer Token)",
+          "name": "1.3 Register Customer Account (201 Created — Locked to Customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PT Ekspor Aceh Nusantara\",\n  \"email\": \"ekspor.demo@nusantara.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"customer_type\": \"shipper\",\n  \"company_name\": \"PT Ekspor Aceh Nusantara\",\n  \"city\": \"Lhokseumawe\",\n  \"country\": \"Indonesia\"\n}"
+            },
+            "url": "{{base_url}}/register"
+          }
+        },
+        {
+          "name": "1.4 Get Authenticated User (GET /user)",
           "request": {
             "method": "GET",
             "header": [
@@ -89,7 +106,7 @@
           }
         },
         {
-          "name": "1.4 Lookup Buyer by Unique ID (MRD-BYR-0005)",
+          "name": "1.5 Lookup Buyer by Unique ID (MRD-BYR-0005)",
           "request": {
             "method": "GET",
             "header": [
@@ -98,11 +115,22 @@
             ],
             "url": "{{base_url}}/users/lookup-member?code={{buyer_code}}&type=buyer"
           }
+        },
+        {
+          "name": "1.6 Logout & Revoke Token (POST /logout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/logout"
+          }
         }
       ]
     },
     {
-      "name": "2. Shipments, ISO 6346 & Negative Security Checks",
+      "name": "2. Shipments CRUD, Date Filter, ISO 6346 & Security (Slide 12–13)",
       "item": [
         {
           "name": "2.1 Sanitized Public Tracking (200 OK — No Auth)",
@@ -121,18 +149,29 @@
           }
         },
         {
-          "name": "2.3 List Shipments with Filter, Sort & Pagination (200 OK)",
+          "name": "2.3 List Shipments with Filter, Date Range, Sort & Pagination (200 OK)",
           "request": {
             "method": "GET",
             "header": [
               { "key": "Accept", "value": "application/json" },
               { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
             ],
-            "url": "{{base_url}}/shipments?status=IN_TRANSIT&sort_by=calculated_eta&sort_dir=asc&per_page=15"
+            "url": "{{base_url}}/shipments?status=IN_TRANSIT&date_from=2026-10-01&date_to=2026-12-31&sort_by=calculated_eta&sort_dir=asc&per_page=15"
           }
         },
         {
-          "name": "2.4 Create Official Shipment via Shipper/Buyer Codes & Valid ISO 6346 (201)",
+          "name": "2.4 Get Single Shipment Detail & Delay Explanation (GET /shipments/{id})",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/shipments/{{shipment_id}}"
+          }
+        },
+        {
+          "name": "2.5 Create Official Shipment via Codes & ISO 6346 (POST /shipments — 201)",
           "request": {
             "method": "POST",
             "header": [
@@ -148,7 +187,7 @@
           }
         },
         {
-          "name": "2.5 Invalid ISO 6346 Check Digit Rejected (422 Validation Error)",
+          "name": "2.6 Invalid ISO 6346 Check Digit Rejected (422 Validation Error)",
           "request": {
             "method": "POST",
             "header": [
@@ -162,14 +201,52 @@
             },
             "url": "{{base_url}}/shipments"
           }
+        },
+        {
+          "name": "2.7 Update Shipment Lifecycle / Notes (PATCH /shipments/{id})",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\",\n  \"notes\": \"Manifest disetujui dan kapal bertolak dari terminal asal.\"\n}"
+            },
+            "url": "{{base_url}}/shipments/{{shipment_id}}"
+          }
+        },
+        {
+          "name": "2.8 Delete Shipment (DELETE /shipments/{id} — Operator/Admin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/shipments/{{shipment_id}}"
+          }
         }
       ]
     },
     {
-      "name": "3. Chronological Tracking, Exceptions & Master Data",
+      "name": "3. Tracking Timeline, Exceptions, Carriers, Locations & Admin (Slide 12)",
       "item": [
         {
-          "name": "3.1 Add Chronological Checkpoint (201 Created)",
+          "name": "3.1 Get Chronological Tracking Timeline (GET /shipments/{id}/tracking)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/shipments/{{shipment_id}}/tracking"
+          }
+        },
+        {
+          "name": "3.2 Add Chronological Checkpoint (POST /shipments/{id}/tracking — 201)",
           "request": {
             "method": "POST",
             "header": [
@@ -185,7 +262,18 @@
           }
         },
         {
-          "name": "3.2 Log CUSTOMS_HOLD Exception (+24h Delay & Freezes Escrow — 201)",
+          "name": "3.3 List Shipment Exceptions (GET /shipments/{id}/exceptions)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/shipments/{{shipment_id}}/exceptions"
+          }
+        },
+        {
+          "name": "3.4 Log CUSTOMS_HOLD Exception (+24h Delay & Freezes Escrow — 201)",
           "request": {
             "method": "POST",
             "header": [
@@ -201,7 +289,7 @@
           }
         },
         {
-          "name": "3.3 Update / Resolve Exception via Standard PATCH (200 OK)",
+          "name": "3.5 Resolve Exception via Standard PATCH (PATCH /exceptions/{id})",
           "request": {
             "method": "PATCH",
             "header": [
@@ -217,7 +305,55 @@
           }
         },
         {
-          "name": "3.4 Admin Overview Metrics (On-Time, Delay & Exception Rates)",
+          "name": "3.6 List Active Carriers (GET /carriers)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/carriers"
+          }
+        },
+        {
+          "name": "3.7 Create Carrier (POST /carriers — Admin Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"ONEL\",\n  \"name\": \"Ocean Network Express (ONE)\",\n  \"transport_mode\": \"SEA\"\n}"
+            },
+            "url": "{{base_url}}/carriers"
+          }
+        },
+        {
+          "name": "3.8 List Ports & Locations (GET /locations)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/locations"
+          }
+        },
+        {
+          "name": "3.9 Create Port / Location (POST /locations — Admin Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"IDKNO\",\n  \"name\": \"Kualanamu Cargo Terminal\",\n  \"city\": \"Deli Serdang\",\n  \"country\": \"Indonesia\",\n  \"island\": \"Sumatera\",\n  \"type\": \"AIRPORT\",\n  \"latitude\": 3.6422,\n  \"longitude\": 98.8853\n}"
+            },
+            "url": "{{base_url}}/locations"
+          }
+        },
+        {
+          "name": "3.10 Admin Overview Metrics & Audit Logs (GET /admin/overview)",
           "request": {
             "method": "GET",
             "header": [
@@ -246,6 +382,125 @@
             "method": "GET",
             "header": [{ "key": "Accept", "value": "application/json" }],
             "url": "{{base_url}}/geocode?q=Lhokseumawe"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Virtual Wallet, Saved Bank Accounts, Dynamic QRIS & Escrow",
+      "item": [
+        {
+          "name": "5.1 Get Wallet, Banks, Pending QRIS & Ledger (GET /wallet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/wallet"
+          }
+        },
+        {
+          "name": "5.2 Register Saved Bank Account (POST /wallet/bank-accounts — 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('bank_account_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bank_code\": \"BMRI\",\n  \"account_number\": \"1080012345678\",\n  \"account_holder_name\": \"JONI UTAMA\",\n  \"branch_or_swift\": \"KCP Lhokseumawe\",\n  \"is_primary\": true\n}"
+            },
+            "url": "{{base_url}}/wallet/bank-accounts"
+          }
+        },
+        {
+          "name": "5.3 Create Dynamic EMVCo QRIS Invoice (POST /wallet/topup/qris — 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.invoice_code) {",
+                  "  pm.collectionVariables.set('qris_invoice_code', json.data.invoice_code);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_usd\": 500\n}"
+            },
+            "url": "{{base_url}}/wallet/topup/qris"
+          }
+        },
+        {
+          "name": "5.4 Confirm & Credit QRIS Payment (POST /wallet/topup/qris/{code}/confirm)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payer_channel\": \"Livin' by Mandiri (QRIS)\"\n}"
+            },
+            "url": "{{base_url}}/wallet/topup/qris/{{qris_invoice_code}}/confirm"
+          }
+        },
+        {
+          "name": "5.5 Withdraw Balance to Saved Bank Account (POST /wallet/withdraw — 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_usd\": 100,\n  \"bank_account_id\": {{bank_account_id}},\n  \"notes\": \"Pencairan simulasi ekspor komoditas\"\n}"
+            },
+            "url": "{{base_url}}/wallet/withdraw"
+          }
+        },
+        {
+          "name": "5.6 Deposit Buyer Funds into Shipment Escrow (POST /shipments/{id}/escrow/deposit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{base_url}}/shipments/{{shipment_id}}/escrow/deposit"
           }
         }
       ]

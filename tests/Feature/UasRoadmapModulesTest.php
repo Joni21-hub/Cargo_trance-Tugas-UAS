@@ -38,7 +38,7 @@ class UasRoadmapModulesTest extends TestCase
 
     public function test_customer_cannot_view_other_customers_shipments_on_server(): void
     {
-        $otherCustomer = User::where('email', 'koperasi@cargotrace.com')->firstOrFail();
+        $otherCustomer = User::where('email', 'shipper.kalimantan@cargotrace.com')->firstOrFail();
         $shipment = Shipment::where('tracking_number', 'CTG-20261101-0001')->firstOrFail();
 
         // Direct show returns 403 Forbidden
@@ -109,7 +109,7 @@ class UasRoadmapModulesTest extends TestCase
     public function test_full_escrow_wallet_exception_investigation_and_notifications_flow(): void
     {
         $operator = User::where('role', 'operator')->firstOrFail();
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
         $carrier = Carrier::firstOrFail();
         $origin = Location::where('code', 'IDTPR')->firstOrFail();
@@ -223,9 +223,23 @@ class UasRoadmapModulesTest extends TestCase
     public function test_alias_buyer_is_hidden_from_bootstrap_and_normalized_on_shipment_creation(): void
     {
         $operator = User::where('role', 'operator')->firstOrFail();
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $canonicalBuyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
-        $aliasBuyer = User::where('email', 'buyer@gmail.com')->firstOrFail();
+
+        // 0. Ensure default seed creates zero duplicate @gmail.com / legacy alias DB rows
+        $this->assertNull(User::where('email', 'buyer@gmail.com')->first());
+        $this->assertNull(User::where('email', 'shipper@gmail.com')->first());
+        $this->assertNull(User::where('email', 'shipper@cargotrace.com')->first());
+        $this->assertNull(User::where('email', 'customer@cargotrace.com')->first());
+
+        // Simulate legacy unmigrated alias row if present from older snapshot
+        $aliasBuyer = User::create([
+            'name' => 'Legacy Alias Buyer',
+            'email' => 'buyer@gmail.com',
+            'password' => 'password',
+            'role' => 'customer',
+            'customer_type' => 'buyer',
+        ]);
 
         // 1. Bootstrap customers list must exclude un-loggable alias accounts
         $bootstrap = $this->actingAs($operator)->getJson('/api/v1/bootstrap')->assertStatus(200);
@@ -289,11 +303,20 @@ class UasRoadmapModulesTest extends TestCase
             'shipment_id' => $createdId,
             'hours' => 24,
         ])->assertStatus(403);
+
+        // 5. Alias email login (shipper@gmail.com & shipper@cargotrace.com) authenticates canonical Sumatra shipper cleanly
+        $this->postJson('/api/v1/logout')->assertStatus(200);
+        $this->postJson('/api/v1/login', [
+            'email' => 'shipper@gmail.com',
+            'password' => 'password',
+        ])->assertStatus(200)
+          ->assertJsonPath('data.user.id', $shipper->id)
+          ->assertJsonPath('data.user.member_code', 'MRD-SHP-0008');
     }
 
     public function test_unique_buyer_id_lookup_and_official_port_release_document_download(): void
     {
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
         $otherBuyer = User::where('email', 'buyer.tokyo@cargotrace.com')->firstOrFail();
         $operator = User::where('role', 'operator')->firstOrFail();

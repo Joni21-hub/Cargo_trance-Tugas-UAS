@@ -183,10 +183,13 @@ body {
    FLOATING LIQUID GLASS WORKSPACE SHELL (SIDEBAR DOCK & TOP TOOLBAR)
    ========================================================================== */
 .console-sidebar {
-  width: 254px;
-  margin: 12px 0 12px 12px;
-  height: calc(100vh - 24px);
+  position: fixed;
+  left: 12px;
   top: 12px;
+  bottom: 12px;
+  width: 254px;
+  margin: 0;
+  height: calc(100vh - 24px);
   border-radius: 24px !important;
   background-color: rgba(9, 20, 42, 0.38) !important;
   background-image: linear-gradient(
@@ -277,7 +280,10 @@ body {
   box-shadow: var(--lg-rim), 0 14px 36px rgba(0, 6, 20, 0.42) !important;
 }
 
-/* Align globe stage right next to floating sidebar dock */
+/* Align body & globe stage right next to fixed floating sidebar dock */
+.console-body {
+  margin-left: 266px;
+}
 .ws-inline-globe-stage {
   left: 266px;
 }
@@ -1315,9 +1321,13 @@ body {
    ========================================================================== */
 @media (max-width: 960px) {
   .console-sidebar {
+    position: static;
     margin: 0;
     height: auto;
     border-radius: 0 !important;
+  }
+  .console-body {
+    margin-left: 0;
   }
   .console-header {
     top: 8px;
@@ -1516,10 +1526,58 @@ body {
   gap: 8px;
   padding: 0 20px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  align-items: end;
 }
-.shipment-filter-bar .select {
+.shipment-filter-bar .select,
+.shipment-filter-bar .input {
   padding: 7px 10px;
   font-size: 12px;
+  min-height: 36px;
+}
+.shipment-filter-date-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.shipment-filter-date-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.delay-breakdown-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  margin-bottom: 14px;
+}
+.delay-breakdown-box.is-delayed {
+  background: rgba(239, 68, 68, 0.09);
+  border-color: rgba(248, 113, 113, 0.34);
+}
+.delay-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.delay-metric-pill {
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  font-size: 11.5px;
+}
+.delay-metric-pill span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+.delay-metric-pill strong {
+  font-size: 12.5px;
+  color: var(--ink-1);
 }
 
 .pagination-bar {
@@ -1538,4 +1596,164 @@ body {
   position: relative;
   height: 250px;
   width: 100%;
+}
+
+/* Nusantara Coffee Card Multi-Photo Auto-Scroll Carousel */
+.coffee-grid {
+  gap: 20px;
+}
+.coffee-card {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+}
+.coffee-carousel {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: rgba(7, 15, 29, 0.88);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  user-select: none;
+}
+.coffee-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.coffee-carousel-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.coffee-carousel-slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.coffee-carousel-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 13, 26, 0.56) 0%, rgba(6, 13, 26, 0.04) 44%, rgba(6, 13, 26, 0.72) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+.coffee-carousel-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+  pointer-events: none;
+}
+.coffee-carousel-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(6, 15, 31, 0.58);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+.coffee-carousel:hover .coffee-carousel-nav,
+.coffee-carousel-nav:focus-visible {
+  opacity: 1;
+}
+.coffee-carousel-nav:hover {
+  background: rgba(14, 165, 233, 0.72);
+}
+.coffee-carousel-nav.prev { left: 8px; }
+.coffee-carousel-nav.next { right: 8px; }
+.coffee-carousel-footer {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+.coffee-carousel-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.coffee-carousel-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+.coffee-carousel-dot.is-active {
+  width: 18px;
+  background: #38bdf8;
+}
+.coffee-carousel-counter {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+  background: rgba(6, 15, 31, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 2px 8px;
+  backdrop-filter: blur(6px);
+}
+.coffee-card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 1;
+}
+.coffee-title {
+  margin-top: 0;
+  line-height: 1.32;
+}
+.coffee-shipper-id-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.coffee-shipper-id-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 999px;
+  padding: 2px 8px;
 }

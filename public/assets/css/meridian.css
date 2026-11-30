@@ -75,7 +75,7 @@ html, body {
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
   color-scheme: dark;
 }
@@ -990,9 +990,9 @@ html, body {
   background: transparent;
 }
 
-/* Left Sidebar (Desktop >= 960px) */
+/* Left Sidebar (Desktop >= 960px) — Fixed Viewport Dock so Middle Content Scrolls Independently */
 .console-sidebar {
-  width: 256px;
+  width: 254px;
   flex-shrink: 0;
   background: rgba(5, 12, 26, 0.72);
   backdrop-filter: blur(24px) saturate(145%);
@@ -1001,8 +1001,10 @@ html, body {
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
   display: flex;
   flex-direction: column;
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  bottom: 0;
   height: 100vh;
   z-index: 30;
 }
@@ -1113,6 +1115,7 @@ html, body {
 .console-body {
   flex: 1;
   min-width: 0;
+  margin-left: 254px;
   display: flex;
   flex-direction: column;
   background: transparent;
@@ -2052,6 +2055,7 @@ html, body {
 
   /* Full Mobile Console Layout */
   .console-sidebar { display: none; }
+  .console-body { margin-left: 0 !important; }
   .mobile-brand-only { display: inline-flex; }
   .header-titles { display: none; }
   .console-header { padding: 10px 14px; }

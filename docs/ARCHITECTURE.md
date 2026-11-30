@@ -48,4 +48,5 @@ flowchart LR
 
 - **Simulated Clearing Rails:** Escrow deposits, QRIS confirmations, and bank payouts (`BI-FAST / RTGS / SWIFT`) run as deterministic database transactions rather than live central-bank APIs.
 - **Real-Time Transport:** Live updates currently use asynchronous Fetch refreshes; high-frequency fleet telemetry can be upgraded to WebSockets (`Laravel Reverb`).
+- **3D Mapping Stack Justification:** Selected **MapLibre GL JS v5** over 2D Leaflet.js to render WebGL 3D globe projections for long-haul trans-Pacific and Asia–Europe routes while preserving OpenStreetMap raster tiles and explicit `AttributionControl` compliance.
 - **PDF Engine:** Official A4 Port Release Documents use print-exact CSS (`@page { size: A4 }`) and downloadable standalone HTML certificates for zero-dependency portability; server-side headless Chromium/`dompdf` binary streaming can be added if binary `.pdf` attachments are required in emails.

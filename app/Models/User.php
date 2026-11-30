@@ -13,9 +13,11 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable implements HasLocalePreference
 {
     public const LOGIN_ALIAS_MAP = [
-        'shipper@gmail.com' => 'shipper@cargotrace.com',
-        'customer@gmail.com' => 'shipper@cargotrace.com',
-        'customer@cargotrace.com' => 'shipper@cargotrace.com',
+        'shipper@cargotrace.com' => 'shipper.sumatra@cargotrace.com',
+        'shipper@gmail.com' => 'shipper.sumatra@cargotrace.com',
+        'customer@gmail.com' => 'shipper.sumatra@cargotrace.com',
+        'customer@cargotrace.com' => 'shipper.sumatra@cargotrace.com',
+        'koperasi@cargotrace.com' => 'shipper.sumatra@cargotrace.com',
         'buyer@gmail.com' => 'buyer@cargotrace.com',
         'operator@gmail.com' => 'operator@cargotrace.com',
         'admin@gmail.com' => 'admin@cargotrace.com',
@@ -115,6 +117,8 @@ class User extends Authenticatable implements HasLocalePreference
             $prefix = 'MRD-ADM-';
         } elseif ($role === 'operator') {
             $prefix = 'MRD-OPR-';
+        } elseif ($role === 'surveyor') {
+            $prefix = 'MRD-SRV-';
         } else {
             $cType = $this->attributes['customer_type'] ?? null;
             if (!in_array($cType, ['shipper', 'buyer'], true)) {
@@ -147,7 +151,7 @@ class User extends Authenticatable implements HasLocalePreference
             $user = self::with('branchLocation:id,code,name,island,type')
                 ->whereRaw('LOWER(email) = ?', [$mapped])
                 ->first();
-        } elseif (preg_match('/^(?:MRD[-_\s]?)?(BYR|SHP|OPR|ADM)[-_\s]?0*(\d+)$/i', $clean, $m)) {
+        } elseif (preg_match('/^(?:MRD[-_\s]?)?(BYR|SHP|OPR|ADM|SRV)[-_\s]?0*(\d+)$/i', $clean, $m)) {
             $prefixMatched = strtoupper($m[1]);
             $canonicalId = self::resolveCanonicalUserId((int) $m[2]);
             $user = $canonicalId
@@ -174,6 +178,9 @@ class User extends Authenticatable implements HasLocalePreference
             return null;
         }
         if ($prefixMatched === 'ADM' && !$user->isAdmin()) {
+            return null;
+        }
+        if ($prefixMatched === 'SRV' && !$user->isSurveyor()) {
             return null;
         }
 

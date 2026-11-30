@@ -360,79 +360,108 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 2c. Shipper Utama (Pengirim / Eksportir Kopi)
-        $customer = User::updateOrCreate(
-            ['email' => 'shipper@cargotrace.com'],
+        // 2c. 5 Akun Shipper Resmi per Pulau Indonesia (Nama & Perusahaan Membawa Kopi Daerah)
+        $shipperSumatra = User::updateOrCreate(
+            ['email' => 'shipper.sumatra@cargotrace.com'],
             [
-                'name' => 'PT Samudera Kopi Nusantara (Pengirim)',
+                'name' => 'CV Kopi Gayo & Curup Sumatra (Shipper)',
                 'password' => Hash::make('password'),
                 'role' => 'customer',
                 'customer_type' => 'shipper',
+                'location_id' => $belawan->id,
                 'phone' => '+62 811 6701 8822',
-                'company_name' => 'PT Samudera Kopi Nusantara Ekspor',
-                'address' => 'Jl. Merdeka Barat No. 45, Kota Lhokseumawe, Aceh',
-                'city' => 'Lhokseumawe, Aceh',
+                'company_name' => 'PT Gayo Mandheling & Curup Kopi Sumatra',
+                'address' => 'Jl. Merdeka Barat No. 45, Takengon & Hub Pelabuhan Belawan, Sumatra',
+                'city' => 'Takengon, Aceh · Pulau Sumatra',
                 'country' => 'Indonesia',
-                'identity_number' => 'NIB-9120308471922 / NPWP 84.219.331.4-102.000',
-                'bio' => 'Eksportir resmi biji kopi mentah Nusantara dari sentra petani Aceh, Bengkulu, Jawa, Kalimantan, Sulawesi, dan Papua.',
+                'identity_number' => 'NIB-9120308471922 / AEKI-SUM-001',
+                'bio' => 'Eksportir resmi Kopi Arabika Gayo, Mandheling Lintong, dan Robusta Curup Bengkulu dari sentra petani Pulau Sumatra.',
                 'is_verified' => true,
                 'verified_at' => now(),
             ]
         );
 
-        // Alias kompatibilitas test & variasi login
-        User::updateOrCreate(
-            ['email' => 'shipper@gmail.com'],
+        $shipperJawa = User::updateOrCreate(
+            ['email' => 'shipper.jawa@cargotrace.com'],
             [
-                'name' => 'PT Samudera Kopi Nusantara (Pengirim)',
+                'name' => 'PT Kopi Java Preanger & Ijen Nusantara (Shipper)',
                 'password' => Hash::make('password'),
                 'role' => 'customer',
                 'customer_type' => 'shipper',
-                'phone' => '+62 811 6701 8822',
-                'company_name' => 'PT Samudera Kopi Nusantara Ekspor',
-                'city' => 'Lhokseumawe, Aceh',
+                'location_id' => $priok->id,
+                'phone' => '+62 812 2190 4411',
+                'company_name' => 'PT Java Preanger & Ijen Coffee Eksportir (Pulau Jawa)',
+                'address' => 'Sentra Kopi Priangan Bandung & Hub Pelabuhan Tanjung Priok, Pulau Jawa',
+                'city' => 'Bandung & Jakarta · Pulau Jawa',
                 'country' => 'Indonesia',
+                'identity_number' => 'NIB-9120308472009 / AEKI-JWA-002',
+                'bio' => 'Eksportir resmi Kopi Arabika Java Preanger (Priangan) dan Kopi Java Ijen Raung–Kalibaru dari sentra petani Pulau Jawa.',
                 'is_verified' => true,
                 'verified_at' => now(),
             ]
         );
 
-        User::updateOrCreate(
-            ['email' => 'customer@cargotrace.com'],
+        $shipperKalimantan = User::updateOrCreate(
+            ['email' => 'shipper.kalimantan@cargotrace.com'],
             [
-                'name' => 'PT Samudera Kopi Nusantara (Pengirim)',
+                'name' => 'Koperasi Kopi Liberika Kayong Kalimantan (Shipper)',
                 'password' => Hash::make('password'),
                 'role' => 'customer',
                 'customer_type' => 'shipper',
-                'phone' => '+62 811 6701 8822',
-                'company_name' => 'PT Samudera Kopi Nusantara Ekspor',
-                'city' => 'Lhokseumawe, Aceh',
+                'location_id' => $pontianak->id,
+                'phone' => '+62 852 4590 7710',
+                'company_name' => 'CV Liberika Kayong & Kapuas Kopi Kalimantan',
+                'address' => 'Jl. Pelabuhan Dwikora No. 19, Pontianak & Kayong Utara, Pulau Kalimantan',
+                'city' => 'Kayong Utara & Pontianak · Pulau Kalimantan',
                 'country' => 'Indonesia',
+                'identity_number' => 'NIB-9120308473010 / IG-KOP-KLM-003',
+                'bio' => 'Produsen bersertifikat Indikasi Geografis Kopi Liberika Gambut Kayong Utara dan Kopi Rakyat Kapuas Hulu dari Pulau Kalimantan.',
                 'is_verified' => true,
                 'verified_at' => now(),
             ]
         );
 
-        $koperasi = User::updateOrCreate(
-            ['email' => 'koperasi@cargotrace.com'],
+        $shipperSulawesi = User::updateOrCreate(
+            ['email' => 'shipper.sulawesi@cargotrace.com'],
             [
-                'name' => 'Koperasi Petani Kopi Gayo & Curup',
+                'name' => 'PT Kopi Toraja Kalosi Sulawesi Eksportir (Shipper)',
                 'password' => Hash::make('password'),
                 'role' => 'customer',
                 'customer_type' => 'shipper',
-                'phone' => '+62 812 6990 3311',
-                'company_name' => 'Koperasi Baitul Qiradh Baburrayyan',
-                'address' => 'Jl. Lebe Kader No. 18, Takengon, Aceh Tengah',
-                'city' => 'Takengon, Aceh',
+                'location_id' => $makassar->id,
+                'phone' => '+62 811 4280 5511',
+                'company_name' => 'PT Toraja Kalosi & Mamasa Coffee Sulawesi',
+                'address' => 'Jl. Poros Rantepao–Makale No. 22, Tana Toraja & Hub Makassar, Pulau Sulawesi',
+                'city' => 'Tana Toraja & Enrekang · Pulau Sulawesi',
                 'country' => 'Indonesia',
-                'identity_number' => 'NIB-8120001928374',
-                'bio' => 'Koperasi binaan petani kopi dataran tinggi Gayo dan Rejang Lebong Curup (Fairtrade & Organic).',
+                'identity_number' => 'NIB-9120308474011 / AEKI-SLW-004',
+                'bio' => 'Eksportir kopi spesialti dataran tinggi Pegunungan Latimojong: Kopi Arabika Toraja Kalosi dan Mamasa dari Pulau Sulawesi.',
                 'is_verified' => true,
                 'verified_at' => now(),
             ]
         );
 
-        // 2d. Buyer Utama (Pembeli / Importir Luar Negeri)
+        $shipperPapua = User::updateOrCreate(
+            ['email' => 'shipper.papua@cargotrace.com'],
+            [
+                'name' => 'Koperasi Kopi Arabika Wamena Papua (Shipper)',
+                'password' => Hash::make('password'),
+                'role' => 'customer',
+                'customer_type' => 'shipper',
+                'location_id' => $jayapura->id,
+                'phone' => '+62 812 4890 6612',
+                'company_name' => 'PT Baliem Arabika Wamena Coffee Papua',
+                'address' => 'Jl. Yos Sudarso, Lembah Baliem, Wamena & Hub Jayapura, Pulau Papua',
+                'city' => 'Wamena & Jayapura · Pulau Papua',
+                'country' => 'Indonesia',
+                'identity_number' => 'NIB-9120308475012 / ORG-PAP-005',
+                'bio' => 'Eksportir resmi Kopi Arabika Organik Wamena Lembah Baliem dan Kopi Moanemani Dogiyai dari dataran tinggi Pulau Papua.',
+                'is_verified' => true,
+                'verified_at' => now(),
+            ]
+        );
+
+        // 2d. Buyer Utama (Pembeli / Importir Luar Negeri — tanpa akun @gmail.com duplikat; login alias ditangani User::LOGIN_ALIAS_MAP)
         $buyer = User::updateOrCreate(
             ['email' => 'buyer@cargotrace.com'],
             [
@@ -454,23 +483,6 @@ class DatabaseSeeder extends Seeder
         if ((float) $buyer->wallet_balance_usd <= 0) {
             $buyer->update(['wallet_balance_usd' => 500000.00]);
         }
-
-        User::updateOrCreate(
-            ['email' => 'buyer@gmail.com'],
-            [
-                'name' => 'Pacific Roasters USA (Pembeli)',
-                'password' => Hash::make('password'),
-                'role' => 'customer',
-                'customer_type' => 'buyer',
-                'phone' => '+1 310 555 0194',
-                'company_name' => 'Pacific Specialty Coffee Importers LLC',
-                'city' => 'Los Angeles',
-                'country' => 'Amerika Serikat',
-                'is_verified' => true,
-                'verified_at' => now(),
-                'wallet_balance_usd' => 500000.00,
-            ]
-        );
 
         User::updateOrCreate(
             ['email' => 'buyer.rotterdam@cargotrace.com'],
@@ -642,166 +654,224 @@ class DatabaseSeeder extends Seeder
 
         // ====================================================================
         // 4. DIREKTORI KOMODITAS KOPI NUSANTARA (5 PULAU BESAR — TANPA HARGA!)
-        //    Non-Marketplace: Buyer lihat komoditas & profil Shipper lalu Chat
+        //    100% Terikat Langsung ke Akun Shipper Masing-Masing Pulau
         // ====================================================================
         $coffeeDirectory = [
+            // --- PULAU SUMATRA (shipper.sumatra@cargotrace.com) ---
             [
                 'name' => 'Kopi Arabika Gayo Grade 1 (Aceh)',
                 'island' => 'Sumatra',
                 'region' => 'Takengon & Lhokseumawe, Aceh',
                 'origin_location_id' => $belawan->id,
-                'shipper_id' => $customer->id,
+                'shipper_id' => $shipperSumatra->id,
                 'bean_type' => 'Arabika',
                 'process_method' => 'Semi-Washed (Giling Basah) & Full Washed',
                 'altitude_mdpl' => '1.400 – 1.700 mdpl',
                 'tasting_notes' => 'Rempah hangat, cokelat hitam, karamel, keasaman rendah',
                 'supply_capacity' => '25 Ton / Bulan (Siap Ekspor)',
-                'description' => 'Biji kopi mentah organik dataran tinggi Gayo dengan kadar air terjaga 11–12% dalam karung GrainPro. Negosiasi harga dan jumlah langsung melalui Chat dengan Pengirim.',
+                'description' => 'Biji kopi mentah organik dataran tinggi Gayo dengan kadar air terjaga 11–12% dalam karung GrainPro. Negosiasi harga dan jumlah langsung melalui Chat dengan Shipper Sumatra.',
+                'images' => [
+                    '/assets/images/coffee/gayo-beans.jpg',
+                    '/assets/images/coffee/green-coffee-closeup.jpg',
+                    '/assets/images/coffee/coffee-plantation-cherries.jpg',
+                    '/assets/images/coffee/gayo-black-cup.jpg',
+                ],
             ],
             [
                 'name' => 'Kopi Robusta & Arabika Curup (Bengkulu)',
                 'island' => 'Sumatra',
                 'region' => 'Curup, Kabupaten Rejang Lebong, Bengkulu',
                 'origin_location_id' => $belawan->id,
-                'shipper_id' => $koperasi->id,
+                'shipper_id' => $shipperSumatra->id,
                 'bean_type' => 'Robusta',
                 'process_method' => 'Petik Merah Natural & Honey',
                 'altitude_mdpl' => '800 – 1.300 mdpl',
                 'tasting_notes' => 'Aroma tajam, kekentalan (body) pekat, cokelat gelap & rempah',
                 'supply_capacity' => '20 Ton / Bulan',
-                'description' => 'Kopi unggulan sentra Curup Rejang Lebong, Bengkulu. Cocok untuk espresso blend ekspor pasar Eropa & Amerika. Diskusikan spesifikasi dan harga langsung bersama Pengirim.',
+                'description' => 'Kopi unggulan sentra Curup Rejang Lebong, Bengkulu. Cocok untuk espresso blend ekspor pasar Eropa & Amerika. Diskusikan spesifikasi dan harga langsung bersama Shipper Sumatra.',
+                'images' => [
+                    '/assets/images/coffee/coffee-plantation-cherries.jpg',
+                    '/assets/images/coffee/arabica-cherries.jpg',
+                    '/assets/images/coffee/coffee-macro-roast.jpg',
+                    '/assets/images/coffee/arabica-green-sorted.jpg',
+                ],
             ],
             [
                 'name' => 'Kopi Arabika Mandheling Lintong (Sumatra Utara)',
                 'island' => 'Sumatra',
                 'region' => 'Lintong Nihuta & Mandailing, Sumatra Utara',
                 'origin_location_id' => $belawan->id,
-                'shipper_id' => $customer->id,
+                'shipper_id' => $shipperSumatra->id,
                 'bean_type' => 'Arabika',
                 'process_method' => 'Wet-Hulled Double Picked',
                 'altitude_mdpl' => '1.200 – 1.500 mdpl',
                 'tasting_notes' => 'Herbal manis, cokelat pekat, body penuh & lembut',
                 'supply_capacity' => '18 Ton / Bulan',
                 'description' => 'Biji kopi sortasi ganda (Double Picked) dari kawasan Danau Toba menuju Pelabuhan Belawan atau Bandara Kualanamu.',
+                'images' => [
+                    '/assets/images/coffee/arabica-green-sorted.jpg',
+                    '/assets/images/coffee/roasted-beans.jpg',
+                    '/assets/images/coffee/indonesia-drying-racks.png',
+                    '/assets/images/coffee/gayo-black-cup.jpg',
+                ],
             ],
+            // --- PULAU JAWA (shipper.jawa@cargotrace.com) ---
             [
                 'name' => 'Kopi Arabika Java Preanger (Jawa Barat)',
                 'island' => 'Jawa',
                 'region' => 'Dataran Tinggi Priangan, Bandung, Jawa Barat',
                 'origin_location_id' => $priok->id,
-                'shipper_id' => $customer->id,
+                'shipper_id' => $shipperJawa->id,
                 'bean_type' => 'Arabika',
                 'process_method' => 'Full Washed & Honey',
                 'altitude_mdpl' => '1.300 – 1.650 mdpl',
                 'tasting_notes' => 'Bunga segar, gula aren, citrus halus, aftertaste bersih',
                 'supply_capacity' => '22 Ton / Bulan',
-                'description' => 'Kopi bersejarah tanah Sunda dengan cita rasa seimbang, siap diberangkatkan melalui Pelabuhan Tanjung Priok atau Bandara Soekarno-Hatta.',
+                'description' => 'Kopi bersejarah tanah Sunda dengan cita rasa seimbang, siap diberangkatkan melalui Pelabuhan Tanjung Priok atau Bandara Soekarno-Hatta oleh Shipper Jawa.',
+                'images' => [
+                    '/assets/images/coffee/indonesia-drying-racks.png',
+                    '/assets/images/coffee/arabica-cherries.jpg',
+                    '/assets/images/coffee/coffee-plantation-cherries.jpg',
+                    '/assets/images/coffee/roasted-beans.jpg',
+                ],
             ],
+            [
+                'name' => 'Kopi Arabika Java Ijen Raung & Kalibaru (Jawa Timur)',
+                'island' => 'Jawa',
+                'region' => 'Kawah Ijen Bondowoso & Kalibaru Banyuwangi, Jawa Timur',
+                'origin_location_id' => $priok->id,
+                'shipper_id' => $shipperJawa->id,
+                'bean_type' => 'Arabika',
+                'process_method' => 'Full Washed & Sun Dried Terpal Organik',
+                'altitude_mdpl' => '1.200 – 1.600 mdpl',
+                'tasting_notes' => 'Kacang hazel, cokelat susu, keasaman lembut citrus gunung',
+                'supply_capacity' => '19 Ton / Bulan',
+                'description' => 'Kopi vulkanik dataran tinggi Ijen-Raung & pengeringan tradisional Kalibaru, dikelola dan diekspor langsung oleh akun Shipper Pulau Jawa.',
+                'images' => [
+                    '/assets/images/coffee/java-kalibaru-drying.jpg',
+                    '/assets/images/coffee/coffee-macro-roast.jpg',
+                    '/assets/images/coffee/green-coffee-closeup.jpg',
+                    '/assets/images/coffee/arabica-cherries.jpg',
+                ],
+            ],
+            // --- PULAU KALIMANTAN (shipper.kalimantan@cargotrace.com) ---
             [
                 'name' => 'Kopi Liberika Kayong Utara (Kalimantan Barat)',
                 'island' => 'Kalimantan',
                 'region' => 'Kabupaten Kayong Utara, Kalimantan Barat',
                 'origin_location_id' => $pontianak->id,
-                'shipper_id' => $customer->id,
+                'shipper_id' => $shipperKalimantan->id,
                 'bean_type' => 'Liberika',
                 'process_method' => 'Natural Gambut & Honey',
                 'altitude_mdpl' => '0 – 50 mdpl (Lahan Gambut Pesisir)',
                 'tasting_notes' => 'Buah nangka & cempedak eksotis, karamel, cokelat susu',
                 'supply_capacity' => '10 Ton / Bulan (Indikasi Geografis)',
-                'description' => 'Varietas langka Coffea liberica khas lahan gambut Kalimantan Barat yang bersertifikat Indikasi Geografis, siap kirim via Pelabuhan Pontianak atau Bandara Supadio.',
+                'description' => 'Varietas langka Coffea liberica khas lahan gambut Kalimantan Barat bersertifikat Indikasi Geografis, siap kirim via Pelabuhan Pontianak atau Bandara Supadio oleh Shipper Kalimantan.',
+                'images' => [
+                    '/assets/images/coffee/arabica-cherries.jpg',
+                    '/assets/images/coffee/coffee-plantation-cherries.jpg',
+                    '/assets/images/coffee/arabica-green-sorted.jpg',
+                    '/assets/images/coffee/roasted-beans.jpg',
+                ],
             ],
             [
                 'name' => 'Kopi Rakyat Kapuas Hulu & Kutai (Kalimantan)',
                 'island' => 'Kalimantan',
                 'region' => 'Kapuas Hulu & Kutai, Kalimantan',
                 'origin_location_id' => $pontianak->id,
-                'shipper_id' => $koperasi->id,
+                'shipper_id' => $shipperKalimantan->id,
                 'bean_type' => 'Robusta',
                 'process_method' => 'Natural Tradisional Sortasi Ekspor',
                 'altitude_mdpl' => '100 – 450 mdpl',
                 'tasting_notes' => 'Kacang panggang, kakao, sentuhan kayu manis',
                 'supply_capacity' => '12 Ton / Bulan',
-                'description' => 'Kopi perkebunan rakyat sekitar hutan sungai Kalimantan dengan karakter rasa tebal dan aroma kuat.',
+                'description' => 'Kopi perkebunan rakyat sekitar hutan sungai Kalimantan dengan karakter rasa tebal dan aroma kuat langsung dari Koperasi Shipper Kalimantan.',
+                'images' => [
+                    '/assets/images/coffee/roasted-beans.jpg',
+                    '/assets/images/coffee/green-coffee-closeup.jpg',
+                    '/assets/images/coffee/java-kalibaru-drying.jpg',
+                ],
             ],
+            // --- PULAU SULAWESI (shipper.sulawesi@cargotrace.com) ---
             [
                 'name' => 'Kopi Arabika Toraja & Kalosi Enrekang (Sulawesi Selatan)',
                 'island' => 'Sulawesi',
                 'region' => 'Tana Toraja & Kalosi Enrekang, Sulawesi Selatan',
                 'origin_location_id' => $makassar->id,
-                'shipper_id' => $customer->id,
+                'shipper_id' => $shipperSulawesi->id,
                 'bean_type' => 'Arabika',
                 'process_method' => 'Full Washed Pegunungan Latimojong',
                 'altitude_mdpl' => '1.400 – 1.850 mdpl',
                 'tasting_notes' => 'Rempah kayu manis, earthy bersih, dark chocolate, keasaman seimbang',
                 'supply_capacity' => '20 Ton / Bulan',
-                'description' => 'Kopi legendaris Celebes Kalossi & Toraja dari lereng Pegunungan Latimojong, dikirim melalui Pelabuhan Makassar atau Bandara Sultan Hasanuddin.',
+                'description' => 'Kopi legendaris Celebes Kalossi & Toraja dari lereng Pegunungan Latimojong, dikirim melalui Pelabuhan Makassar atau Bandara Sultan Hasanuddin oleh Shipper Sulawesi.',
+                'images' => [
+                    '/assets/images/coffee/toraja-roasted-robusta.jpg',
+                    '/assets/images/coffee/coffee-macro-roast.jpg',
+                    '/assets/images/coffee/arabica-green-sorted.jpg',
+                    '/assets/images/coffee/indonesia-drying-racks.png',
+                ],
             ],
             [
                 'name' => 'Kopi Arabika Mamasa (Sulawesi Barat)',
                 'island' => 'Sulawesi',
                 'region' => 'Kabupaten Mamasa, Sulawesi Barat',
                 'origin_location_id' => $makassar->id,
-                'shipper_id' => $koperasi->id,
+                'shipper_id' => $shipperSulawesi->id,
                 'bean_type' => 'Arabika',
                 'process_method' => 'Semi-Washed & Natural',
                 'altitude_mdpl' => '1.300 – 1.700 mdpl',
                 'tasting_notes' => 'Manis lembut, aroma buah tropis, body tebal',
                 'supply_capacity' => '14 Ton / Bulan',
-                'description' => 'Kopi dataran tinggi pegunungan Mamasa berbatasan langsung dengan jalur pegunungan Toraja.',
+                'description' => 'Kopi dataran tinggi pegunungan Mamasa berbatasan langsung dengan jalur pegunungan Toraja, dikelola oleh akun resmi Shipper Pulau Sulawesi.',
+                'images' => [
+                    '/assets/images/coffee/coffee-plantation-cherries.jpg',
+                    '/assets/images/coffee/green-coffee-closeup.jpg',
+                    '/assets/images/coffee/toraja-roasted-robusta.jpg',
+                ],
             ],
+            // --- PULAU PAPUA (shipper.papua@cargotrace.com) ---
             [
                 'name' => 'Kopi Arabika Wamena Lembah Baliem (Papua)',
                 'island' => 'Papua',
                 'region' => 'Lembah Baliem, Pegunungan Jayawijaya, Papua',
                 'origin_location_id' => $jayapura->id,
-                'shipper_id' => $customer->id,
+                'shipper_id' => $shipperPapua->id,
                 'bean_type' => 'Arabika',
                 'process_method' => 'Full Washed Organik Pegunungan',
                 'altitude_mdpl' => '1.500 – 2.000 mdpl',
                 'tasting_notes' => 'Aroma bunga (floral), cokelat halus, clean cup, sangat lembut',
                 'supply_capacity' => '12 Ton / Bulan (Organik)',
-                'description' => 'Ditanam secara organik murni tanpa bahan kimia di Lembah Baliem Papua, diberangkatkan lewat Pelabuhan Jayapura atau Bandara Sentani.',
+                'description' => 'Ditanam secara organik murni tanpa bahan kimia di Lembah Baliem Papua, diberangkatkan lewat Pelabuhan Jayapura atau Bandara Sentani oleh Shipper Papua.',
+                'images' => [
+                    '/assets/images/coffee/arabica-green-sorted.jpg',
+                    '/assets/images/coffee/coffee-plantation-cherries.jpg',
+                    '/assets/images/coffee/indonesia-drying-racks.png',
+                    '/assets/images/coffee/roasted-beans.jpg',
+                ],
             ],
             [
-                'name' => 'Furnitur Kayu Jati & Rotan Ekspor (Jawa Tengah)',
-                'island' => 'Jawa',
-                'region' => 'Jepara & Solo, Jawa Tengah',
-                'origin_location_id' => $priok->id,
-                'shipper_id' => $customer->id,
-                'bean_type' => 'Tekstil & Furnitur',
-                'process_method' => 'Kiln Dried SVLK Legal Wood Export',
-                'altitude_mdpl' => 'Sertifikat SVLK Resmi',
-                'tasting_notes' => 'Jati solid oven kadar air < 12%, kemasan peti ekspor FCL/LCL',
-                'supply_capacity' => '6 Kontainer 40ft / Bulan',
-                'description' => 'Produk mebel jati dan rotan kualitas ekspor tujuan Amerika & Eropa. Harga & jadwal produksi dinegosiasikan langsung melalui Chat bersama pihak pengirim.',
-            ],
-            [
-                'name' => 'Biji Kakao Fermentasi & Rempah Cengkeh (Sulawesi)',
-                'island' => 'Sulawesi',
-                'region' => 'Kolaka, Polman & Minahasa, Sulawesi',
-                'origin_location_id' => $makassar->id,
-                'shipper_id' => $koperasi->id,
-                'bean_type' => 'Hasil Bumi & Perkebunan',
-                'process_method' => 'Fermentasi Penuh Standar Ekspor',
-                'altitude_mdpl' => 'Grade AA Ekspor',
-                'tasting_notes' => 'Kadar air terkontrol < 7.5%, bebas jamur, karung goni berlapis',
-                'supply_capacity' => '30 Ton / Bulan',
-                'description' => 'Komoditas kakao fermentasi dan rempah Nusantara pilihan siap kirim ke pabrik cokelat atau importir luar negeri lewat Pelabuhan Makassar.',
-            ],
-            [
-                'name' => 'Suku Cadang Mesin CNC & Komponen Elektronik Impor (Global)',
-                'island' => 'Internasional',
-                'region' => 'Tokyo (Jepang) & Los Angeles (Amerika Serikat)',
-                'origin_location_id' => $tokyo->id,
-                'shipper_id' => $customer->id,
-                'bean_type' => 'Manufaktur & Mesin',
-                'process_method' => 'ISO 9001 Factory Sealed Cargo',
-                'altitude_mdpl' => 'Garansi Cek Fisik Pra-Kirim',
-                'tasting_notes' => 'Kemasan anti-statis & peti kayu tahan benturan, siap jalur Pesawat (<= 7 hari) atau Kapal',
-                'supply_capacity' => 'Sesuai Pesanan B2B (Ekspor/Impor)',
-                'description' => 'Contoh jalur impor/global di Meridian: pengiriman mesin industri, suku cadang pabrik, maupun komponen elektronik dengan cek fisik pihak ketiga sebelum diberangkatkan ke Indonesia.',
+                'name' => 'Kopi Arabika Moanemani Dogiyai (Papua Tengah)',
+                'island' => 'Papua',
+                'region' => 'Lembah Kamu, Moanemani Dogiyai, Papua Tengah',
+                'origin_location_id' => $jayapura->id,
+                'shipper_id' => $shipperPapua->id,
+                'bean_type' => 'Arabika',
+                'process_method' => 'Full Washed & Natural Honey Organik',
+                'altitude_mdpl' => '1.550 – 1.850 mdpl',
+                'tasting_notes' => 'Vanila hangat, madu hutan, teh hitam & dark cocoa',
+                'supply_capacity' => '9 Ton / Bulan (Organik Pegunungan)',
+                'description' => 'Kopi arabika langka pegunungan tengah Moanemani Papua dengan proses cuci alami sumber air pegunungan, dipasarkan langsung oleh Koperasi Shipper Papua.',
+                'images' => [
+                    '/assets/images/coffee/green-coffee-closeup.jpg',
+                    '/assets/images/coffee/arabica-cherries.jpg',
+                    '/assets/images/coffee/coffee-macro-roast.jpg',
+                ],
             ],
         ];
+
+        $allowedCoffeeNames = array_column($coffeeDirectory, 'name');
+        ExportProduct::whereNotIn('name', $allowedCoffeeNames)->delete();
 
         foreach ($coffeeDirectory as $prod) {
             ExportProduct::updateOrCreate(
@@ -821,7 +891,7 @@ class DatabaseSeeder extends Seeder
             ['tracking_number' => 'CTG-20261101-0001'],
             [
                 'container_number' => 'MSKU-782910-1',
-                'customer_id' => $customer->id,
+                'customer_id' => $shipperSumatra->id,
                 'buyer_id' => $buyer->id,
                 'carrier_id' => $maersk->id,
                 'origin_location_id' => $priok->id,
@@ -869,7 +939,7 @@ class DatabaseSeeder extends Seeder
             ['tracking_number' => 'CTG-20261102-0002'],
             [
                 'container_number' => 'MEDU-991204-5',
-                'customer_id' => $customer->id,
+                'customer_id' => $shipperSumatra->id,
                 'buyer_id' => $buyer->id,
                 'carrier_id' => $msc->id,
                 'origin_location_id' => $singapore->id,
@@ -927,7 +997,7 @@ class DatabaseSeeder extends Seeder
             ['tracking_number' => 'CTG-20261103-0003'],
             [
                 'container_number' => 'EGLV-412890-2',
-                'customer_id' => $customer->id,
+                'customer_id' => $shipperJawa->id,
                 'buyer_id' => $buyer->id,
                 'carrier_id' => $evergreen->id,
                 'origin_location_id' => $priok->id,
@@ -968,7 +1038,7 @@ class DatabaseSeeder extends Seeder
             ['tracking_number' => 'CTG-20261104-0004'],
             [
                 'container_number' => 'CSQU-305438-3',
-                'customer_id' => $customer->id,
+                'customer_id' => $shipperSumatra->id,
                 'buyer_id' => $buyer->id,
                 'carrier_id' => $one->id,
                 'origin_location_id' => $priok->id,

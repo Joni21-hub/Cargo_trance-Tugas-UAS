@@ -20,7 +20,7 @@ class WalletQrisAndBankWithdrawalTest extends TestCase
 
     public function test_user_can_manage_saved_bank_accounts_with_ownership_isolation(): void
     {
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
 
         // 1. First added account becomes primary automatically
@@ -144,7 +144,7 @@ class WalletQrisAndBankWithdrawalTest extends TestCase
 
     public function test_withdrawal_via_registered_bank_account_computes_rails_and_preserves_receipt(): void
     {
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
         $buyer = User::where('email', 'buyer@cargotrace.com')->firstOrFail();
 
         $shipper->update(['wallet_balance_usd' => 30000.00]);

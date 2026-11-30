@@ -21,10 +21,12 @@ class ExportProduct extends Model
         'tasting_notes',
         'supply_capacity',
         'description',
+        'images',
         'is_active',
     ];
 
     protected $casts = [
+        'images' => 'array',
         'is_active' => 'boolean',
     ];
 

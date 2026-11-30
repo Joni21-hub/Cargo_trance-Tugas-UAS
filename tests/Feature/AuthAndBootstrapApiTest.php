@@ -226,7 +226,7 @@ class AuthAndBootstrapApiTest extends TestCase
     {
         Notification::fake();
 
-        $shipper = User::where('email', 'shipper@cargotrace.com')->firstOrFail();
+        $shipper = User::where('email', 'shipper.sumatra@cargotrace.com')->firstOrFail();
 
         // 1. Missing/invalid email fails validation
         $this->postJson('/api/v1/forgot-password', ['email' => 'not-an-email'])

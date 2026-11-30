@@ -66,12 +66,12 @@ docker compose exec app php artisan view:cache
 
 ## 2. Alur Presentasi Live Demo 5 Menit (Tanpa Hambatan)
 
-1. **Menit 1 — Shipper & Sistem ID Buyer Unik (`/shipper`):**
-   - Masuk sebagai `shipper@cargotrace.com` (`password`).
-   - Klik **`+ Buat Pengiriman Baru`**, ketik **`MRD-BYR-0005`** pada kolom ID Buyer $\rightarrow$ klik **`Cek ID`** (tunjukkan privasi & kartu identitas Buyer terverifikasi), lalu kirim panggilan ke Operator Cabang.
+1. **Menit 1 — Shipper 5 Pulau & Sistem ID Buyer Unik (`/shipper`):**
+   - Masuk sebagai salah satu akun Shipper Pulau (misal Sumatra: `shipper.sumatra@cargotrace.com` / `MRD-SHP-0008`, atau Jawa/Kalimantan/Sulawesi/Papua — password: `password`).
+   - Klik **`+ Buat Pengiriman Baru`**, ketik **`MRD-BYR-0013`** pada kolom ID Buyer $\rightarrow$ klik **`Cek ID`** (tunjukkan privasi & kartu identitas Buyer terverifikasi), lalu kirim panggilan ke Operator Cabang.
 2. **Menit 2 — Operator Cek Fisik & Validasi ISO 6346 (`/operator`):**
-   - Masuk sebagai `operator@cargotrace.com` (`password`).
-   - Klik **`Selesai Cek Fisik → Input Manifest Resmi`** (ID Pengirim `MRD-SHP-0010` & ID Buyer `MRD-BYR-0005` otomatis terisi, nomor kontainer **ISO 6346** tervalidasi *check-digit*, serta 5 ceklis fisik dicentang). Simpan manifest resmi, lalu Shipper menyetujui data.
+   - Masuk sebagai `operator@cargotrace.com` (`MRD-OPR-0002`, password: `password`).
+   - Klik **`Selesai Cek Fisik → Input Manifest Resmi`** (ID Pengirim `MRD-SHP-0008` & ID Buyer `MRD-BYR-0013` otomatis terisi, nomor kontainer **ISO 6346** tervalidasi *check-digit*, serta 5 ceklis fisik dicentang). Simpan manifest resmi, lalu Shipper menyetujui data.
 3. **Menit 3 — Buyer Bayar Rekening Jaminan & Unduh Surat Resmi Pelabuhan A4 (`/buyer`):**
    - Masuk sebagai `buyer@cargotrace.com` (`password`).
    - Bayar tagihan **Rekening Jaminan (Escrow)** (bisa Top Up via QRIS CRC-16).

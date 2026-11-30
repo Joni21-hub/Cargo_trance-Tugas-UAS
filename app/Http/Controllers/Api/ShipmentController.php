@@ -183,6 +183,7 @@ class ShipmentController extends BaseApiController
             'originLocation',
             'destinationLocation',
             'currentLocation',
+            'exceptions',
             'trackingEvents.location',
         ])
         ->where('tracking_number', $trackingNumber)
@@ -215,6 +216,7 @@ class ShipmentController extends BaseApiController
             'is_delayed' => $shipment->is_delayed,
             'delay_hours' => $shipment->delay_hours,
             'delay_severity' => $shipment->delay_severity,
+            'delay_explanation' => $shipment->delay_explanation,
             'carrier' => $shipment->carrier,
             'origin_location' => $shipment->originLocation,
             'destination_location' => $shipment->destinationLocation,
