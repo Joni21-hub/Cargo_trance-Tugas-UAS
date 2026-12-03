@@ -2568,6 +2568,11 @@ body.admin-glass-v2-active #console-main .badge-sky {
   color: #0f766e !important;
   border-color: rgba(13, 148, 136, 0.28) !important;
 }
+body.admin-glass-v2-active #console-main .badge-indigo {
+  background: rgba(79, 70, 229, 0.15) !important;
+  color: #4338ca !important;
+  border-color: rgba(79, 70, 229, 0.30) !important;
+}
 body.admin-glass-v2-active #console-main .badge-neutral {
   background: rgba(17, 24, 39, 0.08) !important;
   color: #374151 !important;
