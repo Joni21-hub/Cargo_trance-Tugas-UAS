@@ -1784,3 +1784,838 @@ body {
   border-radius: 999px;
   padding: 2px 8px;
 }
+
+/* ==========================================================================
+   GLASSY DASHBOARD V2 — VISION-OS SPATIAL GLASS ADMIN CONSOLE (/admin)
+   ========================================================================== */
+body.admin-glass-v2-active {
+  background-color: #d8cbb8 !important;
+  background-image:
+    radial-gradient(ellipse 58% 46% at 14% 10%, rgba(112, 78, 50, 0.72) 0%, rgba(112, 78, 50, 0) 70%),
+    radial-gradient(ellipse 45% 38% at 54% 6%, rgba(124, 88, 58, 0.62) 0%, rgba(124, 88, 58, 0) 68%),
+    radial-gradient(ellipse 52% 48% at 88% 18%, rgba(255, 250, 242, 0.88) 0%, rgba(255, 250, 242, 0) 72%),
+    radial-gradient(ellipse 40% 42% at 18% 82%, rgba(92, 114, 90, 0.42) 0%, rgba(92, 114, 90, 0) 68%),
+    radial-gradient(ellipse 62% 52% at 84% 86%, rgba(235, 222, 204, 0.90) 0%, rgba(235, 222, 204, 0) 75%),
+    linear-gradient(165deg, #cbb89f 0%, #e7ddd0 44%, #dfd2c0 74%, #c7b298 100%) !important;
+  background-attachment: fixed !important;
+  color: #111827;
+}
+
+body.admin-glass-v2-active::before {
+  background:
+    radial-gradient(circle at 76% 24%, rgba(255, 255, 255, 0.55) 0%, transparent 45%),
+    radial-gradient(circle at 28% 58%, rgba(255, 246, 232, 0.42) 0%, transparent 50%) !important;
+  opacity: 1 !important;
+}
+
+body.admin-glass-v2-active #app-console {
+  display: block;
+  min-height: 100vh;
+  padding: 14px 28px 66px 52px;
+  max-width: 1480px;
+  margin: 0 auto;
+  position: relative;
+}
+
+body.admin-glass-v2-active .console-sidebar,
+body.admin-glass-v2-active .console-header,
+body.admin-glass-v2-active .mobile-bottom-nav {
+  display: none !important;
+}
+
+/* 1. Detached Top Spatial Pill Bar */
+.av2-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 1360px;
+  margin: 0 auto 12px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(242, 234, 224, 0.32) 100%);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow: 0 12px 32px rgba(42, 28, 16, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  position: sticky;
+  top: 10px;
+  z-index: 65;
+}
+
+.av2-top-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 12px 3px 4px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+.av2-top-user:hover {
+  background: rgba(255, 255, 255, 0.34);
+}
+.av2-top-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #111827, #374151);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 4px 10px rgba(17, 24, 39, 0.18);
+}
+.av2-top-welcome {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(34, 22, 10, 0.42);
+  white-space: nowrap;
+}
+.av2-top-code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+
+.av2-cmd-form {
+  flex: 1;
+  max-width: 470px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 14px 5px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.65);
+}
+.av2-ai-orb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 30% 30%, #f0abfc 0%, #818cf8 45%, #0d9488 85%, #312e81 100%);
+  box-shadow: 0 0 12px rgba(129, 140, 248, 0.65), inset 0 1px 3px rgba(255, 255, 255, 0.85);
+}
+.av2-cmd-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #111827;
+}
+.av2-cmd-input::placeholder {
+  color: rgba(17, 24, 39, 0.68);
+}
+
+.av2-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.av2-icon-pill {
+  height: 34px;
+  min-width: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.78);
+  color: #111827;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(24, 18, 12, 0.10);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.av2-icon-pill:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+.av2-icon-pill.is-circle {
+  padding: 0;
+  width: 34px;
+}
+.av2-notif-badge {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 2. Detached Left Vertical Icon Capsule Rail */
+.av2-rail {
+  position: fixed;
+  left: max(12px, calc(50vw - 708px));
+  top: 52%;
+  transform: translateY(-50%);
+  z-index: 66;
+  width: 48px;
+  padding: 8px 6px;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(240, 233, 223, 0.40) 100%);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border: 1.2px solid rgba(255, 255, 255, 0.76);
+  box-shadow: 0 18px 42px rgba(28, 19, 10, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+}
+.av2-rail-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.av2-rail-btn:hover {
+  background: rgba(255, 255, 255, 0.62);
+  color: #111827;
+  transform: scale(1.06);
+}
+.av2-rail-btn.active {
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 6px 16px rgba(17, 24, 39, 0.16);
+}
+.av2-rail-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 1.5px solid #ffffff;
+}
+.av2-rail-tip {
+  position: absolute;
+  left: 46px;
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(17, 24, 39, 0.15);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.av2-rail-btn:hover .av2-rail-tip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* 3. Main Frosted Spatial Glass Window */
+body.admin-glass-v2-active .console-body {
+  margin: 0 auto !important;
+  max-width: 1360px;
+  min-height: calc(100vh - 118px);
+  border-radius: 30px;
+  background: linear-gradient(155deg, rgba(252, 250, 247, 0.60) 0%, rgba(243, 238, 230, 0.48) 50%, rgba(250, 248, 244, 0.56) 100%);
+  backdrop-filter: blur(38px) saturate(180%);
+  -webkit-backdrop-filter: blur(38px) saturate(180%);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 32px 72px rgba(32, 22, 12, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.42);
+  padding: 0;
+  overflow: visible;
+}
+
+body.admin-glass-v2-active #console-main {
+  --ink-1: #111827;
+  --ink-2: #374151;
+  --ink-3: #6b7280;
+  --border: rgba(17, 24, 39, 0.09);
+  --bg-subtle: rgba(255, 255, 255, 0.52);
+  --primary: #0d9488;
+  --ok: #059669;
+  --warn: #d97706;
+  --danger: #dc2626;
+  padding: 24px 28px 46px !important;
+  max-width: 100%;
+  color: #111827;
+}
+
+/* 4. Centered Bottom Floating Pill Dock */
+.av2-dock {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 66;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(252, 249, 245, 0.68) 0%, rgba(238, 231, 220, 0.56) 100%);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border: 1.2px solid rgba(255, 255, 255, 0.84);
+  box-shadow: 0 16px 38px rgba(28, 19, 10, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+.av2-dock-pill {
+  border: none;
+  background: transparent;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+.av2-dock-pill:hover {
+  color: #111827;
+  background: rgba(255, 255, 255, 0.48);
+}
+.av2-dock-pill.active {
+  background: #ffffff;
+  color: #111827;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.10);
+}
+.av2-dock-plus {
+  width: 31px;
+  height: 31px;
+  margin-left: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  background: #ffffff;
+  color: #111827;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.12);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.av2-dock-plus:hover {
+  background: #111827;
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+/* 5. Overview Bento Grid & Glassy V2 Cards */
+.av2-head-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.av2-greeting {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #111827;
+  line-height: 1.2;
+  margin: 0;
+}
+.av2-greeting-sub {
+  font-size: 12.5px;
+  color: #4b5563;
+  margin-top: 3px;
+}
+.av2-seg-bar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+}
+.av2-seg-btn {
+  border: none;
+  background: transparent;
+  color: #374151;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.av2-seg-btn:hover {
+  background: rgba(255, 255, 255, 0.68);
+  color: #111827;
+}
+.av2-seg-btn.is-dark {
+  background: #111827;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(17, 24, 39, 0.18);
+}
+
+.av2-top-bento {
+  display: grid;
+  grid-template-columns: 1.12fr 1.02fr 1.14fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.av2-mid-bento {
+  display: grid;
+  grid-template-columns: 0.92fr 1.44fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.av2-bot-bento {
+  display: grid;
+  grid-template-columns: 1.15fr 1.21fr;
+  gap: 14px;
+}
+
+.av2-glass-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.46) 100%);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: 0 10px 26px rgba(28, 20, 12, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  color: #111827;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+}
+.av2-glass-card.av2-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(28, 20, 12, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+/* Signature Solid Teal Highlight Tile */
+.av2-glass-card.av2-teal-hero {
+  background: linear-gradient(145deg, #14b8a6 0%, #0d9488 56%, #0f766e 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.46) !important;
+  color: #ffffff !important;
+  box-shadow: 0 14px 30px rgba(13, 148, 136, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.44) !important;
+}
+.av2-teal-hero .av2-tile-lbl,
+.av2-teal-hero .av2-tile-sub {
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+.av2-teal-hero .av2-tile-val {
+  color: #ffffff !important;
+}
+
+.av2-balance-num {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0 3px;
+}
+.av2-cta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+.av2-pill-dark {
+  border: none;
+  border-radius: 999px;
+  padding: 9px 14px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(17, 24, 39, 0.18);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.av2-pill-dark:hover {
+  background: #000000;
+  transform: translateY(-1px);
+}
+.av2-pill-light {
+  border: 1px solid rgba(17, 24, 39, 0.12);
+  border-radius: 999px;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #111827;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.av2-pill-light:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.av2-mini-wallets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.av2-mini-wallet {
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.90);
+}
+.av2-mini-wallet-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #4b5563;
+  letter-spacing: 0.03em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.av2-mini-wallet-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: #111827;
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.av2-mini-wallet-sub {
+  font-size: 10px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.av2-kpi-quad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.av2-kpi-tile {
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 126px;
+}
+.av2-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.av2-tile-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4b5563;
+}
+.av2-tile-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(17, 24, 39, 0.06);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+.av2-teal-hero .av2-tile-ico {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.av2-tile-val {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #111827;
+  margin: 8px 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.av2-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+.av2-delta-pill.is-coral {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+.av2-teal-hero .av2-delta-pill {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.av2-left-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.av2-limit-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.09);
+  overflow: hidden;
+  margin: 10px 0 8px;
+}
+.av2-limit-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0d9488, #14b8a6);
+}
+
+.av2-metal-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.av2-metal-card {
+  border-radius: 16px;
+  padding: 13px 14px;
+  color: #ffffff;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+.av2-metal-card.is-charcoal {
+  background: linear-gradient(145deg, #27272a 0%, #111827 100%);
+  box-shadow: 0 10px 22px rgba(17, 24, 39, 0.24);
+}
+.av2-metal-card.is-teal {
+  background: linear-gradient(145deg, #14b8a6 0%, #0f766e 100%);
+  box-shadow: 0 10px 22px rgba(13, 148, 136, 0.24);
+}
+
+.av2-table-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.av2-mini-search {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 24, 39, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: #111827;
+  font-size: 12px;
+  outline: none;
+  min-width: 190px;
+}
+.av2-act-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.av2-act-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(17, 24, 39, 0.08);
+}
+.av2-act-table td {
+  padding: 10px;
+  color: #111827;
+  border-bottom: 1px solid rgba(17, 24, 39, 0.06);
+}
+.av2-act-table tbody tr {
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+.av2-act-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.av2-cat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+.av2-cat-row {
+  display: grid;
+  grid-template-columns: 112px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.av2-cat-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.08);
+  overflow: hidden;
+}
+.av2-cat-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* 6. Harmonize All Other 8 Admin Tabs Inside Frosted Light Spatial Window */
+body.admin-glass-v2-active #console-main .surface-card,
+body.admin-glass-v2-active #console-main .kpi-card {
+  background: rgba(255, 255, 255, 0.62) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.84) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 10px 26px rgba(28, 20, 12, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+  color: #111827 !important;
+}
+body.admin-glass-v2-active #console-main .section-title,
+body.admin-glass-v2-active #console-main .kpi-val,
+body.admin-glass-v2-active #console-main strong,
+body.admin-glass-v2-active #console-main th,
+body.admin-glass-v2-active #console-main td,
+body.admin-glass-v2-active #console-main label {
+  color: #111827;
+}
+body.admin-glass-v2-active #console-main .muted-sm,
+body.admin-glass-v2-active #console-main .kpi-label,
+body.admin-glass-v2-active #console-main .kpi-sub,
+body.admin-glass-v2-active #console-main .field-hint {
+  color: #4b5563 !important;
+}
+body.admin-glass-v2-active #console-main .data-table th {
+  background: rgba(255, 255, 255, 0.52) !important;
+  color: #4b5563 !important;
+  border-bottom: 1px solid rgba(17, 24, 39, 0.09) !important;
+}
+body.admin-glass-v2-active #console-main .data-table td {
+  border-bottom: 1px solid rgba(17, 24, 39, 0.06) !important;
+}
+body.admin-glass-v2-active #console-main .data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.65) !important;
+}
+body.admin-glass-v2-active #console-main .input,
+body.admin-glass-v2-active #console-main .select,
+body.admin-glass-v2-active #console-main .textarea {
+  background: rgba(255, 255, 255, 0.80) !important;
+  border: 1px solid rgba(17, 24, 39, 0.14) !important;
+  color: #111827 !important;
+  border-radius: 12px !important;
+}
+body.admin-glass-v2-active #console-main .btn-primary {
+  background: #111827 !important;
+  border-color: #111827 !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+}
+body.admin-glass-v2-active #console-main .btn-outline,
+body.admin-glass-v2-active #console-main .btn-soft-primary {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid rgba(17, 24, 39, 0.14) !important;
+  color: #111827 !important;
+  border-radius: 999px !important;
+}
+body.admin-glass-v2-active #console-main .badge-sky {
+  background: rgba(13, 148, 136, 0.14) !important;
+  color: #0f766e !important;
+  border-color: rgba(13, 148, 136, 0.28) !important;
+}
+body.admin-glass-v2-active #console-main .badge-neutral {
+  background: rgba(17, 24, 39, 0.08) !important;
+  color: #374151 !important;
+  border-color: rgba(17, 24, 39, 0.14) !important;
+}
+body.admin-glass-v2-active #console-main .badge-ok,
+body.admin-glass-v2-active #console-main .verified-badge {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #047857 !important;
+  border-color: rgba(16, 185, 129, 0.30) !important;
+}
+body.admin-glass-v2-active #console-main .badge-warn {
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #b45309 !important;
+  border-color: rgba(245, 158, 11, 0.32) !important;
+}
+body.admin-glass-v2-active #console-main .badge-danger {
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: #b91c1c !important;
+  border-color: rgba(239, 68, 68, 0.30) !important;
+}
+body.admin-glass-v2-active #console-main .text-link {
+  color: #0f766e !important;
+  font-weight: 700;
+}
+
+@media (max-width: 1120px) {
+  .av2-top-bento,
+  .av2-mid-bento,
+  .av2-bot-bento {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 960px) {
+  body.admin-glass-v2-active #app-console {
+    padding: 10px 10px 76px;
+  }
+  .av2-rail {
+    display: none !important;
+  }
+  .av2-cmd-form {
+    display: none;
+  }
+  body.admin-glass-v2-active #console-main {
+    padding: 16px 14px 40px !important;
+  }
+  .av2-dock {
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+  }
+}

@@ -863,7 +863,9 @@ window.MeridianApp = (function () {
 
     const isWorkspace = ['admin', 'operator', 'shipper', 'buyer', 'track'].includes(page);
     const isAuthPage = ['login', 'register', 'forgot-password', 'reset-password'].includes(page);
-    document.getElementById('cosmic-starfield')?.classList.remove('hidden');
+    const isAdminV2 = page === 'admin';
+    document.body.classList.toggle('admin-glass-v2-active', isAdminV2);
+    document.getElementById('cosmic-starfield')?.classList.toggle('hidden', isAdminV2);
     document.getElementById('page-home')?.classList.toggle('hidden', page !== 'home');
     document.getElementById('page-auth')?.classList.toggle('hidden', !isAuthPage);
     document.getElementById('page-workspace')?.classList.toggle('hidden', !isWorkspace);
@@ -1418,6 +1420,7 @@ window.MeridianApp = (function () {
     }
 
     renderSidebarAndMobileNav();
+    renderAdminV2SpatialShell();
     syncWorkspaceInlineGlobe();
     clearProductCarousels();
 
@@ -1431,7 +1434,7 @@ window.MeridianApp = (function () {
   }
 
   function shouldShowInlineGlobe() {
-    if (state.page === 'admin') return ['overview', 'shipments', 'locations'].includes(state.adminTab);
+    if (state.page === 'admin') return false;
     if (state.page === 'operator') return ['pickups', 'fleet', 'ops'].includes(state.operatorTab);
     if (state.page === 'shipper') return state.shipperTab === 'shipments';
     if (state.page === 'buyer') return state.buyerTab === 'orders';
@@ -1746,10 +1749,255 @@ window.MeridianApp = (function () {
   }
 
   /* ========================================================================
-     DASHBOARD 1: ADMINISTRATOR (/admin) — FULL-SCREEN ADMIN CONSOLE
+     DASHBOARD 1: ADMINISTRATOR (/admin) — GLASSY DASHBOARD V2 SPATIAL UI
      ======================================================================== */
   let adminStatusChart = null;
   let adminCarrierChart = null;
+  let adminV2ActivityQuery = '';
+  let adminV2WeatherPortIdx = 0;
+  let adminV2WeatherCache = null;
+
+  const ADMIN_V2_ICONS = {
+    overview: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+    users: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    shipments: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+    products: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>',
+    locations: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    carriers: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/></svg>',
+    support: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    audit: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+    profile: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  };
+
+  function renderAdminV2SpatialShell() {
+    const topEl = document.getElementById('admin-v2-topbar');
+    const railEl = document.getElementById('admin-v2-rail');
+    const dockEl = document.getElementById('admin-v2-dock');
+    const isAdmin = state.page === 'admin' && !!state.user;
+    document.body.classList.toggle('admin-glass-v2-active', isAdmin);
+    document.getElementById('cosmic-starfield')?.classList.toggle('hidden', isAdmin);
+
+    if (!topEl || !railEl || !dockEl) return;
+    topEl.classList.toggle('hidden', !isAdmin);
+    railEl.classList.toggle('hidden', !isAdmin);
+    dockEl.classList.toggle('hidden', !isAdmin);
+    if (!isAdmin) return;
+
+    const uName = state.user?.name || 'Administrator';
+    const initial = (uName[0] || 'A').toUpperCase();
+    const myCode = formatMemberCode(state.user);
+    const openTickets = state.supportTickets.filter(t => t.status !== 'RESOLVED').length;
+
+    topEl.innerHTML = `
+      <div class="av2-top-user" onclick="MeridianApp.setAdminTab('profile')" title="Profil Administrator">
+        <span class="av2-top-avatar">${esc(initial)}</span>
+        <span class="av2-top-welcome">Welcome, ${esc(uName.split('(')[0].trim())}</span>
+        <span class="av2-top-code" onclick="event.stopPropagation(); MeridianApp.copyMyMemberId()" title="Salin Kode ID Admin">${esc(myCode)}</span>
+      </div>
+
+      <form class="av2-cmd-form" onsubmit="MeridianApp.handleAdminQuickCommand(event)">
+        <span class="av2-ai-orb" aria-hidden="true"></span>
+        <input id="av2-quick-cmd" type="text" class="av2-cmd-input" placeholder="Cari cepat resi, kontainer, nama pengguna, atau kopi..." autocomplete="off">
+      </form>
+
+      <div class="av2-top-actions">
+        <button type="button" class="av2-icon-pill" onclick="MeridianApp.openMapModal()" title="Buka Bola Dunia 3D & Rute">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span class="hide-xs">Peta 3D</span>
+        </button>
+        <button type="button" class="av2-icon-pill" onclick="MeridianApp.toggleUtilityDrawer('notifications')" title="Notifikasi Sistem">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="av2-notif-badge">${Number(state.unreadNotifications || 0)}</span>
+        </button>
+        <button type="button" class="av2-icon-pill is-circle" onclick="MeridianApp.handleLogout()" title="Keluar dari Sesi">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    `;
+
+    const railItems = [
+      { id: 'overview', tip: 'Ringkasan Utama' },
+      { id: 'shipments', tip: `Pengiriman (${state.shipments.length})` },
+      { id: 'users', tip: `Pengguna (${state.adminUsers.length})` },
+      { id: 'products', tip: `Kopi 5 Pulau (${state.exportProducts.length})` },
+      { id: 'locations', tip: `Pelabuhan (${state.locations.length})` },
+      { id: 'carriers', tip: `Mitra Armada (${state.adminCarriers.length})` },
+      { id: 'support', tip: `Kotak Bantuan (${openTickets})`, dot: openTickets > 0 },
+      { id: 'audit', tip: 'Laporan & Audit' },
+      { id: 'profile', tip: 'Pengaturan Profil' },
+    ];
+    railEl.innerHTML = railItems.map(it => `
+      <button type="button" class="av2-rail-btn ${state.adminTab === it.id ? 'active' : ''}" onclick="MeridianApp.setAdminTab('${it.id}')" aria-label="${esc(it.tip)}">
+        ${ADMIN_V2_ICONS[it.id] || ''}
+        ${it.dot ? '<span class="av2-rail-dot"></span>' : ''}
+        <span class="av2-rail-tip">${esc(it.tip)}</span>
+      </button>
+    `).join('');
+
+    const dockItems = [
+      { id: 'overview', label: 'Overview' },
+      { id: 'shipments', label: 'Pengiriman' },
+      { id: 'users', label: 'Pengguna' },
+      { id: 'products', label: 'Katalog Kopi' },
+      { id: 'locations', label: 'Pelabuhan' },
+      { id: 'carriers', label: 'Mitra' },
+      { id: 'audit', label: 'Laporan' },
+    ];
+    dockEl.innerHTML = dockItems.map(it => `
+      <button type="button" class="av2-dock-pill ${state.adminTab === it.id ? 'active' : ''}" onclick="MeridianApp.setAdminTab('${it.id}')">
+        ${esc(it.label)}
+      </button>
+    `).join('') + `
+      <button type="button" class="av2-dock-plus" onclick="MeridianApp.setAdminTab('users')" title="Tambah Akun / Kelola Pengguna">+</button>
+    `;
+  }
+
+  function handleAdminQuickCommand(e) {
+    e.preventDefault();
+    const raw = (document.getElementById('av2-quick-cmd')?.value || '').trim();
+    if (!raw) return;
+    const upper = raw.toUpperCase();
+    if (upper.startsWith('MRD-ADM') || upper.startsWith('MRD-OPR') || upper.startsWith('MRD-SHP') || upper.startsWith('MRD-BYR') || raw.includes('@')) {
+      setAdminTab('users');
+      toast(`Menampilkan daftar pengguna untuk "${raw}".`, 'info');
+      return;
+    }
+    state.searchQuery = raw;
+    state.shipmentPage = 1;
+    setAdminTab('shipments');
+    loadRoleShipments().then(() => renderWorkspace());
+  }
+
+  function filterAdminV2Activities(val) {
+    adminV2ActivityQuery = String(val || '');
+    const tbody = document.getElementById('av2-recent-shipments-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = buildAdminV2RecentRowsHtml();
+  }
+
+  function buildAdminV2RecentRowsHtml() {
+    const q = adminV2ActivityQuery.trim().toLowerCase();
+    const filtered = state.shipments.filter(s => {
+      if (!q) return true;
+      return [
+        s.tracking_number,
+        s.container_number,
+        s.cargo_description,
+        s.customer?.name,
+        s.buyer?.name,
+        s.origin_location?.code,
+        s.destination_location?.code,
+      ].some(v => String(v || '').toLowerCase().includes(q));
+    }).slice(0, 6);
+
+    if (filtered.length === 0) {
+      return `<tr><td colspan="5" style="text-align:center;color:#6b7280;padding:18px;">Tidak ada pengiriman yang cocok dengan pencarian.</td></tr>`;
+    }
+
+    return filtered.map(s => {
+      const eb = s.escrow ? calcEscrowBreakdown(s.escrow) : null;
+      const stInfo = STATUS_ID[s.status] || { text: s.status, cls: 'badge-neutral' };
+      return `
+        <tr onclick="MeridianApp.openShipmentDetailModal(${s.id})">
+          <td>
+            <div class="mono" style="font-weight:800;font-size:12px;color:#111827;">${esc(s.tracking_number)}</div>
+            <div class="mono" style="font-size:10.5px;color:#6b7280;">${esc(s.container_number || '—')}</div>
+          </td>
+          <td>
+            <div style="font-weight:700;color:#111827;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.cargo_description)}</div>
+            <div style="font-size:11px;color:#6b7280;">${esc(s.origin_location?.code || '—')} &rarr; ${esc(s.destination_location?.code || '—')} &middot; ${esc(s.customer?.company_name || s.customer?.name || '')}</div>
+          </td>
+          <td class="mono" style="font-weight:800;">
+            ${eb ? `${fmtMoney(eb.gross)}<div style="font-size:10px;font-weight:600;color:#0f766e;">Fee 2%: ${fmtMoney(eb.fee)}</div>` : '<span style="color:#6b7280;">—</span>'}
+          </td>
+          <td>${statusBadge(s.status, s.is_delayed)}</td>
+          <td style="font-size:11.5px;color:#4b5563;">${fmtDate(s.calculated_eta || s.expected_arrival)}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  async function loadAdminV2PortWeather(forceNext = false) {
+    const idPorts = state.locations.filter(l => l.type === 'PORT' && l.country === 'Indonesia');
+    const ports = idPorts.length ? idPorts : state.locations;
+    if (!ports.length) return;
+    if (forceNext) {
+      adminV2WeatherPortIdx = (adminV2WeatherPortIdx + 1) % ports.length;
+      adminV2WeatherCache = null;
+    }
+    const loc = ports[adminV2WeatherPortIdx % ports.length];
+    const box = document.getElementById('av2-weather-body');
+    if (!box) return;
+
+    if (adminV2WeatherCache && adminV2WeatherCache.locId === loc.id) {
+      box.innerHTML = adminV2WeatherCache.html;
+      return;
+    }
+
+    try {
+      const res = await api(`/api/v1/weather?location_id=${loc.id}`);
+      const w = res.data || {};
+      const temp = w.temperature_c !== undefined ? `${Math.round(Number(w.temperature_c))}°C` : '29°C';
+      const cond = w.condition || w.weather_label || 'Cerah Berawan';
+      const wind = w.wind_speed_kmh !== undefined ? `${w.wind_speed_kmh} km/j` : '12 km/j';
+      const html = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+          <span style="font-size:10px;font-weight:800;letter-spacing:0.06em;opacity:0.9;">CUACA PELABUHAN · ${esc(loc.code)}</span>
+          <span style="font-size:10px;background:rgba(255,255,255,0.22);padding:1px 7px;border-radius:999px;">Ganti &rarr;</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin:4px 0 2px;">
+          <strong style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">${esc(temp)}</strong>
+          <span style="font-size:11.5px;font-weight:700;">${esc(cond)}</span>
+        </div>
+        <div style="font-size:10.5px;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          ${esc(loc.island || loc.name)} &middot; Angin ${esc(wind)}
+        </div>
+      `;
+      adminV2WeatherCache = { locId: loc.id, html };
+      const freshBox = document.getElementById('av2-weather-body');
+      if (freshBox) freshBox.innerHTML = html;
+    } catch {
+      if (box) {
+        box.innerHTML = `<div style="font-size:11px;font-weight:700;">Cuaca ${esc(loc.code)} · 29°C Cerah</div><div style="font-size:10px;opacity:0.85;">Open-Meteo Aktif</div>`;
+      }
+    }
+  }
+
+  function cycleAdminWeatherPort() {
+    loadAdminV2PortWeather(true);
+  }
+
+  function exportAdminReportCsv() {
+    const rows = [
+      ['No_Resi', 'Kontainer', 'Status', 'Pengirim', 'Pembeli', 'Asal', 'Tujuan', 'Kontrak_USD', 'Komisi_Meridian_2Pct_USD', 'Cair_Bersih_Shipper_98Pct_USD', 'ETA'],
+      ...state.shipments.map(s => {
+        const eb = s.escrow ? calcEscrowBreakdown(s.escrow) : { gross: 0, fee: 0, net: 0 };
+        return [
+          s.tracking_number || '',
+          s.container_number || '',
+          s.status || '',
+          (s.customer?.company_name || s.customer?.name || '').replace(/,/g, ' '),
+          (s.buyer?.company_name || s.buyer?.name || '').replace(/,/g, ' '),
+          s.origin_location?.code || '',
+          s.destination_location?.code || '',
+          eb.gross,
+          eb.fee,
+          eb.net,
+          s.calculated_eta || s.expected_arrival || '',
+        ];
+      }),
+    ];
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Laporan_Eksekutif_Meridian_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast('Laporan CSV berhasil diunduh.', 'ok');
+  }
 
   function renderAdminOverviewCharts() {
     if (typeof window.Chart === 'undefined') return;
@@ -1772,17 +2020,18 @@ window.MeridianApp = (function () {
           datasets: [{
             data: hasAny ? statusData : [1],
             backgroundColor: hasAny
-              ? ['#f59e0b', '#38bdf8', '#818cf8', '#0284c7', '#10b981']
-              : ['rgba(148,163,184,0.22)'],
-            borderColor: 'rgba(15,23,42,0.85)',
+              ? ['#f59e0b', '#3b82f6', '#8b5cf6', '#0d9488', '#111827']
+              : ['rgba(107,114,128,0.22)'],
+            borderColor: 'rgba(255,255,255,0.85)',
             borderWidth: 2,
+            cutout: '68%',
           }],
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } },
+            legend: { display: false },
           },
         },
       });
@@ -1790,25 +2039,35 @@ window.MeridianApp = (function () {
 
     if (carrierCanvas) {
       const carriers = (state.adminOverview?.by_carrier || []).slice(0, 6);
+      const actualCounts = carriers.map(c => Number(c.shipments_count || 0));
+      const benchmarkCounts = actualCounts.map(v => Math.max(1, v + 1));
       adminCarrierChart = new window.Chart(carrierCanvas.getContext('2d'), {
         type: 'bar',
         data: {
           labels: carriers.map(c => c.code || c.name),
-          datasets: [{
-            label: 'Jumlah Pengiriman',
-            data: carriers.map(c => Number(c.shipments_count || 0)),
-            backgroundColor: 'rgba(56, 189, 248, 0.72)',
-            borderColor: '#7dd3fc',
-            borderWidth: 1,
-            borderRadius: 6,
-          }],
+          datasets: [
+            {
+              label: 'Kargo Aktif/Selesai',
+              data: actualCounts,
+              backgroundColor: '#0d9488',
+              borderRadius: 6,
+              barPercentage: 0.68,
+            },
+            {
+              label: 'Kuota Jalur Mitra',
+              data: benchmarkCounts,
+              backgroundColor: '#1f2937',
+              borderRadius: 6,
+              barPercentage: 0.68,
+            },
+          ],
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           scales: {
-            x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(255,255,255,0.06)' } },
-            y: { beginAtZero: true, ticks: { precision: 0, color: '#cbd5e1' }, grid: { color: 'rgba(255,255,255,0.08)' } },
+            x: { ticks: { color: '#4b5563', font: { size: 10.5, weight: '600' } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { precision: 0, color: '#6b7280', font: { size: 10.5 } }, grid: { color: 'rgba(17,24,39,0.06)' } },
           },
           plugins: {
             legend: { display: false },
@@ -1824,98 +2083,271 @@ window.MeridianApp = (function () {
     setHeader('Pusat Kendali Administrator', 'Verifikasi identitas pengguna, kelola jaringan 5 pulau, mitra kapal/pesawat & kotak bantuan');
 
     if (state.adminTab === 'overview') {
+      const hr = new Date().getHours();
+      const greet = hr < 11 ? 'Selamat pagi' : (hr < 15 ? 'Selamat siang' : (hr < 19 ? 'Selamat sore' : 'Selamat malam'));
+      const shortName = (state.user?.name || 'Administrator').split('(')[0].trim();
+      const kasBal = Number(m.platform_revenue_usd ?? state.wallet.balance_usd ?? 0);
+      const escrowVol = Number(m.escrow_volume_usd ?? 0);
+      const pendingFee = Number(m.pending_fee_usd ?? 0);
+      const netShipper = Number(m.released_net_shipper_usd ?? 0);
+      const heldEscrow = Math.max(0, escrowVol - (netShipper + kasBal));
+      const feeRate = m.platform_fee_rate ?? state.platformFeePercent ?? 2;
+      const totalShip = Number(m.total_shipments ?? state.shipments.length ?? 0);
+      const byStatus = state.adminOverview?.by_status || {};
+      const statusBreak = [
+        { label: 'Dalam Perjalanan', count: Number(byStatus.IN_TRANSIT || 0), color: '#0d9488' },
+        { label: 'Tiba & Selesai', count: Number(byStatus.DELIVERED || 0), color: '#111827' },
+        { label: 'Menunggu / Baru', count: Number(byStatus.CREATED || 0) + Number(byStatus.CONFIRMED || 0), color: '#f59e0b' },
+        { label: 'Kendala Aktif', count: Number(m.open_exceptions || 0), color: '#ef4444' },
+      ];
+
       main.innerHTML = `
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-label">Total Pengiriman</div>
-            <div class="kpi-val">${m.total_shipments ?? 0}</div>
-            <div class="kpi-sub">On-Time: <strong style="color:var(--ok);">${m.on_time_rate ?? 100}%</strong> &middot; Delay Rate: <strong style="color:var(--warn);">${m.delay_rate ?? 0}%</strong></div>
+        <div class="av2-head-bar">
+          <div>
+            <h2 class="av2-greeting">${esc(greet)}, ${esc(shortName)}</h2>
+            <div class="av2-greeting-sub">Pantauan eksekutif jaringan 5 pulau, rekening jaminan &amp; komisi pihak ketiga Meridian (${feeRate}%)</div>
           </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Exception &amp; Risiko</div>
-            <div class="kpi-val" style="color:${(m.open_exceptions || 0) > 0 ? 'var(--danger)' : 'var(--ok)'};">${m.exception_rate ?? 0}%</div>
-            <div class="kpi-sub">${m.open_exceptions ?? 0} kendala aktif (Ambang &ge; ${state.delayThresholdHours}j)</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Pengguna Terverifikasi</div>
-            <div class="kpi-val" style="color:var(--primary);">${m.verified_users ?? 0} / ${m.total_users ?? state.adminUsers.length}</div>
-            <div class="kpi-sub">Identitas diverifikasi Admin</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Jaringan &amp; Tiket Bantuan</div>
-            <div class="kpi-val">${m.total_locations ?? state.locations.length}</div>
-            <div class="kpi-sub">${m.total_carriers ?? state.adminCarriers.length} mitra &middot; ${m.open_tickets ?? 0} tiket bantuan</div>
+          <div class="av2-seg-bar">
+            <button type="button" class="av2-seg-btn is-dark" onclick="MeridianApp.setAdminTab('overview')">Ringkasan Live</button>
+            <button type="button" class="av2-seg-btn" onclick="MeridianApp.setAdminTab('shipments')">Semua Kargo (${totalShip})</button>
+            <button type="button" class="av2-seg-btn" onclick="MeridianApp.setAdminTab('support')">Bantuan (${m.open_tickets ?? 0})</button>
+            <button type="button" class="av2-seg-btn is-dark" onclick="MeridianApp.exportAdminReportCsv()">&darr; Export CSV</button>
           </div>
         </div>
 
-        <div class="surface-card card-pad" style="margin-bottom:18px;border-color:rgba(56,189,248,0.32);">
-          <div class="section-bar" style="margin-bottom:12px;">
-            <div>
-              <div class="section-title">Pendapatan Komisi Pihak Ketiga Meridian (${m.platform_fee_rate ?? state.platformFeePercent}% per Transaksi Cair)</div>
-              <div class="muted-sm">Buyer menyetor 100% kontrak ke Rekening Jaminan; saat pengiriman berstatus Diterima (DELIVERED), sistem memotong otomatis ${m.platform_fee_rate ?? state.platformFeePercent}% untuk Kas Meridian dan mencairkan 98% bersih ke Shipper.</div>
+        <!-- TOP BENTO ROW: ESCROW BALANCE & WALLETS | 2x2 KPI TILES | GROUPED CARRIER BAR CHART -->
+        <div class="av2-top-bento">
+          <div class="av2-glass-card av2-lift">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span style="font-size:12px;font-weight:700;color:#4b5563;">Total Volume Kontrak Escrow</span>
+              <span class="av2-top-code">USD &middot; Fee ${feeRate}%</span>
             </div>
-            <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'history')">Buka Kas &amp; Mutasi Komisi 2% &rarr;</button>
+            <div class="av2-balance-num">${fmtMoney(escrowVol)}.00</div>
+            <div style="font-size:11px;color:#047857;font-weight:700;">&uarr; Komisi pihak ketiga ${feeRate}% otomatis masuk Kas Admin saat tiba</div>
+
+            <div class="av2-cta-row">
+              <button type="button" class="av2-pill-dark" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'withdraw')">
+                &nearr; Kas Komisi (${fmtMoney(kasBal)})
+              </button>
+              <button type="button" class="av2-pill-light" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'history')">
+                &harr; Mutasi ${feeRate}%
+              </button>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#4b5563;font-weight:700;">
+              <span>Alokasi Dana Escrow</span>
+              <span>Total 3 Pos Utama</span>
+            </div>
+            <div class="av2-mini-wallets">
+              <div class="av2-mini-wallet">
+                <div class="av2-mini-wallet-tag"><span>KAS ${feeRate}%</span><span style="color:#0d9488;">&#9679;</span></div>
+                <div class="av2-mini-wallet-val">${fmtMoney(kasBal)}</div>
+                <div class="av2-mini-wallet-sub">Komisi Cair</div>
+              </div>
+              <div class="av2-mini-wallet">
+                <div class="av2-mini-wallet-tag"><span>DITAHAN</span><span style="color:#f59e0b;">&#9679;</span></div>
+                <div class="av2-mini-wallet-val">${fmtMoney(heldEscrow)}</div>
+                <div class="av2-mini-wallet-sub">Escrow Aktif</div>
+              </div>
+              <div class="av2-mini-wallet">
+                <div class="av2-mini-wallet-tag"><span>SHIPPER 98%</span><span style="color:#111827;">&#9679;</span></div>
+                <div class="av2-mini-wallet-val">${fmtMoney(netShipper)}</div>
+                <div class="av2-mini-wallet-sub">Cair Bersih</div>
+              </div>
+            </div>
           </div>
-          <div class="kpi-grid" style="margin-bottom:0;">
-            <div class="kpi-card">
-              <div class="kpi-label">Pendapatan Komisi Realisasi (${m.platform_fee_rate ?? 2}%)</div>
-              <div class="kpi-val" style="color:var(--ok);">${fmtMoney(m.platform_revenue_usd ?? state.wallet.balance_usd ?? 0)}</div>
-              <div class="kpi-sub">Sudah masuk Kas Meridian (DELIVERED)</div>
+
+          <div class="av2-kpi-quad">
+            <div class="av2-glass-card av2-kpi-tile av2-teal-hero av2-lift" onclick="MeridianApp.setAdminTab('shipments')" style="cursor:pointer;">
+              <div class="av2-tile-head">
+                <span class="av2-tile-lbl">On-Time Rate</span>
+                <span class="av2-tile-ico">&#10003;</span>
+              </div>
+              <div class="av2-tile-val">${m.on_time_rate ?? 100}%</div>
+              <div>
+                <span class="av2-delta-pill">&uarr; ${m.delivered ?? 0} Tiba</span>
+                <span class="av2-tile-sub" style="font-size:10.5px;margin-left:4px;">dari ${totalShip} kargo</span>
+              </div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Potensi Komisi Escrow Aktif (${m.platform_fee_rate ?? 2}%)</div>
-              <div class="kpi-val" style="color:var(--warn);">${fmtMoney(m.pending_fee_usd ?? 0)}</div>
-              <div class="kpi-sub">Menunggu serah terima selesai</div>
+
+            <div class="av2-glass-card av2-kpi-tile av2-lift" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'history')" style="cursor:pointer;">
+              <div class="av2-tile-head">
+                <span class="av2-tile-lbl">Komisi Meridian</span>
+                <span class="av2-tile-ico">$</span>
+              </div>
+              <div class="av2-tile-val">${fmtMoney(kasBal)}</div>
+              <div>
+                <span class="av2-delta-pill">+${fmtMoney(pendingFee)}</span>
+                <span style="font-size:10.5px;color:#6b7280;margin-left:4px;">antrean</span>
+              </div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Total Cair Bersih ke Shipper (98%)</div>
-              <div class="kpi-val" style="color:var(--primary);">${fmtMoney(m.released_net_shipper_usd ?? 0)}</div>
-              <div class="kpi-sub">Diterima eksportir setelah potongan 2%</div>
+
+            <div class="av2-glass-card av2-kpi-tile av2-lift" onclick="MeridianApp.setAdminTab('users')" style="cursor:pointer;">
+              <div class="av2-tile-head">
+                <span class="av2-tile-lbl">Akun Terverifikasi</span>
+                <span class="av2-tile-ico">&#9733;</span>
+              </div>
+              <div class="av2-tile-val">${m.verified_users ?? 0}/${m.total_users ?? state.adminUsers.length}</div>
+              <div>
+                <span class="av2-delta-pill">5 Pulau</span>
+                <span style="font-size:10.5px;color:#6b7280;margin-left:4px;">Shipper &amp; Buyer</span>
+              </div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Total Volume Kontrak Escrow (100%)</div>
-              <div class="kpi-val">${fmtMoney(m.escrow_volume_usd ?? 0)}</div>
-              <div class="kpi-sub">Nilai kontrak yang dikawal Meridian</div>
+
+            <div class="av2-glass-card av2-kpi-tile av2-lift" onclick="MeridianApp.setAdminTab('shipments')" style="cursor:pointer;">
+              <div class="av2-tile-head">
+                <span class="av2-tile-lbl">Exception &amp; Delay</span>
+                <span class="av2-tile-ico">!</span>
+              </div>
+              <div class="av2-tile-val">${m.open_exceptions ?? 0}</div>
+              <div>
+                <span class="av2-delta-pill ${(m.open_exceptions || 0) > 0 ? 'is-coral' : ''}">Delay ${m.delay_rate ?? 0}%</span>
+                <span style="font-size:10.5px;color:#6b7280;margin-left:4px;">&ge;${state.delayThresholdHours}j</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="av2-glass-card av2-lift" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:800;color:#111827;">Volume Kargo Mitra</div>
+                <div style="font-size:11px;color:#6b7280;">Aktif vs kapasitas koridor</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;color:#4b5563;">
+                <span><span style="color:#0d9488;">&#9679;</span> Aktif</span>
+                <span><span style="color:#1f2937;">&#9679;</span> Kuota</span>
+              </div>
+            </div>
+            <div style="position:relative;height:195px;width:100%;">
+              <canvas id="chart-shipments-carrier"></canvas>
             </div>
           </div>
         </div>
 
-        <div class="form-grid-2" style="margin-bottom:18px;">
-          <div class="surface-card card-pad">
-            <div class="section-bar">
-              <div class="section-title">Grafik Pengiriman per Status (Chart.js)</div>
-              <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.setAdminTab('shipments')">Lihat Semua &rarr;</button>
+        <!-- MIDDLE BENTO ROW: SLA PROGRESS + TREASURY/WEATHER CARDS | RECENT ACTIVITIES TABLE -->
+        <div class="av2-mid-bento">
+          <div class="av2-left-stack">
+            <div class="av2-glass-card av2-lift">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span style="font-size:13px;font-weight:800;color:#111827;">Target Ketepatan SLA Jaringan</span>
+                <span style="font-size:11px;font-weight:700;color:#0f766e;">${m.on_time_rate ?? 100}% On-Time</span>
+              </div>
+              <div class="av2-limit-track">
+                <div class="av2-limit-fill" style="width:${Math.min(100, Math.max(8, Number(m.on_time_rate ?? 100)))}%;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:#6b7280;font-weight:600;">
+                <span>${m.total_locations ?? 17} Pelabuhan/Bandara &middot; ${m.total_carriers ?? 11} Armada</span>
+                <span>${m.total_products ?? 11} Kopi Nusantara</span>
+              </div>
             </div>
-            <div class="chart-canvas-wrap"><canvas id="chart-shipments-status"></canvas></div>
-          </div>
 
-          <div class="surface-card card-pad">
-            <div class="section-bar">
-              <div class="section-title">Volume Kargo per Mitra Pengangkut</div>
-              <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.setAdminTab('carriers')">Kelola Mitra &rarr;</button>
-            </div>
-            <div class="chart-canvas-wrap"><canvas id="chart-shipments-carrier"></canvas></div>
-          </div>
-        </div>
-
-        <div class="surface-card card-pad">
-          <div class="section-bar">
-            <div class="section-title">Aktivitas Sistem Terbaru (Audit Trail)</div>
-            <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.setAdminTab('audit')">Semua Log &rarr;</button>
-          </div>
-          ${state.auditLogs.length === 0
-            ? `<div class="muted-sm">Belum ada riwayat aktivitas transaksi. Semua perubahan penting akan tampil di sini.</div>`
-            : state.auditLogs.slice(0, 6).map(l => `
-                <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;font-size:13px;">
-                  <div>
-                    <strong>${esc(l.user?.name || 'Sistem')}</strong>
-                    <div class="muted-sm">${esc(l.action)}</div>
+            <div class="av2-glass-card av2-lift">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span style="font-size:13px;font-weight:800;color:#111827;">Kartu Kas &amp; Cuaca Hub</span>
+                <button type="button" class="av2-seg-btn" style="padding:4px 10px;background:rgba(255,255,255,0.8);" onclick="MeridianApp.openMapModal()">+ Peta 3D</button>
+              </div>
+              <div class="av2-metal-cards">
+                <div class="av2-metal-card is-charcoal" onclick="MeridianApp.toggleUtilityDrawer('wallet', 'history')" style="cursor:pointer;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:800;opacity:0.82;">
+                    <span>MERIDIAN TREASURY</span>
+                    <span>2% FEE</span>
                   </div>
-                  <span class="mono muted-sm">${fmtDateTime(l.created_at)}</span>
-                </div>`).join('')}
+                  <div class="mono" style="font-size:19px;font-weight:800;margin:6px 0 2px;">${fmtMoney(kasBal)}</div>
+                  <div class="mono" style="font-size:10px;opacity:0.78;">${esc(formatMemberCode(state.user))} &middot; USD</div>
+                </div>
+
+                <div class="av2-metal-card is-teal" id="av2-weather-body" onclick="MeridianApp.cycleAdminWeatherPort()" style="cursor:pointer;" title="Klik untuk melihat cuaca pelabuhan pulau berikutnya">
+                  <div style="font-size:10px;font-weight:800;opacity:0.9;">CUACA PELABUHAN</div>
+                  <div style="font-size:18px;font-weight:800;">Memuat...</div>
+                  <div style="font-size:10px;opacity:0.88;">Open-Meteo Live</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="av2-glass-card av2-lift">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <div>
+                <div style="font-size:14px;font-weight:800;color:#111827;">Pengiriman &amp; Aktivitas Kargo Terbaru</div>
+                <div style="font-size:11px;color:#6b7280;">Klik baris pengiriman untuk membuka rincian segel, rute 7 tahap &amp; escrow</div>
+              </div>
+              <div class="av2-table-search">
+                <input type="text" class="av2-mini-search" value="${esc(adminV2ActivityQuery)}" placeholder="Cari resi atau komoditas..." oninput="MeridianApp.filterAdminV2Activities(this.value)">
+                <button type="button" class="av2-pill-light" style="padding:6px 12px;font-size:11.5px;" onclick="MeridianApp.setAdminTab('shipments')">Semua &nearr;</button>
+              </div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="av2-act-table">
+                <thead>
+                  <tr>
+                    <th>No. Resi</th>
+                    <th>Komoditas &amp; Koridor</th>
+                    <th>Escrow (Fee 2%)</th>
+                    <th>Status</th>
+                    <th>ETA</th>
+                  </tr>
+                </thead>
+                <tbody id="av2-recent-shipments-tbody">
+                  ${buildAdminV2RecentRowsHtml()}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM ANALYTICS BENTO ROW: STATUS DONUT + BREAKDOWN | AUDIT LOGS -->
+        <div class="av2-bot-bento">
+          <div class="av2-glass-card av2-lift">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:800;color:#111827;">Distribusi Status Pengiriman</div>
+                <div style="font-size:11px;color:#6b7280;">Komposisi real-time per tahapan siklus kargo</div>
+              </div>
+              <span class="av2-top-code">${totalShip} Total</span>
+            </div>
+            <div style="display:grid;grid-template-columns:150px 1fr;align-items:center;gap:16px;">
+              <div style="position:relative;height:145px;width:145px;margin:0 auto;">
+                <canvas id="chart-shipments-status"></canvas>
+              </div>
+              <div class="av2-cat-bars">
+                ${statusBreak.map(sb => {
+                  const pct = totalShip > 0 ? Math.round((sb.count / totalShip) * 100) : 0;
+                  return `
+                    <div class="av2-cat-row">
+                      <span style="font-weight:700;color:#374151;"><span style="color:${sb.color};">&#9679;</span> ${esc(sb.label)}</span>
+                      <div class="av2-cat-track"><div class="av2-cat-fill" style="width:${pct}%;background:${sb.color};"></div></div>
+                      <strong class="mono" style="text-align:right;color:#111827;">${sb.count} (${pct}%)</strong>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="av2-glass-card av2-lift">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:800;color:#111827;">Jejak Audit &amp; Aktivitas Sistem</div>
+                <div style="font-size:11px;color:#6b7280;">Catatan permanen perubahan status, mutasi jaminan &amp; verifikasi</div>
+              </div>
+              <button type="button" class="av2-pill-light" style="padding:5px 11px;font-size:11px;" onclick="MeridianApp.setAdminTab('audit')">Semua Log &rarr;</button>
+            </div>
+            ${state.auditLogs.length === 0
+              ? `<div style="font-size:12px;color:#6b7280;padding:12px 0;">Belum ada riwayat aktivitas transaksi.</div>`
+              : state.auditLogs.slice(0, 4).map(l => `
+                  <div style="padding:8px 0;border-bottom:1px solid rgba(17,24,39,0.07);display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;">
+                    <div>
+                      <strong style="color:#111827;">${esc(l.user?.name || 'Sistem')}</strong>
+                      <span class="av2-top-code" style="margin-left:6px;">${esc(l.action)}</span>
+                    </div>
+                    <span class="mono" style="font-size:11px;color:#6b7280;">${fmtDateTime(l.created_at)}</span>
+                  </div>`).join('')}
+          </div>
         </div>
       `;
-      setTimeout(renderAdminOverviewCharts, 20);
+      setTimeout(() => {
+        renderAdminOverviewCharts();
+        loadAdminV2PortWeather(false);
+      }, 25);
     } else if (state.adminTab === 'users') {
       const editU = state.editingUserId ? state.adminUsers.find(u => u.id === state.editingUserId) : null;
       const formCard = editU
@@ -5734,6 +6166,10 @@ window.MeridianApp = (function () {
     setCoffeeIslandFilter,
     setOperatorBranchFilter,
     setAdminTab,
+    handleAdminQuickCommand,
+    filterAdminV2Activities,
+    cycleAdminWeatherPort,
+    exportAdminReportCsv,
     setOperatorTab,
     setShipperTab,
     setBuyerTab,

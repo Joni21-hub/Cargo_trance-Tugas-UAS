@@ -1,5 +1,10 @@
 <div id="page-workspace" class="hidden">
   <div id="app-console" class="app-console">
+    <!-- GLASSY DASHBOARD V2 SPATIAL SHELL (ACTIVE ON /admin) -->
+    <header id="admin-v2-topbar" class="av2-topbar hidden"></header>
+    <aside id="admin-v2-rail" class="av2-rail hidden" aria-label="Navigasi Cepat Admin"></aside>
+    <nav id="admin-v2-dock" class="av2-dock hidden" aria-label="Dock Modul Admin"></nav>
+
     <!-- SIDEBAR NAVIGASI KIRI (DESKTOP / LAPTOP LAYAR PENUH) -->
     <aside class="console-sidebar" id="console-sidebar">
       <div class="sidebar-top">

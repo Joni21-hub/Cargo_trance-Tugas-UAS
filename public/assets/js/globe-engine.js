@@ -1320,13 +1320,13 @@ window.MeridianGlobe = (function () {
   }
 
   function getInlineGlobePadding(hasFocused) {
-    if (typeof window === 'undefined') return { top: 72, bottom: 210, left: 0, right: 0 };
+    if (typeof window === 'undefined') return { top: 100, bottom: 215, left: 0, right: 120 };
     const isMobile = window.innerWidth <= 960;
     const bottomPad = isMobile
       ? Math.round(window.innerHeight * 0.34)
-      : Math.round(Math.min(250, Math.max(175, window.innerHeight * 0.26)));
-    const rightPad = (!isMobile && hasFocused) ? 390 : 0;
-    return { top: isMobile ? 60 : 72, bottom: bottomPad, left: 0, right: rightPad };
+      : Math.round(Math.min(245, Math.max(195, window.innerHeight * 0.31)));
+    const rightPad = isMobile ? 0 : (hasFocused ? 415 : 125);
+    return { top: isMobile ? 68 : 102, bottom: bottomPad, left: 0, right: rightPad };
   }
 
   function buildWorkspaceMap(containerId, existingMap, onSelectShipment, zoomLevel = 2.6, withControls = true, autoSpin = false) {
@@ -1385,7 +1385,7 @@ window.MeridianGlobe = (function () {
   }
 
   function initInlineGlobe(containerId, onSelectShipment) {
-    inlineMap = buildWorkspaceMap(containerId, inlineMap, onSelectShipment, 1.18, false, true);
+    inlineMap = buildWorkspaceMap(containerId, inlineMap, onSelectShipment, 1.06, false, true);
     setLayerMode(activeStyleMode);
   }
 
@@ -1416,7 +1416,7 @@ window.MeridianGlobe = (function () {
         pushDataToMap(m, currentLocations, currentShipments, null, true);
         m.flyTo({
           center: [115, 2],
-          zoom: idx === 0 ? 1.18 : 2.2,
+          zoom: idx === 0 ? 1.06 : 2.2,
           pitch: 0,
           bearing: 0,
           padding: idx === 0 ? getInlineGlobePadding(false) : { top: 0, bottom: 0, left: 0, right: 0 },

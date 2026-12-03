@@ -1238,9 +1238,9 @@ html, body {
   animation: fadeUp 0.22s var(--ease);
 }
 
-/* Keep Original Full Proportions When 3D Globe Is Active Above — Just Lowered Slightly */
+/* Keep Original Full Proportions When 3D Globe Is Active Above — Compact Clearance so KPIs Stay Above Fold */
 .console-main.has-globe-above {
-  padding-top: 48px;
+  padding-top: 6px;
 }
 
 /* Unbounded (Borderless / Edge-to-Edge) 3D Earth Floating Directly in Cosmic Space */
@@ -1327,8 +1327,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  min-height: 475px;
-  padding: 8px 0 12px;
+  min-height: 365px;
+  padding: 4px 0 4px;
   pointer-events: none;
 }
 .ws-inline-globe-stage {
