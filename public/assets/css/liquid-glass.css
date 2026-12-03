@@ -1,7 +1,7 @@
 /* ==========================================================================
-   MERIDIAN — Authentic Liquid Glass UI System (iOS 26 / visionOS Inspired)
-   Refractive Translucent Glass · Specular Rim Bevels · Interactive Sheen
-   Floating Glass Docks · Pill Controls · High-Contrast Cosmic Readability
+   MERIDIAN â€” Authentic Liquid Glass UI System (iOS 26 / visionOS Inspired)
+   Refractive Translucent Glass Â· Specular Rim Bevels Â· Interactive Sheen
+   Floating Glass Docks Â· Pill Controls Â· High-Contrast Cosmic Readability
    ========================================================================== */
 
 :root {
@@ -1785,33 +1785,106 @@ body {
   padding: 2px 8px;
 }
 
+
 /* ==========================================================================
-   GLASSY DASHBOARD V2 — VISION-OS SPATIAL GLASS ADMIN CONSOLE (/admin)
+   DASHBOARD V14 × GLASSY V2 — CLEAN WHITE & OBSIDIAN DARK DUAL-THEME ADMIN UI
    ========================================================================== */
 body.admin-glass-v2-active {
-  background-color: #d8cbb8 !important;
+  --av-canvas: #f4f5f8;
+  --av-shell-bg: rgba(255, 255, 255, 0.72);
+  --av-shell-border: rgba(15, 23, 42, 0.06);
+  --av-card-bg: #ffffff;
+  --av-card-sub: #f8f9fb;
+  --av-card-border: rgba(15, 23, 42, 0.07);
+  --av-card-shadow: 0 4px 22px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --av-card-hover-shadow: 0 14px 32px rgba(15, 23, 42, 0.085);
+  --av-rail-bg: #ffffff;
+  --av-rail-shadow: 0 8px 26px rgba(15, 23, 42, 0.07);
+  --av-ink-1: #0f172a;
+  --av-ink-2: #334155;
+  --av-ink-3: #64748b;
+  --av-pill-active-bg: #111827;
+  --av-pill-active-fg: #ffffff;
+  --av-btn-sec-bg: #f8fafc;
+  --av-btn-sec-border: rgba(15, 23, 42, 0.11);
+  --av-accent: #f97316;
+  --av-accent-2: #ea580c;
+  --av-emerald: #10b981;
+  --av-row-hover: #f8fafc;
+  background: var(--av-canvas) !important;
   background-image:
-    radial-gradient(ellipse 58% 46% at 14% 10%, rgba(112, 78, 50, 0.72) 0%, rgba(112, 78, 50, 0) 70%),
-    radial-gradient(ellipse 45% 38% at 54% 6%, rgba(124, 88, 58, 0.62) 0%, rgba(124, 88, 58, 0) 68%),
-    radial-gradient(ellipse 52% 48% at 88% 18%, rgba(255, 250, 242, 0.88) 0%, rgba(255, 250, 242, 0) 72%),
-    radial-gradient(ellipse 40% 42% at 18% 82%, rgba(92, 114, 90, 0.42) 0%, rgba(92, 114, 90, 0) 68%),
-    radial-gradient(ellipse 62% 52% at 84% 86%, rgba(235, 222, 204, 0.90) 0%, rgba(235, 222, 204, 0) 75%),
-    linear-gradient(165deg, #cbb89f 0%, #e7ddd0 44%, #dfd2c0 74%, #c7b298 100%) !important;
-  background-attachment: fixed !important;
-  color: #111827;
+    radial-gradient(ellipse 65% 45% at 15% 0%, rgba(251, 113, 66, 0.06) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(56, 189, 248, 0.05) 0%, transparent 65%) !important;
+  color: var(--av-ink-1) !important;
+  transition: background-color 0.35s ease, color 0.25s ease;
+}
+
+body.admin-glass-v2-active.admin-v14-dark {
+  --av-canvas: #0f1115;
+  --av-shell-bg: rgba(20, 23, 29, 0.88);
+  --av-shell-border: rgba(255, 255, 255, 0.07);
+  --av-card-bg: #181b22;
+  --av-card-sub: #1f232c;
+  --av-card-border: rgba(255, 255, 255, 0.075);
+  --av-card-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  --av-card-hover-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
+  --av-rail-bg: #181b22;
+  --av-rail-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+  --av-ink-1: #f8fafc;
+  --av-ink-2: #cbd5e1;
+  --av-ink-3: #94a3b8;
+  --av-pill-active-bg: #ffffff;
+  --av-pill-active-fg: #0f1115;
+  --av-btn-sec-bg: #222631;
+  --av-btn-sec-border: rgba(255, 255, 255, 0.12);
+  --av-row-hover: rgba(255, 255, 255, 0.04);
+  background-image:
+    radial-gradient(ellipse 60% 42% at 22% 0%, rgba(249, 115, 22, 0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 40% at 85% 90%, rgba(16, 185, 129, 0.05) 0%, transparent 65%) !important;
 }
 
 body.admin-glass-v2-active::before {
-  background:
-    radial-gradient(circle at 76% 24%, rgba(255, 255, 255, 0.55) 0%, transparent 45%),
-    radial-gradient(circle at 28% 58%, rgba(255, 246, 232, 0.42) 0%, transparent 50%) !important;
-  opacity: 1 !important;
+  display: none !important;
+}
+
+/* Diagonal Light <-> Dark Theme Wipe Overlay */
+.av14-theme-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  animation: av14DiagonalSweep 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes av14DiagonalSweep {
+  0% {
+    clip-path: polygon(0 0, 0 0, 0 0);
+    opacity: 0.92;
+  }
+  55% {
+    clip-path: polygon(0 0, 145% 0, 0 145%);
+    opacity: 0.45;
+  }
+  100% {
+    clip-path: polygon(0 0, 220% 0, 0 220%);
+    opacity: 0;
+  }
+}
+
+@keyframes av14CardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 body.admin-glass-v2-active #app-console {
   display: block;
   min-height: 100vh;
-  padding: 14px 28px 66px 52px;
+  padding: 16px 26px 42px 74px;
   max-width: 1480px;
   margin: 0 auto;
   position: relative;
@@ -1823,176 +1896,213 @@ body.admin-glass-v2-active .mobile-bottom-nav {
   display: none !important;
 }
 
-/* 1. Detached Top Spatial Pill Bar */
+/* 1. Top Header Bar (Brand Left | Center Pill Tabs | Right Utility Circles & Profile) */
 .av2-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   max-width: 1360px;
-  margin: 0 auto 12px;
-  padding: 6px 10px 6px 8px;
+  margin: 0 auto 18px;
+  padding: 8px 12px 8px 14px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(242, 234, 224, 0.32) 100%);
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
-  border: 1px solid rgba(255, 255, 255, 0.68);
-  box-shadow: 0 12px 32px rgba(42, 28, 16, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: var(--av-card-bg);
+  border: 1px solid var(--av-card-border);
+  box-shadow: var(--av-card-shadow);
   position: sticky;
-  top: 10px;
+  top: 12px;
   z-index: 65;
 }
 
-.av2-top-user {
+.av14-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 3px 12px 3px 4px;
-  border-radius: 999px;
+  gap: 9px;
   cursor: pointer;
-  transition: background 0.18s ease;
+  padding-right: 6px;
 }
-.av2-top-user:hover {
-  background: rgba(255, 255, 255, 0.34);
-}
-.av2-top-avatar {
+.av14-brand-mark {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #111827, #374151);
+  background: linear-gradient(145deg, #fb7142 0%, #f97316 55%, #ea580c 100%);
   color: #ffffff;
-  font-weight: 800;
-  font-size: 13px;
+  font-weight: 900;
+  font-size: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid rgba(255, 255, 255, 0.88);
-  box-shadow: 0 4px 10px rgba(17, 24, 39, 0.18);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.34);
 }
-.av2-top-welcome {
-  font-size: 13px;
-  font-weight: 700;
-  color: #ffffff;
-  text-shadow: 0 1px 6px rgba(34, 22, 10, 0.42);
-  white-space: nowrap;
-}
-.av2-top-code {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  color: #111827;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+.av14-brand-name {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--av-ink-1);
 }
 
-.av2-cmd-form {
-  flex: 1;
-  max-width: 470px;
-  display: flex;
+.av14-top-tabs {
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 5px 14px 5px 9px;
+  gap: 3px;
+  padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.32);
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.65);
+  background: var(--av-card-sub);
+  border: 1px solid var(--av-card-border);
 }
-.av2-ai-orb {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: radial-gradient(circle at 30% 30%, #f0abfc 0%, #818cf8 45%, #0d9488 85%, #312e81 100%);
-  box-shadow: 0 0 12px rgba(129, 140, 248, 0.65), inset 0 1px 3px rgba(255, 255, 255, 0.85);
-}
-.av2-cmd-input {
-  width: 100%;
+.av14-top-tab {
   border: none;
-  outline: none;
   background: transparent;
+  color: var(--av-ink-3);
   font-size: 12.5px;
-  font-weight: 500;
-  color: #111827;
+  font-weight: 600;
+  padding: 7px 15px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.av2-cmd-input::placeholder {
-  color: rgba(17, 24, 39, 0.68);
+.av14-top-tab:hover {
+  color: var(--av-ink-1);
+}
+.av14-top-tab.active {
+  background: var(--av-pill-active-bg);
+  color: var(--av-pill-active-fg);
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
 }
 
 .av2-top-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
-.av2-icon-pill {
-  height: 34px;
-  min-width: 34px;
-  padding: 0 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.78);
-  color: #111827;
-  font-size: 12px;
-  font-weight: 700;
+.av14-util-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--av-card-border);
+  background: var(--av-card-sub);
+  color: var(--av-ink-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  position: relative;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(24, 18, 12, 0.10);
-  transition: transform 0.18s ease, background 0.18s ease;
+  transition: all 0.18s ease;
 }
-.av2-icon-pill:hover {
-  background: #ffffff;
+.av14-util-circle:hover {
+  background: var(--av-pill-active-bg);
+  color: var(--av-pill-active-fg);
   transform: translateY(-1px);
 }
-.av2-icon-pill.is-circle {
-  padding: 0;
-  width: 34px;
+.av14-notif-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f97316;
 }
-.av2-notif-badge {
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
+
+.av14-profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 12px 4px 5px;
   border-radius: 999px;
-  background: #0d9488;
-  color: #ffffff;
-  font-size: 10px;
+  border: 1px solid var(--av-card-border);
+  background: var(--av-card-sub);
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+.av14-profile-pill:hover {
+  border-color: rgba(249, 115, 22, 0.35);
+}
+.av14-profile-ava {
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: var(--av-pill-active-bg);
+  color: var(--av-pill-active-fg);
+  font-size: 12px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
+.av14-profile-meta {
+  text-align: left;
+  line-height: 1.18;
+}
+.av14-profile-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--av-ink-1);
+  display: block;
+}
+.av14-profile-sub {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--av-ink-3);
+  display: block;
+}
 
-/* 2. Detached Left Vertical Icon Capsule Rail */
+/* Quick Search Inline Bar (Collapsible from Search Circle) */
+.av14-search-pop {
+  max-width: 1360px;
+  margin: -8px auto 14px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--av-card-bg);
+  border: 1px solid var(--av-card-border);
+  box-shadow: var(--av-card-shadow);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.av14-search-pop input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--av-ink-1);
+  font-size: 13px;
+}
+
+/* 2. 3-Capsule Detached Left Vertical Icon Rail (Theme | Core Modules | Utility) */
 .av2-rail {
   position: fixed;
-  left: max(12px, calc(50vw - 708px));
-  top: 52%;
+  left: max(14px, calc(50vw - 720px));
+  top: 50%;
   transform: translateY(-50%);
   z-index: 66;
-  width: 48px;
-  padding: 8px 6px;
-  border-radius: 999px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(240, 233, 223, 0.40) 100%);
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
-  border: 1.2px solid rgba(255, 255, 255, 0.76);
-  box-shadow: 0 18px 42px rgba(28, 19, 10, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+  gap: 12px;
+}
+.av14-rail-capsule {
+  width: 46px;
+  padding: 6px 5px;
+  border-radius: 999px;
+  background: var(--av-rail-bg);
+  border: 1px solid var(--av-card-border);
+  box-shadow: var(--av-rail-shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
 }
 .av2-rail-btn {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   border: none;
   background: transparent;
-  color: #374151;
+  color: var(--av-ink-3);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2000,14 +2110,14 @@ body.admin-glass-v2-active .mobile-bottom-nav {
   transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .av2-rail-btn:hover {
-  background: rgba(255, 255, 255, 0.62);
-  color: #111827;
+  background: var(--av-card-sub);
+  color: var(--av-ink-1);
   transform: scale(1.06);
 }
 .av2-rail-btn.active {
-  background: #ffffff;
-  color: #111827;
-  box-shadow: 0 6px 16px rgba(17, 24, 39, 0.16);
+  background: var(--av-pill-active-bg);
+  color: var(--av-pill-active-fg);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.18);
 }
 .av2-rail-dot {
   position: absolute;
@@ -2016,251 +2126,208 @@ body.admin-glass-v2-active .mobile-bottom-nav {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #ef4444;
-  border: 1.5px solid #ffffff;
+  background: #f97316;
+  border: 1.5px solid var(--av-card-bg);
 }
 .av2-rail-tip {
   position: absolute;
   left: 46px;
   top: 50%;
   transform: translateY(-50%) translateX(-4px);
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
-  background: #ffffff;
-  color: #111827;
+  background: var(--av-pill-active-bg);
+  color: var(--av-pill-active-fg);
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(17, 24, 39, 0.15);
-  border: 1px solid rgba(17, 24, 39, 0.08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 .av2-rail-btn:hover .av2-rail-tip {
   opacity: 1;
   transform: translateY(-50%) translateX(0);
 }
 
-/* 3. Main Frosted Spatial Glass Window */
+/* 3. Main Elevated Workspace Canvas */
 body.admin-glass-v2-active .console-body {
   margin: 0 auto !important;
   max-width: 1360px;
-  min-height: calc(100vh - 118px);
-  border-radius: 30px;
-  background: linear-gradient(155deg, rgba(252, 250, 247, 0.60) 0%, rgba(243, 238, 230, 0.48) 50%, rgba(250, 248, 244, 0.56) 100%);
-  backdrop-filter: blur(38px) saturate(180%);
-  -webkit-backdrop-filter: blur(38px) saturate(180%);
-  border: 1.5px solid rgba(255, 255, 255, 0.78);
-  box-shadow:
-    0 32px 72px rgba(32, 22, 12, 0.22),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.42);
+  min-height: calc(100vh - 110px);
+  border-radius: 28px;
+  background: var(--av-shell-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--av-shell-border);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.05);
   padding: 0;
   overflow: visible;
 }
 
 body.admin-glass-v2-active #console-main {
-  --ink-1: #111827;
-  --ink-2: #374151;
-  --ink-3: #6b7280;
-  --border: rgba(17, 24, 39, 0.09);
-  --bg-subtle: rgba(255, 255, 255, 0.52);
-  --primary: #0d9488;
-  --ok: #059669;
-  --warn: #d97706;
-  --danger: #dc2626;
-  padding: 24px 28px 46px !important;
+  --ink-1: var(--av-ink-1);
+  --ink-2: var(--av-ink-2);
+  --ink-3: var(--av-ink-3);
+  --border: var(--av-card-border);
+  --bg-subtle: var(--av-card-sub);
+  --primary: #f97316;
+  --ok: #10b981;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  padding: 26px 28px 34px !important;
   max-width: 100%;
-  color: #111827;
+  color: var(--av-ink-1);
 }
 
-/* 4. Centered Bottom Floating Pill Dock */
+/* Mobile Dock (Only visible <= 960px on V14 so Desktop stays unobstructed) */
 .av2-dock {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 66;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 7px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(252, 249, 245, 0.68) 0%, rgba(238, 231, 220, 0.56) 100%);
-  backdrop-filter: blur(30px) saturate(180%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  border: 1.2px solid rgba(255, 255, 255, 0.84);
-  box-shadow: 0 16px 38px rgba(28, 19, 10, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.94);
-}
-.av2-dock-pill {
-  border: none;
-  background: transparent;
-  color: #374151;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 7px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.18s ease;
-}
-.av2-dock-pill:hover {
-  color: #111827;
-  background: rgba(255, 255, 255, 0.48);
-}
-.av2-dock-pill.active {
-  background: #ffffff;
-  color: #111827;
-  font-weight: 700;
-  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.10);
-}
-.av2-dock-plus {
-  width: 31px;
-  height: 31px;
-  margin-left: 3px;
-  border-radius: 50%;
-  border: 1px solid rgba(17, 24, 39, 0.08);
-  background: #ffffff;
-  color: #111827;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.12);
-  transition: transform 0.18s ease, background 0.18s ease;
-}
-.av2-dock-plus:hover {
-  background: #111827;
-  color: #ffffff;
-  transform: scale(1.06);
+  display: none;
 }
 
-/* 5. Overview Bento Grid & Glassy V2 Cards */
+/* 4. V14 Bento Grid & Signature Orange-Coral Hero Cards */
 .av2-head-bar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+  animation: av14CardEnter 0.28s ease both;
 }
 .av2-greeting {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: -0.025em;
-  color: #111827;
-  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: var(--av-ink-1);
+  line-height: 1.18;
   margin: 0;
 }
 .av2-greeting-sub {
-  font-size: 12.5px;
-  color: #4b5563;
-  margin-top: 3px;
+  font-size: 13px;
+  color: var(--av-ink-3);
+  margin-top: 4px;
 }
+
 .av2-seg-bar {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: var(--av-card-bg);
+  border: 1px solid var(--av-card-border);
+  box-shadow: var(--av-card-shadow);
 }
 .av2-seg-btn {
   border: none;
   background: transparent;
-  color: #374151;
-  font-size: 11.5px;
+  color: var(--av-ink-2);
+  font-size: 12px;
   font-weight: 700;
-  padding: 6px 13px;
+  padding: 7px 14px;
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.18s ease;
 }
 .av2-seg-btn:hover {
-  background: rgba(255, 255, 255, 0.68);
-  color: #111827;
+  background: var(--av-card-sub);
+  color: var(--av-ink-1);
 }
 .av2-seg-btn.is-dark {
-  background: #111827;
-  color: #ffffff;
-  box-shadow: 0 4px 10px rgba(17, 24, 39, 0.18);
+  background: var(--av-pill-active-bg);
+  color: var(--av-pill-active-fg);
 }
 
 .av2-top-bento {
   display: grid;
-  grid-template-columns: 1.12fr 1.02fr 1.14fr;
-  gap: 14px;
-  margin-bottom: 14px;
+  grid-template-columns: 1.14fr 1.02fr 1.14fr;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 .av2-mid-bento {
   display: grid;
   grid-template-columns: 0.92fr 1.44fr;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 .av2-bot-bento {
   display: grid;
-  grid-template-columns: 1.15fr 1.21fr;
-  gap: 14px;
+  grid-template-columns: 1.12fr 1.24fr;
+  gap: 16px;
 }
 
 .av2-glass-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.46) 100%);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.84);
+  background: var(--av-card-bg);
+  border: 1px solid var(--av-card-border);
   border-radius: 22px;
-  padding: 18px;
-  box-shadow: 0 10px 26px rgba(28, 20, 12, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.94);
-  color: #111827;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+  padding: 20px;
+  box-shadow: var(--av-card-shadow);
+  color: var(--av-ink-1);
+  animation: av14CardEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, background-color 0.25s ease;
 }
 .av2-glass-card.av2-lift:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 34px rgba(28, 20, 12, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  transform: translateY(-5px);
+  box-shadow: var(--av-card-hover-shadow);
 }
 
-/* Signature Solid Teal Highlight Tile */
-.av2-glass-card.av2-teal-hero {
-  background: linear-gradient(145deg, #14b8a6 0%, #0d9488 56%, #0f766e 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.46) !important;
+/* Signature Vortix V14 Orange-Coral Hero Card */
+.av2-glass-card.av14-orange-hero {
+  background: linear-gradient(145deg, #fb7142 0%, #f97316 54%, #ea580c 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
   color: #ffffff !important;
-  box-shadow: 0 14px 30px rgba(13, 148, 136, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.44) !important;
+  box-shadow: 0 14px 32px rgba(249, 115, 22, 0.28) !important;
 }
-.av2-teal-hero .av2-tile-lbl,
-.av2-teal-hero .av2-tile-sub {
-  color: rgba(255, 255, 255, 0.86) !important;
+.av14-orange-hero .av2-tile-lbl,
+.av14-orange-hero .av2-tile-sub {
+  color: rgba(255, 255, 255, 0.88) !important;
 }
-.av2-teal-hero .av2-tile-val {
+.av14-orange-hero .av2-tile-val {
+  color: #ffffff !important;
+}
+.av14-orange-hero .av2-tile-ico {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+.av14-orange-hero .av2-delta-pill {
+  background: rgba(255, 255, 255, 0.24) !important;
   color: #ffffff !important;
 }
 
 .av2-balance-num {
-  font-size: 28px;
+  font-size: 29px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #111827;
+  color: var(--av-ink-1);
   font-variant-numeric: tabular-nums;
-  margin: 4px 0 3px;
+  margin: 6px 0 4px;
 }
+.av2-top-code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--av-card-sub);
+  color: var(--av-ink-2);
+  border: 1px solid var(--av-card-border);
+}
+
 .av2-cta-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 12px 0 14px;
+  gap: 10px;
+  margin: 14px 0 16px;
 }
 .av2-pill-dark {
   border: none;
   border-radius: 999px;
-  padding: 9px 14px;
-  background: #111827;
-  color: #ffffff;
+  padding: 10px 14px;
+  background: var(--av-pill-active-bg);
+  color: var(--av-pill-active-fg);
   font-size: 12px;
   font-weight: 700;
   display: inline-flex;
@@ -2268,19 +2335,19 @@ body.admin-glass-v2-active #console-main {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(17, 24, 39, 0.18);
-  transition: transform 0.18s ease, background 0.18s ease;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  transition: transform 0.18s ease, opacity 0.18s ease;
 }
 .av2-pill-dark:hover {
-  background: #000000;
+  opacity: 0.92;
   transform: translateY(-1px);
 }
 .av2-pill-light {
-  border: 1px solid rgba(17, 24, 39, 0.12);
+  border: 1px solid var(--av-btn-sec-border);
   border-radius: 999px;
-  padding: 9px 14px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #111827;
+  padding: 10px 14px;
+  background: var(--av-btn-sec-bg);
+  color: var(--av-ink-1);
   font-size: 12px;
   font-weight: 700;
   display: inline-flex;
@@ -2288,10 +2355,10 @@ body.admin-glass-v2-active #console-main {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: transform 0.18s ease, background 0.18s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease;
 }
 .av2-pill-light:hover {
-  background: #ffffff;
+  border-color: rgba(249, 115, 22, 0.45);
   transform: translateY(-1px);
 }
 
@@ -2302,44 +2369,45 @@ body.admin-glass-v2-active #console-main {
   margin-top: 8px;
 }
 .av2-mini-wallet {
-  padding: 10px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.66);
-  border: 1px solid rgba(255, 255, 255, 0.90);
+  padding: 11px 10px;
+  border-radius: 15px;
+  background: var(--av-card-sub);
+  border: 1px solid var(--av-card-border);
 }
 .av2-mini-wallet-tag {
   font-size: 10px;
   font-weight: 800;
-  color: #4b5563;
+  color: var(--av-ink-3);
   letter-spacing: 0.03em;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .av2-mini-wallet-val {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
-  color: #111827;
-  margin-top: 5px;
+  color: var(--av-ink-1);
+  margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }
 .av2-mini-wallet-sub {
   font-size: 10px;
-  color: #6b7280;
+  color: #10b981;
+  font-weight: 700;
   margin-top: 2px;
 }
 
 .av2-kpi-quad {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 14px;
 }
 .av2-kpi-tile {
-  padding: 15px 16px;
+  padding: 16px 17px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 126px;
+  min-height: 130px;
 }
 .av2-tile-head {
   display: flex;
@@ -2350,27 +2418,26 @@ body.admin-glass-v2-active #console-main {
 .av2-tile-lbl {
   font-size: 12px;
   font-weight: 700;
-  color: #4b5563;
+  color: var(--av-ink-3);
 }
 .av2-tile-ico {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: rgba(17, 24, 39, 0.06);
+  background: var(--av-card-sub);
+  color: var(--av-ink-2);
+  border: 1px solid var(--av-card-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 11px;
-}
-.av2-teal-hero .av2-tile-ico {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  font-weight: 800;
 }
 .av2-tile-val {
-  font-size: 25px;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: -0.025em;
-  color: #111827;
+  letter-spacing: -0.03em;
+  color: var(--av-ink-1);
   margin: 8px 0 6px;
   font-variant-numeric: tabular-nums;
 }
@@ -2383,34 +2450,31 @@ body.admin-glass-v2-active #console-main {
   font-size: 10.5px;
   font-weight: 700;
   background: rgba(16, 185, 129, 0.14);
-  color: #047857;
+  color: #10b981;
 }
 .av2-delta-pill.is-coral {
   background: rgba(239, 68, 68, 0.14);
-  color: #b91c1c;
-}
-.av2-teal-hero .av2-delta-pill {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  color: #ef4444;
 }
 
 .av2-left-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .av2-limit-track {
   width: 100%;
   height: 10px;
   border-radius: 999px;
-  background: rgba(17, 24, 39, 0.09);
+  background: var(--av-card-sub);
+  border: 1px solid var(--av-card-border);
   overflow: hidden;
-  margin: 10px 0 8px;
+  margin: 12px 0 9px;
 }
 .av2-limit-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0d9488, #14b8a6);
+  background: linear-gradient(90deg, #fb7142, #ea580c);
 }
 
 .av2-metal-cards {
@@ -2423,20 +2487,24 @@ body.admin-glass-v2-active #console-main {
   border-radius: 16px;
   padding: 13px 14px;
   color: #ffffff;
-  min-height: 112px;
+  min-height: 114px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   position: relative;
   overflow: hidden;
+  transition: transform 0.2s ease;
+}
+.av2-metal-card:hover {
+  transform: translateY(-3px);
 }
 .av2-metal-card.is-charcoal {
-  background: linear-gradient(145deg, #27272a 0%, #111827 100%);
-  box-shadow: 0 10px 22px rgba(17, 24, 39, 0.24);
+  background: linear-gradient(145deg, #27272a 0%, #09090b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 .av2-metal-card.is-teal {
-  background: linear-gradient(145deg, #14b8a6 0%, #0f766e 100%);
-  box-shadow: 0 10px 22px rgba(13, 148, 136, 0.24);
+  background: linear-gradient(145deg, #fb7142 0%, #ea580c 100%);
+  box-shadow: 0 10px 22px rgba(249, 115, 22, 0.25);
 }
 
 .av2-table-search {
@@ -2446,15 +2514,15 @@ body.admin-glass-v2-active #console-main {
   flex-wrap: wrap;
 }
 .av2-mini-search {
-  height: 32px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 13px;
   border-radius: 999px;
-  border: 1px solid rgba(17, 24, 39, 0.12);
-  background: rgba(255, 255, 255, 0.72);
-  color: #111827;
+  border: 1px solid var(--av-card-border);
+  background: var(--av-card-sub);
+  color: var(--av-ink-1);
   font-size: 12px;
   outline: none;
-  min-width: 190px;
+  min-width: 195px;
 }
 .av2-act-table {
   width: 100%;
@@ -2465,32 +2533,32 @@ body.admin-glass-v2-active #console-main {
   text-align: left;
   font-size: 11px;
   font-weight: 700;
-  color: #6b7280;
-  padding: 8px 10px;
-  border-bottom: 1px solid rgba(17, 24, 39, 0.08);
+  color: var(--av-ink-3);
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--av-card-border);
 }
 .av2-act-table td {
-  padding: 10px;
-  color: #111827;
-  border-bottom: 1px solid rgba(17, 24, 39, 0.06);
+  padding: 11px 10px;
+  color: var(--av-ink-1);
+  border-bottom: 1px solid var(--av-card-border);
 }
 .av2-act-table tbody tr {
   cursor: pointer;
   transition: background 0.16s ease;
 }
 .av2-act-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.62);
+  background: var(--av-row-hover);
 }
 
 .av2-cat-bars {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 8px;
 }
 .av2-cat-row {
   display: grid;
-  grid-template-columns: 112px 1fr 40px;
+  grid-template-columns: 118px 1fr 56px;
   align-items: center;
   gap: 8px;
   font-size: 11.5px;
@@ -2498,7 +2566,7 @@ body.admin-glass-v2-active #console-main {
 .av2-cat-track {
   height: 6px;
   border-radius: 999px;
-  background: rgba(17, 24, 39, 0.08);
+  background: var(--av-card-sub);
   overflow: hidden;
 }
 .av2-cat-fill {
@@ -2506,16 +2574,57 @@ body.admin-glass-v2-active #console-main {
   border-radius: 999px;
 }
 
-/* 6. Harmonize All Other 8 Admin Tabs Inside Frosted Light Spatial Window */
+/* Rewards/Commission Hero Card on Laporan Tab (V14 Screen 3 Reference) */
+.av14-program-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.av14-hero-banner {
+  border-radius: 24px;
+  padding: 24px;
+  background: linear-gradient(135deg, #fb7142 0%, #f97316 55%, #ea580c 100%);
+  color: #ffffff;
+  box-shadow: 0 18px 38px rgba(249, 115, 22, 0.28);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 215px;
+}
+.av14-frosted-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.av14-hero-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+  margin: 12px 0 14px;
+}
+.av14-hero-bar > div {
+  height: 100%;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+/* 5. Harmonize All Other Admin Tabs Automatically Across Both Light & Dark Modes */
 body.admin-glass-v2-active #console-main .surface-card,
 body.admin-glass-v2-active #console-main .kpi-card {
-  background: rgba(255, 255, 255, 0.62) !important;
-  backdrop-filter: blur(20px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.84) !important;
+  background: var(--av-card-bg) !important;
+  border: 1px solid var(--av-card-border) !important;
   border-radius: 22px !important;
-  box-shadow: 0 10px 26px rgba(28, 20, 12, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
-  color: #111827 !important;
+  box-shadow: var(--av-card-shadow) !important;
+  color: var(--av-ink-1) !important;
 }
 body.admin-glass-v2-active #console-main .section-title,
 body.admin-glass-v2-active #console-main .kpi-val,
@@ -2523,87 +2632,130 @@ body.admin-glass-v2-active #console-main strong,
 body.admin-glass-v2-active #console-main th,
 body.admin-glass-v2-active #console-main td,
 body.admin-glass-v2-active #console-main label {
-  color: #111827;
+  color: var(--av-ink-1);
 }
 body.admin-glass-v2-active #console-main .muted-sm,
 body.admin-glass-v2-active #console-main .kpi-label,
 body.admin-glass-v2-active #console-main .kpi-sub,
 body.admin-glass-v2-active #console-main .field-hint {
-  color: #4b5563 !important;
+  color: var(--av-ink-3) !important;
 }
 body.admin-glass-v2-active #console-main .data-table th {
-  background: rgba(255, 255, 255, 0.52) !important;
-  color: #4b5563 !important;
-  border-bottom: 1px solid rgba(17, 24, 39, 0.09) !important;
+  background: var(--av-card-sub) !important;
+  color: var(--av-ink-3) !important;
+  border-bottom: 1px solid var(--av-card-border) !important;
 }
 body.admin-glass-v2-active #console-main .data-table td {
-  border-bottom: 1px solid rgba(17, 24, 39, 0.06) !important;
+  border-bottom: 1px solid var(--av-card-border) !important;
 }
 body.admin-glass-v2-active #console-main .data-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.65) !important;
+  background: var(--av-row-hover) !important;
 }
 body.admin-glass-v2-active #console-main .input,
 body.admin-glass-v2-active #console-main .select,
 body.admin-glass-v2-active #console-main .textarea {
-  background: rgba(255, 255, 255, 0.80) !important;
-  border: 1px solid rgba(17, 24, 39, 0.14) !important;
-  color: #111827 !important;
+  background: var(--av-card-sub) !important;
+  border: 1px solid var(--av-btn-sec-border) !important;
+  color: var(--av-ink-1) !important;
   border-radius: 12px !important;
 }
 body.admin-glass-v2-active #console-main .btn-primary {
-  background: #111827 !important;
-  border-color: #111827 !important;
-  color: #ffffff !important;
+  background: var(--av-pill-active-bg) !important;
+  border-color: var(--av-pill-active-bg) !important;
+  color: var(--av-pill-active-fg) !important;
   border-radius: 999px !important;
 }
 body.admin-glass-v2-active #console-main .btn-outline,
 body.admin-glass-v2-active #console-main .btn-soft-primary {
-  background: rgba(255, 255, 255, 0.82) !important;
-  border: 1px solid rgba(17, 24, 39, 0.14) !important;
-  color: #111827 !important;
+  background: var(--av-btn-sec-bg) !important;
+  border: 1px solid var(--av-btn-sec-border) !important;
+  color: var(--av-ink-1) !important;
   border-radius: 999px !important;
 }
 body.admin-glass-v2-active #console-main .badge-sky {
-  background: rgba(13, 148, 136, 0.14) !important;
-  color: #0f766e !important;
-  border-color: rgba(13, 148, 136, 0.28) !important;
+  background: rgba(249, 115, 22, 0.14) !important;
+  color: #ea580c !important;
+  border-color: rgba(249, 115, 22, 0.28) !important;
+}
+body.admin-glass-v2-active.admin-v14-dark #console-main .badge-sky {
+  color: #fb923c !important;
 }
 body.admin-glass-v2-active #console-main .badge-indigo {
   background: rgba(79, 70, 229, 0.15) !important;
-  color: #4338ca !important;
+  color: #4f46e5 !important;
   border-color: rgba(79, 70, 229, 0.30) !important;
 }
+body.admin-glass-v2-active.admin-v14-dark #console-main .badge-indigo {
+  color: #a5b4fc !important;
+}
 body.admin-glass-v2-active #console-main .badge-neutral {
-  background: rgba(17, 24, 39, 0.08) !important;
-  color: #374151 !important;
-  border-color: rgba(17, 24, 39, 0.14) !important;
+  background: var(--av-card-sub) !important;
+  color: var(--av-ink-2) !important;
+  border-color: var(--av-card-border) !important;
 }
 body.admin-glass-v2-active #console-main .badge-ok,
 body.admin-glass-v2-active #console-main .verified-badge {
   background: rgba(16, 185, 129, 0.15) !important;
-  color: #047857 !important;
+  color: #10b981 !important;
   border-color: rgba(16, 185, 129, 0.30) !important;
 }
 body.admin-glass-v2-active #console-main .badge-warn {
   background: rgba(245, 158, 11, 0.16) !important;
-  color: #b45309 !important;
+  color: #d97706 !important;
   border-color: rgba(245, 158, 11, 0.32) !important;
 }
 body.admin-glass-v2-active #console-main .badge-danger {
   background: rgba(239, 68, 68, 0.15) !important;
-  color: #b91c1c !important;
+  color: #ef4444 !important;
   border-color: rgba(239, 68, 68, 0.30) !important;
 }
 body.admin-glass-v2-active #console-main .text-link {
-  color: #0f766e !important;
+  color: #f97316 !important;
   font-weight: 700;
 }
 
 @media (max-width: 1120px) {
   .av2-top-bento,
   .av2-mid-bento,
-  .av2-bot-bento {
+  .av2-bot-bento,
+  .av14-program-grid {
     grid-template-columns: 1fr;
+  }
+  .av14-top-tabs {
+    display: none;
+  }
+  .av2-dock {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 66;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 7px;
+    border-radius: 999px;
+    background: var(--av-card-bg);
+    border: 1px solid var(--av-card-border);
+    box-shadow: var(--av-rail-shadow);
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+  }
+  .av2-dock-pill {
+    border: none;
+    background: transparent;
+    color: var(--av-ink-2);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .av2-dock-pill.active {
+    background: var(--av-pill-active-bg);
+    color: var(--av-pill-active-fg);
+    font-weight: 700;
   }
 }
 @media (max-width: 960px) {
@@ -2613,14 +2765,7 @@ body.admin-glass-v2-active #console-main .text-link {
   .av2-rail {
     display: none !important;
   }
-  .av2-cmd-form {
-    display: none;
-  }
   body.admin-glass-v2-active #console-main {
     padding: 16px 14px 40px !important;
-  }
-  .av2-dock {
-    max-width: calc(100vw - 16px);
-    overflow-x: auto;
   }
 }
