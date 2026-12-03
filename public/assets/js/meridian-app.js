@@ -4739,10 +4739,29 @@ window.MeridianApp = (function () {
     return state.page === 'buyer' ? 'topup' : 'withdraw';
   }
 
+  function ensureUtilityBackdrop() {
+    let bd = document.getElementById('ws-utility-backdrop');
+    if (!bd) {
+      const drawer = document.getElementById('ws-utility-drawer');
+      if (drawer && drawer.parentNode) {
+        bd = document.createElement('div');
+        bd.id = 'ws-utility-backdrop';
+        bd.className = 'utility-drawer-backdrop hidden';
+        bd.setAttribute('title', 'Klik di luar panel untuk menutup');
+        bd.addEventListener('click', closeUtilityDrawer);
+        drawer.parentNode.insertBefore(bd, drawer);
+      }
+    }
+    return bd;
+  }
+
   function toggleUtilityDrawer(mode, initialWalletTab = null) {
     const drawer = document.getElementById('ws-utility-drawer');
     if (!drawer) return;
-    if (state.utilityDrawer === mode && !drawer.classList.contains('hidden') && !initialWalletTab) {
+    const isSameOpen = state.utilityDrawer === mode
+      && !drawer.classList.contains('hidden')
+      && (!initialWalletTab || (mode === 'wallet' && state.walletTab === initialWalletTab));
+    if (isSameOpen) {
       closeUtilityDrawer();
       return;
     }
@@ -4751,6 +4770,7 @@ window.MeridianApp = (function () {
       if (initialWalletTab) state.walletTab = initialWalletTab;
       else if (!state.walletTab) state.walletTab = resolveDefaultWalletTab();
     }
+    ensureUtilityBackdrop()?.classList.remove('hidden');
     drawer.classList.remove('hidden');
     renderUtilityDrawer();
   }
@@ -4763,6 +4783,7 @@ window.MeridianApp = (function () {
   function closeUtilityDrawer() {
     state.utilityDrawer = null;
     document.getElementById('ws-utility-drawer')?.classList.add('hidden');
+    document.getElementById('ws-utility-backdrop')?.classList.add('hidden');
   }
 
   function renderUtilityDrawer() {
@@ -6244,6 +6265,19 @@ window.MeridianApp = (function () {
   }
 
   document.addEventListener('DOMContentLoaded', init);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!document.getElementById('app-modal-overlay')?.classList.contains('hidden')) {
+      closeModal();
+    } else if (!document.getElementById('map-modal-overlay')?.classList.contains('hidden')) {
+      closeMapModal();
+    } else if (!document.getElementById('ws-utility-drawer')?.classList.contains('hidden')) {
+      closeUtilityDrawer();
+    } else if (adminV14SearchOpen) {
+      toggleAdminQuickSearch(false);
+    }
+  });
 
   /* Lightweight passive pointer reflection for Liquid Glass specular sheen */
   document.addEventListener('pointermove', (e) => {

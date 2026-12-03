@@ -679,19 +679,45 @@ body {
 }
 
 /* Floating Liquid Glass Utility Drawer */
+.utility-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  background: rgba(2, 6, 18, 0.36);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  cursor: pointer;
+}
+
 .utility-drawer {
+  z-index: 76 !important;
   top: 12px !important;
   right: 12px !important;
   bottom: 12px !important;
   width: min(442px, calc(100vw - 24px)) !important;
   border-radius: 24px !important;
-  background-color: rgba(9, 20, 44, 0.56) !important;
+  background-color: rgba(10, 18, 36, 0.94) !important;
   background-image: var(--lg-surface) !important;
   backdrop-filter: var(--lg-blur-heavy) !important;
   -webkit-backdrop-filter: var(--lg-blur-heavy) !important;
   border: 1px solid rgba(255, 255, 255, 0.26) !important;
-  box-shadow: var(--lg-rim), 0 28px 72px rgba(0, 4, 16, 0.68) !important;
+  box-shadow: var(--lg-rim), 0 28px 72px rgba(0, 4, 16, 0.72) !important;
   overflow: hidden;
+}
+
+.utility-drawer .drawer-head .btn {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+  font-weight: 700 !important;
+  flex-shrink: 0;
+}
+.utility-drawer .drawer-head .btn:hover {
+  background: #ef4444 !important;
+  border-color: #f87171 !important;
+  color: #ffffff !important;
 }
 
 /* Wallet Segmented Tabs, Bank Account Cards, Summary Breakdown & QRIS Sheet */
@@ -2712,6 +2738,15 @@ body.admin-glass-v2-active #console-main .badge-danger {
 body.admin-glass-v2-active #console-main .text-link {
   color: #f97316 !important;
   font-weight: 700;
+}
+
+/* Keep Utility Drawer & Modals Crisp Dark-Glass Regardless of Light/Dark Canvas */
+body.admin-glass-v2-active .utility-drawer,
+body.admin-glass-v2-active .modal-overlay {
+  --ink-1: #f8fafc;
+  --ink-2: #cbd5e1;
+  --ink-3: #94a3b8;
+  color: #f8fafc !important;
 }
 
 @media (max-width: 1120px) {
