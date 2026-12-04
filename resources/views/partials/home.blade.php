@@ -33,73 +33,41 @@
   </header>
 
   <div class="arena-slides-stack">
-    <!-- SLIDE 1: MULTIMODAL HERO STAGE (PESAWAT + KAPAL + TRUK + BOLA BUMI 3D TENGAH + TABLET KACA LACAK RESI) -->
+    <!-- SLIDE 1: SEAMLESS FULL-SCREEN MULTIMODAL HERO (PESAWAT + KAPAL + TRUK + BOLA BUMI 3D + PELACAKAN RINGKAS) -->
     <section class="arena-slide arena-slide-hero-mm" id="beranda-lacak">
-      <div class="hero-mm-bg" style="background-image:url('/assets/images/arena/hero-multimodal-stage.jpg');"></div>
+      <div class="hero-mm-bg" style="background-image:url('/assets/images/arena/hero-multimodal-stage.jpg?v={{ filemtime(public_path('assets/images/arena/hero-multimodal-stage.jpg')) }}');"></div>
       <div class="hero-mm-veil"></div>
 
-      <!-- Cincin Cahaya Orbit & Lencana Hologram Mengambang Senyap -->
-      <div class="hero-mm-hud-layer" aria-hidden="true">
-        <span class="hero-mm-pin pin-left">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        </span>
-        <span class="hero-mm-badge badge-shield">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          <small>Escrow 2%</small>
-        </span>
-        <span class="hero-mm-pin pin-right">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        </span>
-      </div>
-
-      <!-- Panggung Tengah: Bola Bumi 3D Interaktif Asli + Cincin Cahaya Berputar -->
+      <!-- Panggung Tengah: Bola Bumi 3D Menyatu dengan Cakrawala Senja -->
       <div class="hero-mm-globe-cradle">
-        <div class="hero-mm-orbit orbit-outer" aria-hidden="true"></div>
-        <div class="hero-mm-orbit orbit-inner" aria-hidden="true"></div>
-        <div class="hero-mm-sunburst" aria-hidden="true"></div>
         <div id="hero-globe-map"></div>
       </div>
 
-      <!-- Konten Atas (Judul Terpusat) & Bawah (Tablet Kaca Sistem Lacak Resi) -->
+      <!-- Konten Atas (Judul Terpusat) & Bawah (Bilah Lacak Resi Ringkas) -->
       <div class="hero-mm-content">
         <div class="hero-mm-top">
           <h1 class="hero-mm-brand-title"><span class="arena-blue-lead">M</span>ERIDIAN</h1>
           <p class="hero-mm-brand-sub">SOLUSI PIHAK KETIGA EKSPOR, IMPOR &amp; REKENING JAMINAN 2%</p>
         </div>
 
-        <!-- FLOATING INTERACTIVE GLASS COMMAND TABLET -->
-        <div class="hero-mm-tablet-bezel">
-          <span class="tablet-cam-dot" aria-hidden="true"></span>
-          <div class="hero-mm-tablet-screen">
-            <div class="tablet-os-bar">
-              <span class="tablet-os-status"><i class="hero-eyebrow-dot"></i> MERIDIAN CONTROL SYSTEM &middot; LIVE 3D</span>
-              <a class="tablet-os-link" onclick="MeridianApp.navigate('register', '/register')">Daftar Buyer / Shipper &rarr;</a>
+        <!-- COMPACT SLEEK TRACKING BAR -->
+        <div class="hero-mm-track-dock">
+          <form class="hero-compact-track-form" onsubmit="MeridianApp.handlePublicTrackSubmit(event)">
+            <div class="hero-compact-input-wrap">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="9" cy="9" r="6"/>
+                <path d="M13.6 13.6L17.5 17.5" stroke-linecap="round"/>
+              </svg>
+              <input
+                type="text"
+                id="home-track-input"
+                class="hero-compact-input"
+                placeholder="Lacak No. Resi atau Kontainer..."
+                autocomplete="off"
+              >
             </div>
-
-            <form class="hero-track-form tablet-track-form" onsubmit="MeridianApp.handlePublicTrackSubmit(event)">
-              <div class="hero-track-input-wrap">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <circle cx="9" cy="9" r="6"/>
-                  <path d="M13.6 13.6L17.5 17.5" stroke-linecap="round"/>
-                </svg>
-                <input
-                  type="text"
-                  id="home-track-input"
-                  class="hero-track-input"
-                  placeholder="Lacak No. Resi atau Kontainer ISO 6346 (cth: CTG-20261101-0001)..."
-                  autocomplete="off"
-                >
-              </div>
-              <button type="submit" class="btn btn-accent">Lacak Kargo</button>
-            </form>
-
-            <div class="tablet-telemetry-grid">
-              <div class="tablet-stat-chip"><strong id="home-stat-ports">17</strong><span>Hub Pelabuhan</span></div>
-              <div class="tablet-stat-chip"><strong id="home-stat-carriers">11</strong><span>Armada Mitra</span></div>
-              <div class="tablet-stat-chip"><strong id="home-stat-coffee">11</strong><span>Komoditas 5 Pulau</span></div>
-              <div class="tablet-stat-chip"><strong id="home-stat-shipments">0</strong><span>Kargo Aktif</span></div>
-            </div>
-          </div>
+            <button type="submit" class="btn btn-accent hero-compact-btn">Lacak</button>
+          </form>
         </div>
       </div>
     </section>
@@ -130,7 +98,7 @@
           <div class="arena-fee-strip">
             <span class="arena-fee-chip"><strong>100%</strong> Setoran Buyer</span>
             <span class="arena-fee-arrow">&rarr;</span>
-            <span class="arena-fee-chip is-ok"><strong>98%</strong> Cair ke Shipper</span>
+            <span class="arena-fee-chip is-silver"><strong>98%</strong> Cair ke Shipper</span>
             <span class="arena-fee-chip is-blue"><strong>2%</strong> Biaya Meridian</span>
           </div>
         </div>
@@ -204,6 +172,15 @@
               <span>Papua &middot; IDDJJ</span>
               <span>Global &middot; EU / US / Asia</span>
             </div>
+            <div class="arena-network-stats-inline">
+              <span><strong id="home-stat-ports">17</strong> Pelabuhan</span>
+              <span>&middot;</span>
+              <span><strong id="home-stat-carriers">11</strong> Armada Mitra</span>
+              <span>&middot;</span>
+              <span><strong id="home-stat-coffee">11</strong> Komoditas</span>
+              <span>&middot;</span>
+              <span><strong id="home-stat-shipments">0</strong> Kargo Aktif</span>
+            </div>
           </div>
 
           <div class="arena-blue-2x2">
@@ -248,7 +225,7 @@
                 <svg width="36" height="24" viewBox="0 0 36 26" fill="none">
                   <circle cx="8" cy="13" r="3.8" stroke="#FFFFFF" stroke-width="1.7"/>
                   <circle cx="28" cy="7" r="3.2" stroke="#60A5FA" stroke-width="1.7"/>
-                  <circle cx="28" cy="19" r="3.2" stroke="#34D399" stroke-width="1.7"/>
+                  <circle cx="28" cy="19" r="3.2" stroke="#93C5FD" stroke-width="1.7"/>
                   <path d="M12 13H20V7H24.5M20 13V19H24.5" stroke="#E0F2FE" stroke-width="1.5" stroke-linecap="round"/>
                 </svg>
               </div>
@@ -319,29 +296,29 @@
             </div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- DRAWER TABEL PELABUHAN (TERSEMBUNYI DEFAULT AGAR HALAMAN BERSIH, BISA DIBUKA 1 KLIK) -->
-    <div id="home-ports-drawer" class="arena-ports-drawer hidden">
-      <div class="glass-surface ch-table-card">
-        <div class="ch-table-wrap">
-          <table class="ch-table">
-            <thead>
-              <tr>
-                <th>Kode</th>
-                <th>Nama Pelabuhan / Bandara</th>
-                <th>Pulau / Wilayah</th>
-                <th>Jalur</th>
-                <th>Negara</th>
-                <th>Koordinat</th>
-              </tr>
-            </thead>
-            <tbody id="home-ports-tbody"></tbody>
-          </table>
+        <!-- DRAWER TABEL PELABUHAN (TERSEMBUNYI DEFAULT AGAR HALAMAN BERSIH, BISA DIBUKA 1 KLIK) -->
+        <div id="home-ports-drawer" class="arena-ports-drawer hidden">
+          <div class="glass-surface ch-table-card">
+            <div class="ch-table-wrap">
+              <table class="ch-table">
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Nama Pelabuhan / Bandara</th>
+                    <th>Pulau / Wilayah</th>
+                    <th>Jalur</th>
+                    <th>Negara</th>
+                    <th>Koordinat</th>
+                  </tr>
+                </thead>
+                <tbody id="home-ports-tbody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- SLIDE 6: KONTAK & PORTAL (DUSK MULTIMODAL HUB + TRUCK + TRAIN) -->
     <section class="arena-slide arena-slide-contact" id="beranda-kontak">

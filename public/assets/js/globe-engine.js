@@ -1269,12 +1269,11 @@ window.MeridianGlobe = (function () {
   function buildHeroGlobeStyle() {
     const base = buildGlobeStyle();
     base.sky = {
-      'sky-color': '#050e1f',
-      'horizon-color': '#1d4ed8',
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.72, 5, 0.35, 7, 0],
+      'horizon-color': '#648cb8',
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.44, 5, 0.20, 7, 0],
     };
     base.layers = base.layers.map(l => {
-      if (l.id === 'layer-osm') {
+      if (l.id === 'layer-osm' || l.id === 'layer-satellite-labels') {
         return { ...l, layout: { ...(l.layout || {}), visibility: 'none' } };
       }
       if (l.id === 'layer-satellite') {
@@ -1282,21 +1281,11 @@ window.MeridianGlobe = (function () {
           ...l,
           layout: { ...(l.layout || {}), visibility: 'visible' },
           paint: {
-            'raster-saturation': -0.56,
-            'raster-brightness-min': 0.02,
-            'raster-brightness-max': 0.60,
-            'raster-contrast': 0.24,
-            'raster-hue-rotate': 12,
-          },
-        };
-      }
-      if (l.id === 'layer-satellite-labels') {
-        return {
-          ...l,
-          layout: { ...(l.layout || {}), visibility: 'visible' },
-          paint: {
-            'raster-opacity': 0.42,
-            'raster-brightness-max': 0.78,
+            'raster-saturation': -0.44,
+            'raster-brightness-min': 0.11,
+            'raster-brightness-max': 0.72,
+            'raster-contrast': 0.20,
+            'raster-hue-rotate': 10,
           },
         };
       }
@@ -1305,23 +1294,232 @@ window.MeridianGlobe = (function () {
     return base;
   }
 
-  function buildHeroShowcaseGeoJSON() {
-    const corridors = [
-      { o: [98.67, 3.78], m: [[103.85, 1.29], [79.84, 6.95], [32.3, 31.26], [-5.4, 36.1]], d: [4.48, 51.92], color: '#38bdf8', glow: '#00e5ff' },
-      { o: [106.88, -6.10], m: [[103.99, 1.36], [121.47, 31.23], [140.39, 35.77]], d: [-118.24, 33.74], color: '#60a5fa', glow: '#3b82f6' },
-      { o: [119.40, -5.12], m: [[114.17, 22.32]], d: [139.77, 35.63], color: '#93c5fd', glow: '#60a5fa' },
-      { o: [98.67, 3.78], m: [[106.88, -6.10], [119.40, -5.12]], d: [140.72, -2.54], color: '#34d399', glow: '#10b981' },
+  function buildSoaringArcCoords(p1, p2, liftLat, bowLng = 0, steps = 44) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const arc = Math.sin(Math.PI * t);
+      const lng = p1[0] + (p2[0] - p1[0]) * t + bowLng * arc;
+      const lat = Math.max(-80, Math.min(80, p1[1] + (p2[1] - p1[1]) * t + liftLat * arc));
+      pts.push([lng, lat]);
+    }
+    return pts;
+  }
+
+  function sampleArcAt(coords, u) {
+    const clamped = Math.max(0, Math.min(1, u));
+    const idx = clamped * (coords.length - 1);
+    const i0 = Math.floor(idx);
+    const i1 = Math.min(coords.length - 1, i0 + 1);
+    const f = idx - i0;
+    return [
+      coords[i0][0] + (coords[i1][0] - coords[i0][0]) * f,
+      coords[i0][1] + (coords[i1][1] - coords[i0][1]) * f,
     ];
-    const features = corridors.map((c, idx) => {
-      const raw = [c.o, ...c.m, c.d];
-      const smooth = smoothRouteSpline(raw, 8);
-      return {
-        type: 'Feature',
-        geometry: toSafeGeoJsonLineGeometry(smooth),
-        properties: { shipment_id: 900 + idx, color: c.color, glowColor: c.glow, coreColor: '#e0f2fe' },
-      };
-    });
+  }
+
+  const HERO_ARCHIPELAGO_NODES = [
+    // 5 Pulau Utama Indonesia (Primary Pinpoints)
+    { coords: [98.67, 3.59], tier: 'primary' },   // Sumatra (Medan / Belawan)
+    { coords: [106.85, -6.18], tier: 'primary' }, // Jawa (Jakarta / Tanjung Priok)
+    { coords: [116.83, -1.27], tier: 'primary' }, // Kalimantan (Balikpapan / IKN)
+    { coords: [119.43, -5.14], tier: 'primary' }, // Sulawesi (Makassar)
+    { coords: [140.71, -2.53], tier: 'primary' }, // Papua (Jayapura)
+
+    // Hub Nusantara Pendukung (Subtle Island Starlight Twinkles)
+    { coords: [95.32, 5.55], tier: 'city' },      // Banda Aceh
+    { coords: [100.35, -0.95], tier: 'city' },    // Padang
+    { coords: [104.75, -2.99], tier: 'hub' },     // Palembang
+    { coords: [110.42, -6.97], tier: 'city' },    // Semarang
+    { coords: [112.75, -7.25], tier: 'hub' },     // Surabaya
+    { coords: [115.22, -8.65], tier: 'city' },    // Bali
+    { coords: [109.34, -0.02], tier: 'hub' },     // Pontianak
+    { coords: [114.59, -3.32], tier: 'city' },    // Banjarmasin
+    { coords: [124.84, 1.48], tier: 'hub' },      // Manado
+    { coords: [128.18, -3.69], tier: 'city' },    // Ambon
+    { coords: [131.25, -0.88], tier: 'hub' },     // Sorong
+    { coords: [140.40, -8.49], tier: 'city' },    // Merauke
+
+    // Hub Ekspor-Impor Regional & Dunia
+    { coords: [103.85, 1.29], tier: 'hub' },      // Singapura
+    { coords: [114.17, 22.32], tier: 'hub' },     // Hong Kong
+    { coords: [121.47, 31.23], tier: 'city' },    // Shanghai
+    { coords: [139.77, 35.65], tier: 'hub' },     // Tokyo
+    { coords: [79.85, 6.95], tier: 'city' },      // Kolombo
+    { coords: [55.27, 25.20], tier: 'hub' },      // Dubai
+    { coords: [130.84, -12.46], tier: 'city' },   // Darwin
+  ];
+
+  const HERO_FLIGHT_ARC_DEFS = [
+    // Gelombang Terbang Antar-Pulau Utama (Utara)
+    { p1: [98.67, 3.59],   p2: [109.34, -0.02], lift: 5.8, bow: 0,    speed: 0.95, phase: 0.05 },
+    { p1: [109.34, -0.02], p2: [116.83, -1.27], lift: 4.8, bow: 0,    speed: 1.10, phase: 0.32 },
+    { p1: [116.83, -1.27], p2: [124.84, 1.48],  lift: 5.2, bow: 0,    speed: 1.02, phase: 0.61 },
+    { p1: [124.84, 1.48],  p2: [131.25, -0.88], lift: 5.0, bow: 0,    speed: 1.15, phase: 0.18 },
+    { p1: [131.25, -0.88], p2: [140.71, -2.53], lift: 6.2, bow: 0,    speed: 0.92, phase: 0.47 },
+
+    // Gelombang Terbang Antar-Pulau Selatan (Sumatra - Jawa - Sulawesi - Papua)
+    { p1: [98.67, 3.59],   p2: [104.75, -2.99], lift: 4.2, bow: 2.2,  speed: 1.08, phase: 0.24 },
+    { p1: [104.75, -2.99], p2: [106.85, -6.18], lift: 3.0, bow: 1.8,  speed: 1.25, phase: 0.54 },
+    { p1: [106.85, -6.18], p2: [112.75, -7.25], lift: 4.0, bow: 0,    speed: 1.18, phase: 0.77 },
+    { p1: [112.75, -7.25], p2: [119.43, -5.14], lift: 5.2, bow: 0,    speed: 1.04, phase: 0.12 },
+    { p1: [119.43, -5.14], p2: [140.71, -2.53], lift: 8.6, bow: 0,    speed: 0.78, phase: 0.68 },
+
+    // Lengkungan Tinggi Lintas Nusantara (Jawa -> Kalimantan & Jawa -> Papua)
+    { p1: [106.85, -6.18], p2: [116.83, -1.27], lift: 6.4, bow: -1.2, speed: 0.96, phase: 0.40 },
+    { p1: [106.85, -6.18], p2: [140.71, -2.53], lift: 13.2, bow: 0,   speed: 0.66, phase: 0.85 },
+
+    // Koridor Ekspor-Impor Halus (Singapura, Asia Timur, Timur Tengah, Australia)
+    { p1: [106.85, -6.18], p2: [103.85, 1.29],  lift: 3.2, bow: -2.4, speed: 1.20, phase: 0.15 },
+    { p1: [103.85, 1.29],  p2: [114.17, 22.32], lift: 6.0, bow: -4.8, speed: 0.76, phase: 0.48 },
+    { p1: [114.17, 22.32], p2: [139.77, 35.65], lift: 7.4, bow: -3.2, speed: 0.72, phase: 0.79 },
+    { p1: [98.67, 3.59],   p2: [79.85, 6.95],   lift: 8.2, bow: 0,    speed: 0.74, phase: 0.33 },
+    { p1: [79.85, 6.95],   p2: [55.27, 25.20],  lift: 9.4, bow: 2.5,  speed: 0.68, phase: 0.66 },
+    { p1: [119.43, -5.14], p2: [130.84, -12.46], lift: 4.5, bow: 2.8, speed: 0.90, phase: 0.52 },
+  ];
+
+  let heroPrecomputedArcs = null;
+  function getHeroPrecomputedArcs() {
+    if (!heroPrecomputedArcs) {
+      heroPrecomputedArcs = HERO_FLIGHT_ARC_DEFS.map(def => ({
+        ...def,
+        coords: buildSoaringArcCoords(def.p1, def.p2, def.lift, def.bow, 44),
+      }));
+    }
+    return heroPrecomputedArcs;
+  }
+
+  function buildHeroSparksGeoJSON(nowMs) {
+    const arcs = getHeroPrecomputedArcs();
+    const features = [];
+    const trailSteps = [
+      { lag: 0.000, r: 1.95, op: 0.96, halo: true },
+      { lag: 0.022, r: 1.35, op: 0.62, halo: false },
+      { lag: 0.045, r: 1.00, op: 0.38, halo: false },
+      { lag: 0.068, r: 0.72, op: 0.20, halo: false },
+    ];
+    for (let i = 0; i < arcs.length; i++) {
+      const a = arcs[i];
+      const head = ((nowMs * 0.000088 * a.speed) + a.phase) % 1;
+      for (let s = 0; s < trailSteps.length; s++) {
+        const u = head - trailSteps[s].lag;
+        if (u < 0 || u > 1) continue;
+        const edgeFade = Math.min(1, u * 7, (1 - u) * 7);
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: sampleArcAt(a.coords, u) },
+          properties: {
+            r: trailSteps[s].r,
+            op: Number((trailSteps[s].op * edgeFade).toFixed(3)),
+            isHead: trailSteps[s].halo ? 1 : 0,
+            haloOp: Number((0.28 * edgeFade).toFixed(3)),
+          },
+        });
+      }
+    }
     return { type: 'FeatureCollection', features };
+  }
+
+  function attachHeroDelicateLayers(map) {
+    const arcs = getHeroPrecomputedArcs();
+    const arcsGeoJSON = {
+      type: 'FeatureCollection',
+      features: arcs.map(a => ({
+        type: 'Feature',
+        geometry: toSafeGeoJsonLineGeometry(a.coords),
+        properties: {},
+      })),
+    };
+    const nodesGeoJSON = {
+      type: 'FeatureCollection',
+      features: HERO_ARCHIPELAGO_NODES.map(n => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: n.coords },
+        properties: { tier: n.tier },
+      })),
+    };
+
+    map.addSource('meridian-hero-arcs', { type: 'geojson', data: arcsGeoJSON });
+    map.addSource('meridian-hero-nodes', { type: 'geojson', data: nodesGeoJSON });
+    map.addSource('meridian-hero-sparks', { type: 'geojson', data: buildHeroSparksGeoJSON(performance.now()) });
+
+    // Whisper-soft silver-ice atmospheric glow (ZERO neon tube)
+    map.addLayer({
+      id: 'layer-hero-arcs-whisper',
+      type: 'line',
+      source: 'meridian-hero-arcs',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#cbd5e1',
+        'line-width': 2.1,
+        'line-blur': 1.5,
+        'line-opacity': 0.14,
+      },
+    });
+
+    // Ultra-thin curved flight hairline (Pinterest Slide 4 signature thread)
+    map.addLayer({
+      id: 'layer-hero-arcs-thread',
+      type: 'line',
+      source: 'meridian-hero-arcs',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#f8fafc',
+        'line-width': 0.85,
+        'line-opacity': 0.44,
+      },
+    });
+
+    // Subtle soft starlight halo on island nodes
+    map.addLayer({
+      id: 'layer-hero-nodes-halo',
+      type: 'circle',
+      source: 'meridian-hero-nodes',
+      paint: {
+        'circle-radius': ['case', ['==', ['get', 'tier'], 'primary'], 5.2, ['==', ['get', 'tier'], 'hub'], 3.6, 2.4],
+        'circle-color': '#e0f2fe',
+        'circle-blur': 0.85,
+        'circle-opacity': ['case', ['==', ['get', 'tier'], 'primary'], 0.30, ['==', ['get', 'tier'], 'hub'], 0.20, 0.12],
+      },
+    });
+
+    // Crisp tiny pinpoint starlight dots on each island
+    map.addLayer({
+      id: 'layer-hero-nodes-core',
+      type: 'circle',
+      source: 'meridian-hero-nodes',
+      paint: {
+        'circle-radius': ['case', ['==', ['get', 'tier'], 'primary'], 2.0, ['==', ['get', 'tier'], 'hub'], 1.5, 1.05],
+        'circle-color': '#ffffff',
+        'circle-opacity': ['case', ['==', ['get', 'tier'], 'primary'], 0.94, ['==', ['get', 'tier'], 'hub'], 0.78, 0.52],
+      },
+    });
+
+    // Soft tiny halo for gliding light specks
+    map.addLayer({
+      id: 'layer-hero-sparks-halo',
+      type: 'circle',
+      source: 'meridian-hero-sparks',
+      filter: ['==', ['get', 'isHead'], 1],
+      paint: {
+        'circle-radius': 4.8,
+        'circle-color': '#e0f2fe',
+        'circle-blur': 0.85,
+        'circle-opacity': ['get', 'haloOp'],
+      },
+    });
+
+    // Pinpoint gliding light specks flying along the curved island trajectories
+    map.addLayer({
+      id: 'layer-hero-sparks-core',
+      type: 'circle',
+      source: 'meridian-hero-sparks',
+      paint: {
+        'circle-radius': ['get', 'r'],
+        'circle-color': '#ffffff',
+        'circle-opacity': ['get', 'op'],
+      },
+    });
   }
 
   function initHeroGlobe(containerId, locations) {
@@ -1331,18 +1529,18 @@ window.MeridianGlobe = (function () {
     currentLocations = locations || currentLocations;
 
     if (heroMap) {
-      pushDataToMap(heroMap, currentLocations, [], null, false);
-      heroMap.getSource('meridian-routes-traveled')?.setData(buildHeroShowcaseGeoJSON());
       heroMap.resize();
       return;
     }
 
+    const initialZoom = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 0.92 : 1.14;
+
     heroMap = new maplibregl.Map({
       container: containerId,
       style: buildHeroGlobeStyle(),
-      center: [114, 2],
-      zoom: 0.78,
-      minZoom: 0.45,
+      center: [117, -1.2],
+      zoom: initialZoom,
+      minZoom: 0.55,
       maxZoom: 16,
       attributionControl: false,
       canvasContextAttributes: { alpha: true },
@@ -1351,11 +1549,9 @@ window.MeridianGlobe = (function () {
     heroMap.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
 
     heroMap.on('load', () => {
-      attachDataLayers(heroMap, true);
-      pushDataToMap(heroMap, currentLocations, [], null, false);
-      heroMap.getSource('meridian-routes-traveled')?.setData(buildHeroShowcaseGeoJSON());
+      attachHeroDelicateLayers(heroMap);
 
-      // Silent orbital cradle anchored around Indonesia & Asia-Pacific (never wanders to Sahara/Atlantic)
+      // Silent orbital cradle anchored around Indonesia & Asia-Pacific
       let heroSpinning = true;
       let resumeTimer = null;
       const pauseSpin = () => {
@@ -1363,10 +1559,11 @@ window.MeridianGlobe = (function () {
         clearTimeout(resumeTimer);
         resumeTimer = setTimeout(() => {
           if (!heroMap) return;
-          const nowT = performance.now() * 0.00022;
+          const nowT = performance.now() * 0.00016;
+          const z = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 0.92 : 1.14;
           heroMap.easeTo({
-            center: [114 + Math.sin(nowT) * 20, 2 + Math.cos(nowT * 0.72) * 4],
-            zoom: 0.78,
+            center: [117 + Math.sin(nowT) * 14, -1.2 + Math.cos(nowT * 0.72) * 3],
+            zoom: z,
             duration: 1400,
           });
           setTimeout(() => { heroSpinning = true; }, 1420);
@@ -1374,11 +1571,15 @@ window.MeridianGlobe = (function () {
       };
       ['mousedown', 'touchstart', 'wheel'].forEach(evt => heroMap.on(evt, pauseSpin));
       function spinHero(now) {
-        if (heroMap && heroSpinning && !document.getElementById('page-home')?.classList.contains('hidden')) {
-          const t = (now || performance.now()) * 0.00022;
-          const targetLng = 114 + Math.sin(t) * 20;
-          const targetLat = 2 + Math.cos(t * 0.72) * 4;
-          heroMap.setCenter([targetLng, targetLat]);
+        const ts = now || performance.now();
+        if (heroMap && !document.getElementById('page-home')?.classList.contains('hidden')) {
+          if (heroSpinning) {
+            const t = ts * 0.00016;
+            const targetLng = 117 + Math.sin(t) * 14;
+            const targetLat = -1.2 + Math.cos(t * 0.72) * 3;
+            heroMap.setCenter([targetLng, targetLat]);
+          }
+          heroMap.getSource('meridian-hero-sparks')?.setData(buildHeroSparksGeoJSON(ts));
         }
         requestAnimationFrame(spinHero);
       }
@@ -1465,7 +1666,6 @@ window.MeridianGlobe = (function () {
     currentLocations = locations || currentLocations;
     currentShipments = shipments || [];
     activeShipment = focused || null;
-    if (heroMap) pushDataToMap(heroMap, currentLocations, [], null, false);
     if (inlineMap) {
       inlineMap.setPadding(getInlineGlobePadding(Boolean(activeShipment)));
       pushDataToMap(inlineMap, currentLocations, currentShipments, activeShipment, true);
