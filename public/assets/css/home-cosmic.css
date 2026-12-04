@@ -738,8 +738,8 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 530px;
-  height: 530px;
+  width: 450px;
+  height: 450px;
   z-index: 2;
   display: flex;
   align-items: center;
@@ -765,7 +765,7 @@
 .hero-mm-globe-cradle::before {
   content: '';
   position: absolute;
-  inset: 34px;
+  inset: 26px;
   border-radius: 50%;
   border: 2px solid rgba(147, 214, 255, 0.85);
   box-shadow:
