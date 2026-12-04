@@ -738,8 +738,8 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 450px;
-  height: 450px;
+  width: 500px;
+  height: 500px;
   z-index: 2;
   display: flex;
   align-items: center;
@@ -751,48 +751,27 @@
   z-index: 2;
   width: 100%;
   height: 100%;
-  border-radius: 0;
-  overflow: visible;
+  border-radius: 50%;
+  overflow: hidden;
   background: transparent !important;
-  box-shadow: none;
-  -webkit-mask-image: linear-gradient(180deg, #000000 0%, #000000 76%, rgba(0, 0, 0, 0.42) 91%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000000 0%, #000000 76%, rgba(0, 0, 0, 0.42) 91%, transparent 100%);
+  box-shadow: inset 0 0 28px rgba(56, 189, 248, 0.42), 0 0 36px rgba(14, 165, 233, 0.28);
 }
 #page-home .hero-mm-globe-cradle #hero-globe-map canvas {
   filter: saturate(0.84) brightness(0.95) contrast(1.04);
 }
-/* Brighter luminous halo ring around the globe */
-.hero-mm-globe-cradle::before {
-  content: '';
-  position: absolute;
-  inset: 30px;
-  border-radius: 50%;
-  border: 3px solid rgba(147, 214, 255, 0.85);
-  box-shadow:
-    0 0 18px rgba(96, 190, 255, 0.70),
-    0 0 46px rgba(56, 160, 255, 0.45),
-    inset 0 0 26px rgba(96, 190, 255, 0.40);
-  pointer-events: none;
-  z-index: 1;
-  animation: heroHaloBreath 6s ease-in-out infinite alternate;
-}
-@keyframes heroHaloBreath {
-  0%   { opacity: 0.82; }
-  100% { opacity: 1; }
-}
-/* Two thicker orbit rings circling the globe */
+/* Original orbit rings (restored exactly) */
 .hero-mm-orbit { position: absolute; border-radius: 50%; pointer-events: none; z-index: 3; }
 .hero-mm-orbit.orbit-outer {
-  inset: 2px;
-  border: 3px solid transparent;
-  border-top-color: rgba(165, 220, 255, 0.90);
-  border-right-color: rgba(96, 190, 255, 0.45);
-  box-shadow: 0 0 22px rgba(96, 190, 255, 0.30);
+  inset: -18px;
+  border: 1.5px solid transparent;
+  border-top-color: rgba(125, 211, 252, 0.62);
+  border-right-color: rgba(56, 189, 248, 0.25);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.22);
   animation: heroOrbitSpinCw 26s linear infinite;
 }
 .hero-mm-orbit.orbit-inner {
-  inset: 14px;
-  border: 2px dashed rgba(200, 235, 255, 0.55);
+  inset: -7px;
+  border: 1px dashed rgba(186, 230, 253, 0.34);
   animation: heroOrbitSpinCcw 38s linear infinite;
 }
 @keyframes heroOrbitSpinCw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
