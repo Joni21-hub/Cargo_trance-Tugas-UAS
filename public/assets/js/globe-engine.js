@@ -1311,9 +1311,9 @@ window.MeridianGlobe = (function () {
     heroMap = new maplibregl.Map({
       container: containerId,
       style: buildHeroGlobeStyle(),
-      center: [92, 10],
-      zoom: 1.55,
-      minZoom: 1.1,
+      center: [108, 4],
+      zoom: 0.62,
+      minZoom: 0.45,
       maxZoom: 16,
       attributionControl: false,
       canvasContextAttributes: { alpha: true },

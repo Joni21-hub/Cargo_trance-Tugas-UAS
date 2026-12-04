@@ -883,9 +883,11 @@
   align-items: center;
 }
 .arena-mini-globe-wrap {
-  width: 280px;
-  height: 280px;
-  margin-bottom: 12px;
+  width: 310px;
+  height: 310px;
+  border-radius: 50%;
+  overflow: hidden;
+  margin-bottom: 10px;
   position: relative;
 }
 #page-home .arena-mini-globe-wrap #hero-globe-map {
