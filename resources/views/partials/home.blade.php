@@ -5,7 +5,7 @@
       <div class="pub-nav-brand">
         @include('partials.brand-logo')
         <span class="brand-divider"></span>
-        <span class="brand-sub">Transport, Export-Import &amp; Escrow 2%</span>
+        <span class="brand-sub">Ekspor-Impor &amp; Escrow 2%</span>
       </div>
 
       <nav class="pub-nav-links">

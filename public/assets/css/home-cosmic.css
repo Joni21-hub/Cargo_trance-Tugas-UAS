@@ -160,9 +160,9 @@
   justify-content: space-between;
   gap: 20px;
 }
-#page-home .pub-nav-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-#page-home .pub-nav-actions { display: flex; align-items: center; gap: 10px; }
-#page-home .pub-nav-links { display: flex; align-items: center; gap: 24px; }
+#page-home .pub-nav-brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+#page-home .pub-nav-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+#page-home .pub-nav-links { display: flex; align-items: center; gap: 6px; min-width: 0; }
 #page-home .pub-nav-link {
   font-size: 13px;
   font-weight: 500;
@@ -651,14 +651,14 @@
   bottom: 12px;
   left: -380px;
   width: 245px;
-  opacity: 0.46;
+  opacity: 0.72;
   animation: arenaTruckCruise 18s linear infinite;
-  filter: drop-shadow(0 8px 18px rgba(37, 99, 235, 0.35));
+  filter: drop-shadow(0 8px 18px rgba(37, 99, 235, 0.42));
 }
 .arena-truck-rig.is-auth {
-  bottom: 15px;
+  bottom: 16px;
   width: 265px;
-  opacity: 0.56;
+  opacity: 0.78;
   animation-duration: 15s;
 }
 .arena-truck-svg {
@@ -1077,6 +1077,11 @@
 #page-home .maplibregl-ctrl-attrib { display: none; }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 1220px) {
+  #page-home .brand-sub,
+  #page-home .brand-divider { display: none; }
+}
+
 @media (max-width: 1119px) {
   #page-home .roles-showcase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #page-home .security-features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1119,7 +1124,20 @@
   #page-home .security-features-grid,
   .arena-services-2x2 { grid-template-columns: 1fr; }
   .arena-cargo99-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .arena-big-map-canvas-wrap { min-height: 245px; }
+  .arena-big-map-canvas-wrap {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  #arena-big-map-canvas {
+    height: 210px;
+  }
+  .arena-map-overlay-hud {
+    position: static;
+    padding: 10px;
+    border-top: 1px solid rgba(74, 144, 226, 0.22);
+    background: rgba(5, 13, 28, 0.88);
+  }
   .arena-connector-panel,
   .arena-cargo99-panel,
   .arena-network-card { padding: 20px 16px; }

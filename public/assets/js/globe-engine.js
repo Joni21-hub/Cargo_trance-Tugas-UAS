@@ -1359,17 +1359,17 @@ window.MeridianGlobe = (function () {
   }
 
   const ARENA_MAP_NODES = [
-    { id: 'BLW', label: 'Belawan', x: 0.44, y: 0.56, group: 'europe', id5: true },
-    { id: 'TPR', label: 'Tj. Priok', x: 0.48, y: 0.67, group: 'us', id5: true },
-    { id: 'PNK', label: 'Pontianak', x: 0.50, y: 0.58, group: 'asia', id5: true },
-    { id: 'MAK', label: 'Makassar', x: 0.55, y: 0.65, group: 'asia', id5: true },
-    { id: 'DJJ', label: 'Jayapura', x: 0.63, y: 0.64, group: 'us', id5: true },
-    { id: 'SIN', label: 'Singapura', x: 0.46, y: 0.55, group: 'europe' },
-    { id: 'DXB', label: 'Dubai / Suez', x: 0.28, y: 0.40, group: 'europe' },
-    { id: 'RTM', label: 'Rotterdam', x: 0.14, y: 0.24, group: 'europe' },
-    { id: 'TYO', label: 'Tokyo', x: 0.68, y: 0.34, group: 'asia' },
-    { id: 'LAX', label: 'Los Angeles', x: 0.87, y: 0.38, group: 'us' },
-    { id: 'JFK', label: 'New York', x: 0.94, y: 0.30, group: 'us' },
+    { id: 'BLW', label: 'Belawan', x: 0.405, y: 0.51, group: 'europe', id5: true },
+    { id: 'TPR', label: 'Tj. Priok', x: 0.465, y: 0.62, group: 'us', id5: true },
+    { id: 'PNK', label: 'Pontianak', x: 0.505, y: 0.53, group: 'asia', id5: true },
+    { id: 'MAK', label: 'Makassar', x: 0.56, y: 0.60, group: 'asia', id5: true },
+    { id: 'DJJ', label: 'Jayapura', x: 0.65, y: 0.58, group: 'us', id5: true },
+    { id: 'SIN', label: 'Singapura', x: 0.455, y: 0.46, group: 'europe' },
+    { id: 'DXB', label: 'Dubai / Suez', x: 0.28, y: 0.36, group: 'europe' },
+    { id: 'RTM', label: 'Rotterdam', x: 0.14, y: 0.21, group: 'europe' },
+    { id: 'TYO', label: 'Tokyo', x: 0.69, y: 0.29, group: 'asia' },
+    { id: 'LAX', label: 'Los Angeles', x: 0.86, y: 0.34, group: 'us' },
+    { id: 'JFK', label: 'New York', x: 0.94, y: 0.26, group: 'us' },
   ];
 
   const ARENA_CORRIDORS = [
