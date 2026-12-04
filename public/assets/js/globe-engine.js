@@ -1276,6 +1276,25 @@ window.MeridianGlobe = (function () {
     return base;
   }
 
+  function buildHeroShowcaseGeoJSON() {
+    const corridors = [
+      { o: [98.67, 3.78], m: [[103.85, 1.29], [79.84, 6.95], [32.3, 31.26], [-5.4, 36.1]], d: [4.48, 51.92], color: '#38bdf8', glow: '#00e5ff' },
+      { o: [106.88, -6.10], m: [[103.99, 1.36], [121.47, 31.23], [140.39, 35.77]], d: [-118.24, 33.74], color: '#60a5fa', glow: '#3b82f6' },
+      { o: [119.40, -5.12], m: [[114.17, 22.32]], d: [139.77, 35.63], color: '#a78bfa', glow: '#8b5cf6' },
+      { o: [98.67, 3.78], m: [[106.88, -6.10], [119.40, -5.12]], d: [140.72, -2.54], color: '#34d399', glow: '#10b981' },
+    ];
+    const features = corridors.map((c, idx) => {
+      const raw = [c.o, ...c.m, c.d];
+      const smooth = smoothRouteSpline(raw, 8);
+      return {
+        type: 'Feature',
+        geometry: toSafeGeoJsonLineGeometry(smooth),
+        properties: { shipment_id: 900 + idx, color: c.color, glowColor: c.glow, coreColor: '#e0f2fe' },
+      };
+    });
+    return { type: 'FeatureCollection', features };
+  }
+
   function initHeroGlobe(containerId, locations) {
     initStarfield('cosmic-starfield');
     const el = document.getElementById(containerId);
@@ -1284,6 +1303,7 @@ window.MeridianGlobe = (function () {
 
     if (heroMap) {
       pushDataToMap(heroMap, currentLocations, [], null, false);
+      heroMap.getSource('meridian-routes-traveled')?.setData(buildHeroShowcaseGeoJSON());
       heroMap.resize();
       return;
     }
@@ -1291,7 +1311,7 @@ window.MeridianGlobe = (function () {
     heroMap = new maplibregl.Map({
       container: containerId,
       style: buildHeroGlobeStyle(),
-      center: [72, 16],
+      center: [92, 10],
       zoom: 1.55,
       minZoom: 1.1,
       maxZoom: 16,
@@ -1304,19 +1324,248 @@ window.MeridianGlobe = (function () {
     heroMap.on('load', () => {
       attachDataLayers(heroMap, true);
       pushDataToMap(heroMap, currentLocations, [], null, false);
+      heroMap.getSource('meridian-routes-traveled')?.setData(buildHeroShowcaseGeoJSON());
 
-      // Gentle orbital rotation until the user grabs the planet
+      // Gentle continuous orbital rotation; resumes 4s after user releases pointer
       let heroSpinning = true;
-      ['mousedown', 'touchstart', 'wheel'].forEach(evt => heroMap.on(evt, () => { heroSpinning = false; }));
+      let resumeTimer = null;
+      const pauseSpin = () => {
+        heroSpinning = false;
+        clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(() => { heroSpinning = true; }, 4200);
+      };
+      ['mousedown', 'touchstart', 'wheel'].forEach(evt => heroMap.on(evt, pauseSpin));
       function spinHero() {
         if (heroMap && heroSpinning && !document.getElementById('page-home')?.classList.contains('hidden')) {
           const c = heroMap.getCenter();
-          heroMap.setCenter([c.lng + 0.08, c.lat]);
+          heroMap.setCenter([c.lng + 0.11, c.lat]);
         }
         requestAnimationFrame(spinHero);
       }
       requestAnimationFrame(spinHero);
     });
+  }
+
+  /* ------------------------------------------------------------------------
+     ARENA ANIMATED RADAR CORRIDOR MAP CANVAS (HOME BIG MAP + AUTH RADAR)
+     ------------------------------------------------------------------------ */
+  let arenaCorridorFocus = 'all';
+  const arenaCanvasRegistry = new Map();
+
+  function setArenaCorridorFocus(group, btnEl) {
+    arenaCorridorFocus = ['all', 'europe', 'us', 'asia'].includes(group) ? group : 'all';
+    document.querySelectorAll('.arena-corridor-btn').forEach(b => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+  }
+
+  const ARENA_MAP_NODES = [
+    { id: 'BLW', label: 'Belawan', x: 0.44, y: 0.56, group: 'europe', id5: true },
+    { id: 'TPR', label: 'Tj. Priok', x: 0.48, y: 0.67, group: 'us', id5: true },
+    { id: 'PNK', label: 'Pontianak', x: 0.50, y: 0.58, group: 'asia', id5: true },
+    { id: 'MAK', label: 'Makassar', x: 0.55, y: 0.65, group: 'asia', id5: true },
+    { id: 'DJJ', label: 'Jayapura', x: 0.63, y: 0.64, group: 'us', id5: true },
+    { id: 'SIN', label: 'Singapura', x: 0.46, y: 0.55, group: 'europe' },
+    { id: 'DXB', label: 'Dubai / Suez', x: 0.28, y: 0.40, group: 'europe' },
+    { id: 'RTM', label: 'Rotterdam', x: 0.14, y: 0.24, group: 'europe' },
+    { id: 'TYO', label: 'Tokyo', x: 0.68, y: 0.34, group: 'asia' },
+    { id: 'LAX', label: 'Los Angeles', x: 0.87, y: 0.38, group: 'us' },
+    { id: 'JFK', label: 'New York', x: 0.94, y: 0.30, group: 'us' },
+  ];
+
+  const ARENA_CORRIDORS = [
+    { from: 'BLW', to: 'SIN', curve: -0.05, group: 'europe', speed: 0.42, mode: 'SEA' },
+    { from: 'SIN', to: 'DXB', curve: -0.10, group: 'europe', speed: 0.26, mode: 'SEA' },
+    { from: 'DXB', to: 'RTM', curve: -0.09, group: 'europe', speed: 0.28, mode: 'AIR' },
+    { from: 'TPR', to: 'SIN', curve: -0.04, group: 'us', speed: 0.48, mode: 'LAND' },
+    { from: 'SIN', to: 'TYO', curve: -0.11, group: 'asia', speed: 0.30, mode: 'AIR' },
+    { from: 'TYO', to: 'LAX', curve: -0.13, group: 'us', speed: 0.24, mode: 'SEA' },
+    { from: 'LAX', to: 'JFK', curve: -0.07, group: 'us', speed: 0.36, mode: 'AIR' },
+    { from: 'PNK', to: 'MAK', curve: -0.05, group: 'asia', speed: 0.46, mode: 'SEA' },
+    { from: 'MAK', to: 'TYO', curve: -0.12, group: 'asia', speed: 0.27, mode: 'AIR' },
+    { from: 'MAK', to: 'DJJ', curve: -0.06, group: 'us', speed: 0.44, mode: 'SEA' },
+  ];
+
+  const ARENA_WORLD_DOTS = [
+    // Europe & Mediterranean
+    [0.09,0.23],[0.12,0.21],[0.14,0.24],[0.17,0.22],[0.19,0.26],[0.16,0.29],[0.11,0.31],[0.22,0.24],[0.25,0.28],
+    // Middle East & South Asia
+    [0.26,0.39],[0.28,0.41],[0.31,0.43],[0.35,0.42],[0.38,0.44],[0.41,0.46],[0.43,0.49],
+    // East Asia & Japan
+    [0.50,0.34],[0.54,0.33],[0.58,0.36],[0.62,0.34],[0.66,0.35],[0.68,0.33],[0.57,0.41],[0.61,0.42],
+    // Nusantara 5 Islands
+    [0.42,0.54],[0.44,0.57],[0.45,0.61],[0.47,0.66],[0.49,0.67],[0.52,0.67],
+    [0.49,0.56],[0.51,0.58],[0.53,0.57],[0.55,0.62],[0.56,0.66],[0.61,0.63],[0.64,0.65],[0.66,0.66],
+    // Australia subtle silhouette
+    [0.56,0.77],[0.60,0.79],[0.64,0.78],[0.67,0.82],[0.62,0.84],
+    // Americas East & West
+    [0.83,0.32],[0.86,0.35],[0.87,0.39],[0.90,0.34],[0.93,0.31],[0.95,0.33],[0.91,0.42],[0.88,0.45],
+    [0.88,0.62],[0.91,0.68],[0.94,0.73],
+  ];
+
+  function quadBezierPt(p0, cp, p1, t) {
+    const omt = 1 - t;
+    return [
+      omt * omt * p0[0] + 2 * omt * t * cp[0] + t * t * p1[0],
+      omt * omt * p0[1] + 2 * omt * t * cp[1] + t * t * p1[1],
+    ];
+  }
+
+  function initArenaRouteCanvas(canvasId, compact = false) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    if (arenaCanvasRegistry.has(canvasId)) {
+      arenaCanvasRegistry.get(canvasId).syncSize();
+      return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const nodeLookup = Object.fromEntries(ARENA_MAP_NODES.map(n => [n.id, n]));
+    let width = 600;
+    let height = 300;
+
+    function syncSize() {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    syncSize();
+    window.addEventListener('resize', syncSize);
+
+    const startTime = performance.now();
+
+    function drawFrame(now) {
+      const pageEl = document.getElementById(compact ? 'page-auth' : 'page-home');
+      const isVisible = pageEl && !pageEl.classList.contains('hidden');
+
+      if (isVisible) {
+        if (canvas.getBoundingClientRect().width !== width) syncSize();
+        const elapsed = (now - startTime) * 0.001;
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. Slow moving radar grid (gives "peta seakan bergerak" horizon)
+        const driftX = (elapsed * 10) % 42;
+        const driftY = Math.sin(elapsed * 0.4) * 3;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.075)';
+        ctx.lineWidth = 1;
+        for (let gx = -42 + driftX; gx < width + 42; gx += 42) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, height);
+          ctx.stroke();
+        }
+        for (let gy = 24; gy < height; gy += 38) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy + driftY * 0.35);
+          ctx.lineTo(width, gy + driftY * 0.35);
+          ctx.stroke();
+        }
+
+        // Subtle sweeping vertical radar beam across the map
+        const scanX = ((elapsed * 55) % (width + 180)) - 90;
+        const scanGrad = ctx.createLinearGradient(scanX - 70, 0, scanX + 70, 0);
+        scanGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        scanGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.08)');
+        scanGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = scanGrad;
+        ctx.fillRect(scanX - 70, 0, 140, height);
+
+        // 2. Illuminated stylized landmass & archipelago glow dots
+        const driftOffset = Math.sin(elapsed * 0.45) * 4;
+        ARENA_WORLD_DOTS.forEach(([nx, ny], idx) => {
+          const x = nx * width + driftOffset;
+          const y = ny * height;
+          const pulse = 0.35 + 0.25 * Math.sin(elapsed * 1.8 + idx);
+          ctx.fillStyle = `rgba(96, 165, 250, ${pulse.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(x, y, compact ? 2.1 : 2.9, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 3. Curved glowing trade corridors + gliding packets/vehicles
+        ARENA_CORRIDORS.forEach((arc, idx) => {
+          const a = nodeLookup[arc.from];
+          const b = nodeLookup[arc.to];
+          if (!a || !b) return;
+          const active = compact || arenaCorridorFocus === 'all' || arenaCorridorFocus === arc.group;
+          const p0 = [a.x * width + driftOffset, a.y * height];
+          const p1 = [b.x * width + driftOffset, b.y * height];
+          const cp = [(p0[0] + p1[0]) / 2, ((p0[1] + p1[1]) / 2) + arc.curve * height * 1.6];
+
+          ctx.strokeStyle = active
+            ? (arc.mode === 'AIR' ? 'rgba(167, 139, 250, 0.56)' : 'rgba(56, 189, 248, 0.62)')
+            : 'rgba(148, 163, 184, 0.14)';
+          ctx.lineWidth = active ? (compact ? 1.5 : 2.1) : 1;
+          ctx.setLineDash(arc.mode === 'LAND' ? [4, 4] : []);
+          ctx.beginPath();
+          ctx.moveTo(p0[0], p0[1]);
+          ctx.quadraticCurveTo(cp[0], cp[1], p1[0], p1[1]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (active) {
+            const t = (elapsed * arc.speed + idx * 0.23) % 1;
+            const head = quadBezierPt(p0, cp, p1, t);
+            const tail = quadBezierPt(p0, cp, p1, Math.max(0, t - 0.08));
+
+            const trailGrad = ctx.createLinearGradient(tail[0], tail[1], head[0], head[1]);
+            trailGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+            trailGrad.addColorStop(1, '#ffffff');
+            ctx.strokeStyle = trailGrad;
+            ctx.lineWidth = compact ? 2 : 2.8;
+            ctx.beginPath();
+            ctx.moveTo(tail[0], tail[1]);
+            ctx.lineTo(head[0], head[1]);
+            ctx.stroke();
+
+            ctx.fillStyle = arc.mode === 'AIR' ? '#ddd6fe' : '#e0f2fe';
+            ctx.shadowColor = arc.mode === 'AIR' ? '#a78bfa' : '#38bdf8';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(head[0], head[1], compact ? 2.4 : 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        });
+
+        // 4. Twinkling port/hub beacon nodes & labels
+        ARENA_MAP_NODES.forEach((n, idx) => {
+          const x = n.x * width + driftOffset;
+          const y = n.y * height;
+          const active = compact || arenaCorridorFocus === 'all' || arenaCorridorFocus === n.group || n.id5;
+          const ringR = 5 + Math.sin(elapsed * 2.5 + idx) * 2;
+
+          if (active) {
+            ctx.strokeStyle = n.id5 ? 'rgba(52, 211, 153, 0.42)' : 'rgba(56, 189, 248, 0.42)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(x, y, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = n.id5 ? '#34d399' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(x, y, compact ? 2.2 : 3.0, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (!compact && (n.id5 || ['RTM', 'LAX', 'TYO', 'SIN', 'JFK'].includes(n.id))) {
+            ctx.font = '600 9.5px "JetBrains Mono", monospace';
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+            ctx.fillText(n.id, x + 6, y - 5);
+          }
+        });
+      }
+      requestAnimationFrame(drawFrame);
+    }
+
+    arenaCanvasRegistry.set(canvasId, { syncSize });
+    requestAnimationFrame(drawFrame);
   }
 
   function getInlineGlobePadding(hasFocused) {
@@ -1513,6 +1762,8 @@ window.MeridianGlobe = (function () {
 
   return {
     initHeroGlobe,
+    initArenaRouteCanvas,
+    setArenaCorridorFocus,
     initInlineGlobe,
     initStarfield,
     initWorkspaceGlobe,

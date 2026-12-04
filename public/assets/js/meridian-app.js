@@ -873,7 +873,10 @@ window.MeridianApp = (function () {
 
     if (page === 'home') {
       renderHomeSummary();
-      setTimeout(() => window.MeridianGlobe.initHeroGlobe('hero-globe-map', state.locations), 50);
+      setTimeout(() => {
+        window.MeridianGlobe.initHeroGlobe('hero-globe-map', state.locations);
+        window.MeridianGlobe.initArenaRouteCanvas?.('arena-big-map-canvas', false);
+      }, 50);
     } else if (isAuthPage) {
       if (page === 'forgot-password') switchAuthTab('forgot', opts);
       else if (page === 'reset-password') switchAuthTab('reset', opts);
@@ -881,6 +884,9 @@ window.MeridianApp = (function () {
       if (window.MeridianGlobe?.initStarfield) {
         window.MeridianGlobe.initStarfield('cosmic-starfield');
       }
+      setTimeout(() => {
+        window.MeridianGlobe.initArenaRouteCanvas?.('arena-auth-map-canvas', true);
+      }, 40);
     } else if (isWorkspace) {
       if (page === 'track' && opts.trackingNumber) {
         await performPublicTrackLookup(opts.trackingNumber);

@@ -1,6 +1,17 @@
 <div id="page-auth" class="hidden">
+  <!-- LATAR ANIMASI LOGISTIK BERGERAK HALAMAN MASUK / DAFTAR -->
+  <div class="arena-auth-motion-bg" aria-hidden="true">
+    <div class="arena-auth-grid"></div>
+    <div class="arena-highway-bed is-auth">
+      <div class="arena-highway-lines"></div>
+    </div>
+    <div class="arena-truck-rig is-auth">
+      @include('partials.arena-truck', ['uid' => 'auth'])
+    </div>
+  </div>
+
   <div class="auth-shell auth-glass-shell glass-surface">
-    <!-- KIRI: FORM MASUK & DAFTAR AKUN (COSMIC GLASS INTERFACE) -->
+    <!-- KIRI: FORM MASUK & DAFTAR AKUN (ARENA STEEL-BLUE GLASS INTERFACE) -->
     <div class="auth-left">
       <div class="auth-top-row">
         @include('partials.brand-logo')
@@ -238,19 +249,30 @@
       </form>
     </div>
 
-    <!-- KANAN: RINGKASAN KEAMANAN & PROFIL VERIFIKASI (OBSERVATORIUM EKSPOR) -->
+    <!-- KANAN: RINGKASAN KEAMANAN, PETA RUTE MINI BERGERAK & HORIZON TRUK ARENA -->
     <div class="auth-right">
-      <div class="hero-eyebrow" style="margin-bottom:0;align-self:flex-start;">
-        <span class="hero-eyebrow-dot"></span>
-        <span>PLATFORM EKSPOR, IMPOR &amp; REKENING JAMINAN</span>
+      <div class="arena-auth-top-strip">
+        <div class="hero-eyebrow" style="margin-bottom:0;">
+          <span class="hero-eyebrow-dot"></span>
+          <span>TRANSPORT &amp; ESCROW HUB</span>
+        </div>
+        <span class="tag-mono tag-mode-sea">Live Corridor</span>
       </div>
 
-      <div style="margin:auto 0;">
+      <!-- Mini Animated Route Radar (Sinkron dengan Peta Besar Beranda) -->
+      <div class="arena-auth-map-box">
+        <canvas id="arena-auth-map-canvas"></canvas>
+        <div class="arena-auth-map-label">
+          <span>5 PULAU &rarr; SINGAPURA &rarr; EROPA &middot; ASIA &middot; AS</span>
+        </div>
+      </div>
+
+      <div>
         <h2 class="auth-right-title">
-          Solusi ekspor &amp; impor lintas negara yang jelas, cepat, dan terverifikasi.
+          Solusi <span class="arena-blue-lead">ekspor &amp; impor</span> lintas negara yang jelas, cepat, dan terverifikasi.
         </h2>
         <p class="auth-right-desc">
-          Apapun jenis komoditasnya, identitas pengirim dan pembeli diverifikasi oleh Administrator. Barang diperiksa fisiknya oleh petugas cabang sebelum diberangkatkan via kapal laut atau pesawat kargo mitra.
+          Identitas pengirim dan pembeli diverifikasi Administrator. Petugas cabang memeriksa fisik barang sebelum berangkat via truk, kapal laut, atau pesawat kargo mitra.
         </p>
 
         <div class="auth-feature-list">
@@ -260,11 +282,11 @@
           </div>
           <div class="auth-feature-item">
             <strong>2. Cek Fisik di 5 Pulau &amp; Hub Global</strong>
-            <span>Sumatra (Belawan/Kualanamu), Jawa (Priok/Soetta), Kalimantan (Pontianak/Supadio), Sulawesi (Makassar/Hasanuddin), Papua (Jayapura/Sentani) &amp; mitra internasional.</span>
+            <span>Sumatra (Belawan/Kualanamu), Jawa (Priok/Soetta), Kalimantan (Pontianak/Supadio), Sulawesi (Makassar/Hasanuddin), Papua (Jayapura/Sentani).</span>
           </div>
           <div class="auth-feature-item">
             <strong>3. Dokumen Digital &amp; Bantuan Admin</strong>
-            <span>Dukungan dokumen pengambilan digital (e-B/L / AWB) dan tombol Bantuan Admin setiap saat.</span>
+            <span>Dukungan Telex Release e-B/L / Air Waybill digital dan layanan Bantuan Admin setiap saat.</span>
           </div>
         </div>
       </div>
