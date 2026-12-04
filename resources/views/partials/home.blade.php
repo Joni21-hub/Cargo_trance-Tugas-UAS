@@ -33,59 +33,73 @@
   </header>
 
   <div class="arena-slides-stack">
-    <!-- SLIDE 1: HERO COVER (BLUE SEMI-TRUCK HIGHWAY + SILENT MOTION) -->
-    <section class="arena-slide arena-slide-hero" id="beranda-lacak">
-      <div class="arena-slide-bg is-glide" style="background-image:url('/assets/images/arena/slide-1-hero-truck.jpg');"></div>
-      <div class="arena-slide-veil veil-hero"></div>
-      <div class="arena-headlight-breath" aria-hidden="true"></div>
+    <!-- SLIDE 1: MULTIMODAL HERO STAGE (PESAWAT + KAPAL + TRUK + BOLA BUMI 3D TENGAH + TABLET KACA LACAK RESI) -->
+    <section class="arena-slide arena-slide-hero-mm" id="beranda-lacak">
+      <div class="hero-mm-bg" style="background-image:url('/assets/images/arena/hero-multimodal-stage.jpg');"></div>
+      <div class="hero-mm-veil"></div>
 
-      <div class="arena-slide-inner hero-inner">
-        <div class="arena-slide-top-rule">
-          <span>MERIDIAN GLOBAL &middot; EKSPOR, IMPOR &amp; ESCROW 2%</span>
-          <span class="hide-xs">5 PULAU NUSANTARA &mdash; HUB DUNIA</span>
+      <!-- Cincin Cahaya Orbit & Lencana Hologram Mengambang Senyap -->
+      <div class="hero-mm-hud-layer" aria-hidden="true">
+        <span class="hero-mm-pin pin-left">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </span>
+        <span class="hero-mm-badge badge-shield">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <small>Escrow 2%</small>
+        </span>
+        <span class="hero-mm-pin pin-right">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </span>
+      </div>
+
+      <!-- Panggung Tengah: Bola Bumi 3D Interaktif Asli + Cincin Cahaya Berputar -->
+      <div class="hero-mm-globe-cradle">
+        <div class="hero-mm-orbit orbit-outer" aria-hidden="true"></div>
+        <div class="hero-mm-orbit orbit-inner" aria-hidden="true"></div>
+        <div class="hero-mm-sunburst" aria-hidden="true"></div>
+        <div id="hero-globe-map"></div>
+      </div>
+
+      <!-- Konten Atas (Judul Terpusat) & Bawah (Tablet Kaca Sistem Lacak Resi) -->
+      <div class="hero-mm-content">
+        <div class="hero-mm-top">
+          <h1 class="hero-mm-brand-title"><span class="arena-blue-lead">M</span>ERIDIAN</h1>
+          <p class="hero-mm-brand-sub">SOLUSI PIHAK KETIGA EKSPOR, IMPOR &amp; REKENING JAMINAN 2%</p>
         </div>
 
-        <div class="arena-hero-main">
-          <div class="arena-hero-col">
-            <h1 class="arena-display-title">
-              <span class="arena-blue-lead">M</span>eridian<br>
-              <span class="arena-display-sub">Ekspor &amp; Impor Tanpa Ribet.</span>
-            </h1>
-            <p class="arena-lead-short">
-              Pihak ketiga netral dengan cek fisik 5 pulau, rute 3D multimoda, dan Rekening Jaminan transparan 2%.
-            </p>
-
-            <!-- LACAK RESI INSTAN -->
-            <div class="hero-track-card arena-clean-track">
-              <form class="hero-track-form" onsubmit="MeridianApp.handlePublicTrackSubmit(event)">
-                <div class="hero-track-input-wrap">
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <circle cx="9" cy="9" r="6"/>
-                    <path d="M13.6 13.6L17.5 17.5" stroke-linecap="round"/>
-                  </svg>
-                  <input
-                    type="text"
-                    id="home-track-input"
-                    class="hero-track-input"
-                    placeholder="Lacak No. Resi atau Kontainer ISO 6346..."
-                    autocomplete="off"
-                  >
-                </div>
-                <button type="submit" class="btn btn-accent">Lacak</button>
-              </form>
+        <!-- FLOATING INTERACTIVE GLASS COMMAND TABLET -->
+        <div class="hero-mm-tablet-bezel">
+          <span class="tablet-cam-dot" aria-hidden="true"></span>
+          <div class="hero-mm-tablet-screen">
+            <div class="tablet-os-bar">
+              <span class="tablet-os-status"><i class="hero-eyebrow-dot"></i> MERIDIAN CONTROL SYSTEM &middot; LIVE 3D</span>
+              <a class="tablet-os-link" onclick="MeridianApp.navigate('register', '/register')">Daftar Buyer / Shipper &rarr;</a>
             </div>
 
-            <div class="arena-mini-stats">
-              <div><strong id="home-stat-ports">17</strong><span>Pelabuhan &amp; Bandara</span></div>
-              <div><strong id="home-stat-carriers">11</strong><span>Armada Mitra</span></div>
-              <div><strong id="home-stat-coffee">11</strong><span>Komoditas Aktif</span></div>
-              <div><strong id="home-stat-shipments">0</strong><span>Kargo Berjalan</span></div>
+            <form class="hero-track-form tablet-track-form" onsubmit="MeridianApp.handlePublicTrackSubmit(event)">
+              <div class="hero-track-input-wrap">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6"/>
+                  <path d="M13.6 13.6L17.5 17.5" stroke-linecap="round"/>
+                </svg>
+                <input
+                  type="text"
+                  id="home-track-input"
+                  class="hero-track-input"
+                  placeholder="Lacak No. Resi atau Kontainer ISO 6346 (cth: CTG-20261101-0001)..."
+                  autocomplete="off"
+                >
+              </div>
+              <button type="submit" class="btn btn-accent">Lacak Kargo</button>
+            </form>
+
+            <div class="tablet-telemetry-grid">
+              <div class="tablet-stat-chip"><strong id="home-stat-ports">17</strong><span>Hub Pelabuhan</span></div>
+              <div class="tablet-stat-chip"><strong id="home-stat-carriers">11</strong><span>Armada Mitra</span></div>
+              <div class="tablet-stat-chip"><strong id="home-stat-coffee">11</strong><span>Komoditas 5 Pulau</span></div>
+              <div class="tablet-stat-chip"><strong id="home-stat-shipments">0</strong><span>Kargo Aktif</span></div>
             </div>
           </div>
-        </div>
-
-        <div class="arena-slide-bottom-rule">
-          <span>Kargo Anda &mdash; Tanggung Jawab Kami</span>
         </div>
       </div>
     </section>
@@ -165,10 +179,10 @@
       </div>
     </section>
 
-    <!-- SLIDE 4: JANGKAUAN & LAYANAN (NIGHT CONVOY + MIDNIGHT 3D GLOBE + 2x2 BLUE CARDS) -->
+    <!-- SLIDE 4: JANGKAUAN & LAYANAN (NIGHT CONVOY + 5 PULAU + 2x2 BLUE CARDS TANPA GLOBE GANDA) -->
     <section class="arena-slide arena-slide-network" id="beranda-sistem-kerja">
       <div class="arena-slide-bg is-drift" style="background-image:url('/assets/images/arena/slide-4-night-convoy.jpg');"></div>
-      <div class="arena-slide-veil veil-network"></div>
+      <div class="arena-slide-veil veil-left"></div>
 
       <div class="arena-slide-inner">
         <div class="arena-slide-top-rule">
@@ -178,12 +192,18 @@
 
         <div class="arena-network-split">
           <div class="arena-globe-showcase">
-            <div class="arena-mini-globe-wrap">
-              <div class="arena-globe-atmosphere" aria-hidden="true"></div>
-              <div id="hero-globe-map"></div>
+            <h2 class="arena-slide-h2" style="margin-bottom:10px;">Kami Beroperasi di<br>5 Pulau &amp; Hub Dunia</h2>
+            <p class="arena-clean-sub" style="margin-bottom:18px;max-width:420px;">
+              Setiap pulau utama Indonesia terhubung langsung ke pelabuhan kapal laut &amp; bandara kargo internasional.
+            </p>
+            <div class="arena-island-mini-pills">
+              <span>Sumatra &middot; IDBLW</span>
+              <span>Jawa &middot; IDTPR</span>
+              <span>Kalimantan &middot; IDPNK</span>
+              <span>Sulawesi &middot; IDMAK</span>
+              <span>Papua &middot; IDDJJ</span>
+              <span>Global &middot; EU / US / Asia</span>
             </div>
-            <h2 class="arena-slide-h2" style="margin-bottom:4px;">Kami Beroperasi</h2>
-            <p class="arena-clean-sub">Di seluruh 5 pulau Indonesia &amp; koridor ekspor-impor dunia.</p>
           </div>
 
           <div class="arena-blue-2x2">

@@ -1341,7 +1341,7 @@ window.MeridianGlobe = (function () {
       container: containerId,
       style: buildHeroGlobeStyle(),
       center: [114, 2],
-      zoom: 0.68,
+      zoom: 0.78,
       minZoom: 0.45,
       maxZoom: 16,
       attributionControl: false,
@@ -1366,7 +1366,7 @@ window.MeridianGlobe = (function () {
           const nowT = performance.now() * 0.00022;
           heroMap.easeTo({
             center: [114 + Math.sin(nowT) * 20, 2 + Math.cos(nowT * 0.72) * 4],
-            zoom: 0.68,
+            zoom: 0.78,
             duration: 1400,
           });
           setTimeout(() => { heroSpinning = true; }, 1420);
