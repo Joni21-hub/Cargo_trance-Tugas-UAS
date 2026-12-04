@@ -38,7 +38,21 @@
       <div class="hero-mm-bg" style="background-image:url('/assets/images/arena/hero-multimodal-stage.jpg?v={{ filemtime(public_path('assets/images/arena/hero-multimodal-stage.jpg')) }}');"></div>
       <div class="hero-mm-veil"></div>
 
-      <!-- Panggung Tengah: Bola Bumi 3D Menyatu dengan Cakrawala Senja -->
+      <!-- Titik Lokasi & Lencana Escrow Mengambang Senyap -->
+      <div class="hero-mm-hud-layer" aria-hidden="true">
+        <span class="hero-mm-pin pin-left">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </span>
+        <span class="hero-mm-badge badge-shield">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <small>Escrow 2%</small>
+        </span>
+        <span class="hero-mm-pin pin-right">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </span>
+      </div>
+
+      <!-- Panggung Tengah: Bola Bumi 3D -->
       <div class="hero-mm-globe-cradle">
         <div id="hero-globe-map"></div>
       </div>
@@ -50,24 +64,39 @@
           <p class="hero-mm-brand-sub">SOLUSI PIHAK KETIGA EKSPOR, IMPOR &amp; REKENING JAMINAN 2%</p>
         </div>
 
-        <!-- COMPACT SLEEK TRACKING BAR -->
-        <div class="hero-mm-track-dock">
-          <form class="hero-compact-track-form" onsubmit="MeridianApp.handlePublicTrackSubmit(event)">
-            <div class="hero-compact-input-wrap">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <circle cx="9" cy="9" r="6"/>
-                <path d="M13.6 13.6L17.5 17.5" stroke-linecap="round"/>
-              </svg>
-              <input
-                type="text"
-                id="home-track-input"
-                class="hero-compact-input"
-                placeholder="Lacak No. Resi atau Kontainer..."
-                autocomplete="off"
-              >
+        <!-- FLOATING INTERACTIVE GLASS COMMAND TABLET -->
+        <div class="hero-mm-tablet-bezel">
+          <span class="tablet-cam-dot" aria-hidden="true"></span>
+          <div class="hero-mm-tablet-screen">
+            <div class="tablet-os-bar">
+              <span class="tablet-os-status"><i class="hero-eyebrow-dot"></i> LACAK RESI</span>
+              <a class="tablet-os-link" onclick="MeridianApp.navigate('register', '/register')">Daftar Buyer / Shipper &rarr;</a>
             </div>
-            <button type="submit" class="btn btn-accent hero-compact-btn">Lacak</button>
-          </form>
+
+            <form class="hero-track-form tablet-track-form" onsubmit="MeridianApp.handlePublicTrackSubmit(event)">
+              <div class="hero-track-input-wrap">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6"/>
+                  <path d="M13.6 13.6L17.5 17.5" stroke-linecap="round"/>
+                </svg>
+                <input
+                  type="text"
+                  id="home-track-input"
+                  class="hero-track-input"
+                  placeholder="Lacak No. Resi atau Kontainer ISO 6346 (cth: CTG-20261101-0001)..."
+                  autocomplete="off"
+                >
+              </div>
+              <button type="submit" class="btn btn-accent">Lacak Kargo</button>
+            </form>
+
+            <div class="tablet-telemetry-grid">
+              <div class="tablet-stat-chip"><strong id="home-stat-ports">17</strong><span>Hub Pelabuhan</span></div>
+              <div class="tablet-stat-chip"><strong id="home-stat-carriers">11</strong><span>Armada Mitra</span></div>
+              <div class="tablet-stat-chip"><strong id="home-stat-coffee">11</strong><span>Komoditas 5 Pulau</span></div>
+              <div class="tablet-stat-chip"><strong id="home-stat-shipments">0</strong><span>Kargo Aktif</span></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -171,15 +200,6 @@
               <span>Sulawesi &middot; IDMAK</span>
               <span>Papua &middot; IDDJJ</span>
               <span>Global &middot; EU / US / Asia</span>
-            </div>
-            <div class="arena-network-stats-inline">
-              <span><strong id="home-stat-ports">17</strong> Pelabuhan</span>
-              <span>&middot;</span>
-              <span><strong id="home-stat-carriers">11</strong> Armada Mitra</span>
-              <span>&middot;</span>
-              <span><strong id="home-stat-coffee">11</strong> Komoditas</span>
-              <span>&middot;</span>
-              <span><strong id="home-stat-shipments">0</strong> Kargo Aktif</span>
             </div>
           </div>
 

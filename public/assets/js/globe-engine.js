@@ -1351,31 +1351,22 @@ window.MeridianGlobe = (function () {
   ];
 
   const HERO_FLIGHT_ARC_DEFS = [
-    // Gelombang Terbang Antar-Pulau Utama (Utara)
-    { p1: [98.67, 3.59],   p2: [109.34, -0.02], lift: 5.8, bow: 0,    speed: 0.95, phase: 0.05 },
-    { p1: [109.34, -0.02], p2: [116.83, -1.27], lift: 4.8, bow: 0,    speed: 1.10, phase: 0.32 },
-    { p1: [116.83, -1.27], p2: [124.84, 1.48],  lift: 5.2, bow: 0,    speed: 1.02, phase: 0.61 },
-    { p1: [124.84, 1.48],  p2: [131.25, -0.88], lift: 5.0, bow: 0,    speed: 1.15, phase: 0.18 },
-    { p1: [131.25, -0.88], p2: [140.71, -2.53], lift: 6.2, bow: 0,    speed: 0.92, phase: 0.47 },
-
-    // Gelombang Terbang Antar-Pulau Selatan (Sumatra - Jawa - Sulawesi - Papua)
-    { p1: [98.67, 3.59],   p2: [104.75, -2.99], lift: 4.2, bow: 2.2,  speed: 1.08, phase: 0.24 },
-    { p1: [104.75, -2.99], p2: [106.85, -6.18], lift: 3.0, bow: 1.8,  speed: 1.25, phase: 0.54 },
-    { p1: [106.85, -6.18], p2: [112.75, -7.25], lift: 4.0, bow: 0,    speed: 1.18, phase: 0.77 },
-    { p1: [112.75, -7.25], p2: [119.43, -5.14], lift: 5.2, bow: 0,    speed: 1.04, phase: 0.12 },
-    { p1: [119.43, -5.14], p2: [140.71, -2.53], lift: 8.6, bow: 0,    speed: 0.78, phase: 0.68 },
-
-    // Lengkungan Tinggi Lintas Nusantara (Jawa -> Kalimantan & Jawa -> Papua)
-    { p1: [106.85, -6.18], p2: [116.83, -1.27], lift: 6.4, bow: -1.2, speed: 0.96, phase: 0.40 },
-    { p1: [106.85, -6.18], p2: [140.71, -2.53], lift: 13.2, bow: 0,   speed: 0.66, phase: 0.85 },
-
-    // Koridor Ekspor-Impor Halus (Singapura, Asia Timur, Timur Tengah, Australia)
-    { p1: [106.85, -6.18], p2: [103.85, 1.29],  lift: 3.2, bow: -2.4, speed: 1.20, phase: 0.15 },
-    { p1: [103.85, 1.29],  p2: [114.17, 22.32], lift: 6.0, bow: -4.8, speed: 0.76, phase: 0.48 },
-    { p1: [114.17, 22.32], p2: [139.77, 35.65], lift: 7.4, bow: -3.2, speed: 0.72, phase: 0.79 },
-    { p1: [98.67, 3.59],   p2: [79.85, 6.95],   lift: 8.2, bow: 0,    speed: 0.74, phase: 0.33 },
-    { p1: [79.85, 6.95],   p2: [55.27, 25.20],  lift: 9.4, bow: 2.5,  speed: 0.68, phase: 0.66 },
-    { p1: [119.43, -5.14], p2: [130.84, -12.46], lift: 4.5, bow: 2.8, speed: 0.90, phase: 0.52 },
+    // Lemparan Jauh dari Jawa (Hub Utama) ke Seluruh Dunia
+    { p1: [106.85, -6.18], p2: [139.77, 35.65],  lift: 16, bow: -6,  speed: 0.55, phase: 0.05 }, // Tokyo
+    { p1: [106.85, -6.18], p2: [55.27, 25.20],   lift: 18, bow: 4,   speed: 0.50, phase: 0.38 }, // Dubai
+    { p1: [106.85, -6.18], p2: [151.21, -33.87], lift: 12, bow: 6,   speed: 0.58, phase: 0.71 }, // Sydney
+    { p1: [106.85, -6.18], p2: [121.47, 31.23],  lift: 12, bow: -4,  speed: 0.60, phase: 0.22 }, // Shanghai
+    { p1: [98.67, 3.59],   p2: [4.48, 51.92],    lift: 22, bow: 0,   speed: 0.38, phase: 0.55 }, // Rotterdam
+    { p1: [98.67, 3.59],   p2: [72.88, 19.08],   lift: 12, bow: 2,   speed: 0.62, phase: 0.88 }, // Mumbai
+    { p1: [119.43, -5.14], p2: [-118.24, 33.74], lift: 26, bow: 0,   speed: 0.34, phase: 0.12 }, // Los Angeles
+    { p1: [119.43, -5.14], p2: [126.98, 37.57],  lift: 14, bow: 3,   speed: 0.56, phase: 0.64 }, // Seoul
+    { p1: [140.71, -2.53], p2: [174.76, -36.85], lift: 12, bow: 4,   speed: 0.60, phase: 0.47 }, // Auckland
+    { p1: [116.83, -1.27], p2: [114.17, 22.32],  lift: 10, bow: -3,  speed: 0.70, phase: 0.30 }, // Hong Kong
+    { p1: [106.85, -6.18], p2: [103.85, 1.29],   lift: 4,  bow: -2,  speed: 0.95, phase: 0.80 }, // Singapura
+    // Lompatan Antar-Pulau Utama
+    { p1: [98.67, 3.59],   p2: [140.71, -2.53],  lift: 10, bow: 0,   speed: 0.52, phase: 0.18 }, // Sumatra -> Papua
+    { p1: [106.85, -6.18], p2: [119.43, -5.14],  lift: 6,  bow: 0,   speed: 0.85, phase: 0.60 }, // Jawa -> Sulawesi
+    { p1: [116.83, -1.27], p2: [140.71, -2.53],  lift: 8,  bow: 0,   speed: 0.70, phase: 0.92 }, // Kalimantan -> Papua
   ];
 
   let heroPrecomputedArcs = null;
