@@ -765,9 +765,9 @@
 .hero-mm-globe-cradle::before {
   content: '';
   position: absolute;
-  inset: 26px;
+  inset: 30px;
   border-radius: 50%;
-  border: 2px solid rgba(147, 214, 255, 0.85);
+  border: 3px solid rgba(147, 214, 255, 0.85);
   box-shadow:
     0 0 18px rgba(96, 190, 255, 0.70),
     0 0 46px rgba(56, 160, 255, 0.45),
@@ -780,6 +780,23 @@
   0%   { opacity: 0.82; }
   100% { opacity: 1; }
 }
+/* Two thicker orbit rings circling the globe */
+.hero-mm-orbit { position: absolute; border-radius: 50%; pointer-events: none; z-index: 3; }
+.hero-mm-orbit.orbit-outer {
+  inset: 2px;
+  border: 3px solid transparent;
+  border-top-color: rgba(165, 220, 255, 0.90);
+  border-right-color: rgba(96, 190, 255, 0.45);
+  box-shadow: 0 0 22px rgba(96, 190, 255, 0.30);
+  animation: heroOrbitSpinCw 26s linear infinite;
+}
+.hero-mm-orbit.orbit-inner {
+  inset: 14px;
+  border: 2px dashed rgba(200, 235, 255, 0.55);
+  animation: heroOrbitSpinCcw 38s linear infinite;
+}
+@keyframes heroOrbitSpinCw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes heroOrbitSpinCcw { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
 
 /* Floating Location Pins & Escrow Badge (BlueBox Reference) */
 .hero-mm-hud-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }

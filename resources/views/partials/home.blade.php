@@ -54,6 +54,8 @@
 
       <!-- Panggung Tengah: Bola Bumi 3D -->
       <div class="hero-mm-globe-cradle">
+        <div class="hero-mm-orbit orbit-outer" aria-hidden="true"></div>
+        <div class="hero-mm-orbit orbit-inner" aria-hidden="true"></div>
         <div id="hero-globe-map"></div>
       </div>
 
