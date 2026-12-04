@@ -506,30 +506,31 @@
 #page-home .pub-footer-tech { font-family: var(--font-mono); font-size: 11px; color: var(--ch-ink-muted); }
 
 /* ==========================================================================
-   MERIDIAN — Arena Steel-Blue Logistics Horizon & Motion UI (Home + Login)
-   Atmospheric dark navy-slate gradients, illuminated route maps, animated
-   freight truck highway scene, stepped connectors & translucent blue tiles.
+   MERIDIAN — 6-Slide Cinematic Logistics Design (Pinterest Arena Inspired)
+   Photorealistic dark steel-blue scenes, silent hypnotic Ken Burns motion,
+   architectural hairline rules, minimal typography & zero text clutter.
    ========================================================================== */
 
 #page-home .arena-blue-lead,
 #page-auth .arena-blue-lead {
-  background: linear-gradient(135deg, #60a5fa 0%, #38bdf8 55%, #2e7cf6 100%);
+  color: #3b82f6;
+  background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 55%, #2563eb 100%);
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 /* Header Hairline Beam */
 #page-home .pub-nav {
   position: sticky;
-  border-bottom: 1px solid rgba(74, 144, 226, 0.24) !important;
+  border-bottom: 1px solid rgba(96, 165, 250, 0.22) !important;
 }
 .arena-header-beam {
   position: absolute;
   left: 0;
   right: 0;
   bottom: -1px;
-  height: 1.5px;
+  height: 1px;
   overflow: hidden;
   pointer-events: none;
 }
@@ -537,612 +538,644 @@
   content: '';
   position: absolute;
   top: 0;
-  width: 24%;
+  width: 22%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, #38bdf8, #ffffff, transparent);
-  animation: arenaBeamGlide 6.5s linear infinite;
+  background: linear-gradient(90deg, transparent, #38bdf8, rgba(255, 255, 255, 0.85), transparent);
+  animation: arenaBeamGlide 9s linear infinite;
 }
 @keyframes arenaBeamGlide {
   0% { transform: translateX(-110%); }
-  100% { transform: translateX(460%); }
+  100% { transform: translateX(520%); }
 }
 
-/* Hero Section + Animated Highway Truck Stage */
-#page-home .arena-hero-wrap {
+/* 6-Slide Cinematic Stack */
+.arena-slides-stack {
+  max-width: 1260px;
+  margin: 22px auto 48px;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.arena-slide {
   position: relative;
-  border-radius: 26px;
-  margin-top: 14px;
+  border-radius: 22px;
+  min-height: 585px;
   overflow: hidden;
-  border: 1px solid rgba(74, 144, 226, 0.20);
-  background:
-    radial-gradient(ellipse 80% 70% at 72% 42%, rgba(37, 99, 235, 0.16) 0%, transparent 65%),
-    linear-gradient(160deg, rgba(8, 20, 42, 0.84) 0%, rgba(5, 13, 28, 0.92) 60%, rgba(4, 10, 22, 0.96) 100%);
-  box-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.14), 0 28px 72px rgba(0, 5, 16, 0.65);
-}
-#page-home .arena-hero-copy,
-#page-home .hero-globe-stage {
-  position: relative;
-  z-index: 3;
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  background: #061020;
+  box-shadow: 0 28px 72px rgba(0, 5, 16, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
 }
 
-.arena-hero-motion-stage {
+/* Silent, Hypnotic Cinematic Photo Motion ("senyap pergerakannya") */
+.arena-slide-bg {
+  position: absolute;
+  inset: -4%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  will-change: transform;
+  z-index: 0;
+  pointer-events: none;
+}
+.arena-slide-bg.is-glide {
+  animation: arenaSilentGlide 24s ease-in-out infinite alternate;
+}
+.arena-slide-bg.is-zoom {
+  animation: arenaSilentZoom 28s ease-in-out infinite alternate;
+}
+.arena-slide-bg.is-pan {
+  animation: arenaSilentPan 26s ease-in-out infinite alternate;
+}
+.arena-slide-bg.is-drift {
+  animation: arenaSilentDrift 25s ease-in-out infinite alternate;
+}
+
+@keyframes arenaSilentGlide {
+  0%   { transform: scale(1.02) translate3d(0%, 0%, 0); }
+  100% { transform: scale(1.08) translate3d(-1.6%, -0.5%, 0); }
+}
+@keyframes arenaSilentZoom {
+  0%   { transform: scale(1.01) translate3d(0%, 0%, 0); }
+  100% { transform: scale(1.075) translate3d(0%, -0.8%, 0); }
+}
+@keyframes arenaSilentPan {
+  0%   { transform: scale(1.04) translate3d(-1.1%, 0.5%, 0); }
+  100% { transform: scale(1.09) translate3d(1.1%, -0.7%, 0); }
+}
+@keyframes arenaSilentDrift {
+  0%   { transform: scale(1.02) translate3d(0.8%, 0%, 0); }
+  100% { transform: scale(1.075) translate3d(-1.2%, -0.6%, 0); }
+}
+
+/* Atmospheric Lighting Veils (keep hero subjects vivid while text stays razor-sharp) */
+.arena-slide-veil {
   position: absolute;
   inset: 0;
   z-index: 1;
-  overflow: hidden;
   pointer-events: none;
 }
-.arena-hero-sky-glow {
-  position: absolute;
-  right: 6%;
-  top: 10%;
-  width: 440px;
-  height: 440px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(37, 99, 235, 0.08) 48%, transparent 72%);
-  filter: blur(18px);
-}
-.arena-speed-streaks span {
-  position: absolute;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(96, 165, 250, 0.42), transparent);
-  animation: arenaStreakPass 4.2s linear infinite;
-}
-.arena-speed-streaks span:nth-child(1) { top: 24%; left: -20%; width: 220px; animation-duration: 3.6s; }
-.arena-speed-streaks span:nth-child(2) { top: 38%; left: -30%; width: 310px; animation-duration: 5.1s; animation-delay: 1.1s; }
-.arena-speed-streaks span:nth-child(3) { top: 64%; left: -15%; width: 180px; animation-duration: 3.1s; animation-delay: 2.2s; }
-.arena-speed-streaks span:nth-child(4) { top: 76%; left: -25%; width: 260px; animation-duration: 4.4s; animation-delay: 0.6s; }
-.arena-speed-streaks span:nth-child(5) { top: 82%; left: -18%; width: 190px; animation-duration: 2.9s; animation-delay: 1.7s; }
-@keyframes arenaStreakPass {
-  0% { transform: translate3d(-10%, 0, 0); opacity: 0; }
-  20% { opacity: 0.8; }
-  80% { opacity: 0.7; }
-  100% { transform: translate3d(520%, 0, 0); opacity: 0; }
-}
-
-.arena-plane-glide {
-  position: absolute;
-  top: 13%;
-  left: -12%;
-  opacity: 0.55;
-  animation: arenaPlaneFly 22s linear infinite;
-}
-@keyframes arenaPlaneFly {
-  0% { transform: translate3d(-60px, 22px, 0) rotate(-4deg); opacity: 0; }
-  8% { opacity: 0.65; }
-  88% { opacity: 0.65; }
-  100% { transform: translate3d(1380px, -36px, 0) rotate(-4deg); opacity: 0; }
-}
-
-.arena-highway-bed {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 54px;
-  background: linear-gradient(180deg, rgba(10, 25, 48, 0) 0%, rgba(6, 16, 34, 0.85) 36%, rgba(3, 9, 20, 0.96) 100%);
-  border-top: 1px solid rgba(56, 189, 248, 0.16);
-}
-.arena-highway-bed.is-auth {
-  height: 68px;
-}
-.arena-highway-lines {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 18px;
-  height: 3px;
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(96, 165, 250, 0.45) 0 36px,
-    transparent 36px 76px
-  );
-  background-size: 76px 3px;
-  animation: arenaRoadScroll 0.85s linear infinite;
-}
-@keyframes arenaRoadScroll {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-76px, 0, 0); }
-}
-
-/* Moving Semi-Truck Rig (Slide 1 & Slide 6 Arena Aesthetic) */
-.arena-truck-rig {
-  position: absolute;
-  bottom: 12px;
-  left: -380px;
-  width: 245px;
-  opacity: 0.72;
-  animation: arenaTruckCruise 18s linear infinite;
-  filter: drop-shadow(0 8px 18px rgba(37, 99, 235, 0.42));
-}
-.arena-truck-rig.is-auth {
-  bottom: 16px;
-  width: 265px;
-  opacity: 0.78;
-  animation-duration: 15s;
-}
-.arena-truck-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  animation: arenaTruckSuspension 0.7s ease-in-out infinite alternate;
-}
-.arena-headlight-cone {
-  position: absolute;
-  right: -135px;
-  bottom: 14px;
-  width: 155px;
-  height: 44px;
-  background: linear-gradient(90deg, rgba(186, 230, 253, 0.36) 0%, rgba(56, 189, 248, 0.10) 55%, transparent 100%);
-  clip-path: polygon(0 38%, 100% 0, 100% 100%, 0 62%);
-  pointer-events: none;
-}
-.arena-wheel {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: arenaWheelSpin 0.55s linear infinite;
-}
-@keyframes arenaTruckCruise {
-  0% { transform: translate3d(-40px, 0, 0); }
-  100% { transform: translate3d(calc(100vw + 460px), 0, 0); }
-}
-@keyframes arenaTruckSuspension {
-  0% { transform: translateY(0px); }
-  100% { transform: translateY(-1.5px); }
-}
-@keyframes arenaWheelSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* Ambient Rotating Coordinate Ring Around 3D Hero Globe */
-.arena-radar-ring {
-  position: absolute;
-  inset: 22px;
-  border-radius: 50%;
-  border: 1px dashed rgba(56, 189, 248, 0.24);
-  pointer-events: none;
-  animation: arenaRadarSpin 44s linear infinite;
-}
-@keyframes arenaRadarSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* ==========================================================================
-   BIG MOVING ANIMATED NETWORK MAP + 2x2 SERVICE CARDS (SLIDE 4 ARENA)
-   ========================================================================== */
-.arena-network-band {
-  padding-top: 22px !important;
-  padding-bottom: 42px !important;
-}
-.arena-network-card {
-  border-radius: 26px !important;
-  padding: 24px;
+.arena-slide-veil.veil-hero {
   background:
-    radial-gradient(circle at 25% 40%, rgba(37, 99, 235, 0.16) 0%, rgba(6, 14, 30, 0.88) 70%) !important;
-  border: 1px solid rgba(74, 144, 226, 0.26) !important;
+    linear-gradient(90deg, rgba(4, 11, 24, 0.90) 0%, rgba(6, 15, 32, 0.72) 44%, rgba(6, 15, 32, 0.14) 76%, rgba(4, 11, 24, 0.28) 100%),
+    linear-gradient(180deg, rgba(4, 11, 24, 0.52) 0%, transparent 22%, transparent 80%, rgba(4, 11, 24, 0.75) 100%);
 }
-.arena-network-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: stretch;
+.arena-slide-veil.veil-left {
+  background:
+    linear-gradient(90deg, rgba(4, 10, 22, 0.88) 0%, rgba(6, 15, 32, 0.66) 52%, rgba(6, 15, 32, 0.24) 100%),
+    linear-gradient(180deg, rgba(4, 10, 22, 0.58) 0%, transparent 25%, rgba(4, 10, 22, 0.62) 100%);
 }
-.arena-big-map-pane {
+.arena-slide-veil.veil-right {
+  background:
+    linear-gradient(90deg, rgba(4, 12, 26, 0.52) 0%, rgba(5, 14, 30, 0.74) 48%, rgba(4, 11, 24, 0.92) 100%),
+    linear-gradient(180deg, rgba(4, 10, 22, 0.56) 0%, transparent 25%, rgba(4, 10, 22, 0.56) 100%);
+}
+.arena-slide-veil.veil-network {
+  background:
+    linear-gradient(180deg, rgba(5, 13, 28, 0.76) 0%, rgba(6, 16, 36, 0.56) 52%, rgba(4, 10, 22, 0.62) 100%);
+}
+.arena-slide-veil.veil-cargo {
+  background:
+    linear-gradient(90deg, rgba(4, 10, 22, 0.80) 0%, rgba(5, 13, 28, 0.58) 46%, rgba(4, 10, 22, 0.88) 100%);
+}
+
+/* Soft Silent Headlight Breath on Slide 1 */
+.arena-headlight-breath {
+  position: absolute;
+  right: 8%;
+  bottom: 16%;
+  width: 280px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(186, 230, 253, 0.24) 0%, rgba(56, 189, 248, 0.08) 45%, transparent 72%);
+  z-index: 1;
+  pointer-events: none;
+  animation: arenaHeadlightPulse 5.5s ease-in-out infinite alternate;
+}
+@keyframes arenaHeadlightPulse {
+  0%   { opacity: 0.25; transform: scale(0.95); }
+  100% { opacity: 0.68; transform: scale(1.08); }
+}
+
+/* Slide Interior Frame & Hairline Rules */
+.arena-slide-inner {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  padding: 28px 46px 32px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 24px;
 }
-.arena-map-head {
+.arena-slide-top-rule {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(186, 230, 253, 0.18);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(203, 213, 225, 0.78);
+  text-transform: uppercase;
+}
+.arena-slide-bottom-rule {
+  padding-top: 14px;
+  border-top: 1px solid rgba(186, 230, 253, 0.18);
+  text-align: center;
+  font-size: 13px;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.82);
+}
+
+/* SLIDE 1 HERO TYPOGRAPHY & COMPACT TRACK */
+.arena-hero-main {
+  margin: auto 0;
+  padding: 12px 0;
+}
+.arena-hero-col {
+  max-width: 530px;
+}
+.arena-display-title {
+  font-size: clamp(36px, 4.4vw, 54px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  margin-bottom: 14px;
+}
+.arena-display-sub {
+  display: block;
+  font-size: clamp(22px, 2.5vw, 31px);
+  font-weight: 700;
+  color: rgba(241, 245, 249, 0.94);
+  margin-top: 6px;
+}
+.arena-lead-short {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: rgba(203, 213, 225, 0.88);
+  max-width: 450px;
+  margin-bottom: 22px;
+}
+#page-home .arena-clean-track {
+  padding: 8px;
+  border-radius: 14px !important;
+  background: rgba(6, 15, 32, 0.72) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(96, 165, 250, 0.30) !important;
+  max-width: 470px;
+  box-shadow: 0 14px 36px rgba(0, 5, 16, 0.45);
+}
+.arena-mini-stats {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 470px;
+}
+.arena-mini-stats strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.arena-mini-stats span {
+  display: block;
+  font-size: 10.5px;
+  color: rgba(148, 163, 184, 0.90);
+  margin-top: 2px;
+}
+
+/* SLIDE 2: TENTANG MERIDIAN */
+.arena-slide-h2 {
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  margin-bottom: 18px;
+}
+.arena-about-body {
+  margin: auto 0;
+  max-width: 580px;
+}
+.arena-clean-p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: rgba(226, 232, 240, 0.90);
+  margin-bottom: 14px;
+}
+.arena-clean-sub {
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(203, 213, 225, 0.85);
+}
+.arena-fee-strip {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 10px;
 }
-.arena-live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
+.arena-fee-chip {
+  padding: 7px 14px;
   border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #7dd3fc;
-  background: rgba(37, 99, 235, 0.20);
-  border: 1px solid rgba(56, 189, 248, 0.36);
-}
-.arena-big-map-canvas-wrap {
-  position: relative;
-  width: 100%;
-  min-height: 310px;
-  flex: 1;
-  border-radius: 18px;
-  overflow: hidden;
-  background: radial-gradient(circle at 46% 52%, #0c2348 0%, #051024 72%, #030916 100%);
-  border: 1px solid rgba(74, 144, 226, 0.28);
-  box-shadow: inset 0 0 40px rgba(2, 132, 199, 0.14);
-}
-#arena-big-map-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.arena-map-overlay-hud {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.arena-corridor-btn {
-  border: 1px solid rgba(147, 197, 253, 0.26);
-  background: rgba(6, 15, 34, 0.78);
-  backdrop-filter: blur(10px);
-  color: #cbd5e1;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 5px 11px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-.arena-corridor-btn:hover {
-  border-color: #60a5fa;
-  color: #ffffff;
-}
-.arena-corridor-btn.active {
-  background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
-  border-color: rgba(186, 230, 253, 0.55);
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.38);
-}
-
-.arena-services-2x2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.arena-service-tile {
-  padding: 18px 16px;
-  border-radius: 16px;
-  background: linear-gradient(155deg, rgba(30, 64, 124, 0.36) 0%, rgba(12, 27, 56, 0.65) 100%);
-  border: 1px solid rgba(96, 165, 250, 0.24);
-  box-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.14);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-}
-.arena-service-tile:hover {
-  transform: translateY(-4px);
-  border-color: rgba(96, 165, 250, 0.55);
-  box-shadow: 0 12px 28px rgba(2, 132, 199, 0.22);
-}
-.arena-svc-icon {
-  width: 62px;
-  height: 40px;
-  border-radius: 10px;
-  background: rgba(37, 99, 235, 0.24);
-  border: 1px solid rgba(96, 165, 250, 0.38);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 12px;
-}
-.arena-service-tile h3 {
-  font-size: 14px;
-  font-weight: 700;
-  color: #ffffff;
-  margin-bottom: 5px;
-}
-.arena-service-tile p {
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   font-size: 12px;
-  color: var(--ch-ink-muted);
-  line-height: 1.5;
+  color: #e2e8f0;
 }
+.arena-fee-chip strong { color: #ffffff; font-family: var(--font-mono); margin-right: 4px; }
+.arena-fee-chip.is-ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.14); }
+.arena-fee-chip.is-ok strong { color: #6ee7b7; }
+.arena-fee-chip.is-blue { border-color: rgba(59, 130, 246, 0.50); background: rgba(37, 99, 235, 0.22); }
+.arena-fee-chip.is-blue strong { color: #93c5fd; }
+.arena-fee-arrow { color: rgba(148, 163, 184, 0.6); font-weight: 700; }
 
-/* ==========================================================================
-   STEPPED CONNECTOR TRUST TREE (SLIDE 3 ARENA) & 99% CARGO 3x2 GRID (SLIDE 5)
-   ========================================================================== */
-.arena-connector-panel {
-  border-radius: 26px !important;
-  padding: 28px;
-  margin-bottom: 20px;
+/* SLIDE 3: THIN STEPPED BLUE CONNECTOR TREE (NO BULKY BOXES) */
+.arena-trust-layout {
+  margin: auto 0;
   display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 40px;
   align-items: center;
-  background:
-    radial-gradient(ellipse 65% 80% at 10% 50%, rgba(37, 99, 235, 0.14) 0%, transparent 65%),
-    rgba(7, 16, 32, 0.72) !important;
 }
-.arena-connector-tree {
+.arena-thin-tree {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding-left: 26px;
-  border-left: 1.5px solid rgba(56, 189, 248, 0.32);
+  gap: 18px;
+  padding-left: 30px;
+  border-left: 1px solid rgba(59, 130, 246, 0.55);
 }
-.arena-conn-item {
+.arena-thin-node {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 11px 15px;
-  border-radius: 14px;
-  background: rgba(15, 34, 68, 0.45);
-  border: 1px solid rgba(74, 144, 226, 0.22);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  padding: 2px 0;
 }
-.arena-conn-item.is-offset {
-  margin-left: 34px;
+.arena-thin-node.is-step {
+  margin-left: 72px;
 }
-.arena-conn-item:hover {
-  transform: translateX(4px);
-  border-color: rgba(96, 165, 250, 0.52);
-}
-.arena-conn-item::before {
+.arena-thin-node::before {
   content: '';
   position: absolute;
-  left: -26px;
-  top: 50%;
-  width: 26px;
-  height: 1.5px;
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.55), #60a5fa);
+  left: -30px;
+  top: 10px;
+  width: 22px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.7), #60a5fa);
 }
-.arena-conn-item.is-offset::before {
-  left: -60px;
-  width: 60px;
+.arena-thin-node.is-step::before {
+  left: -102px;
+  width: 94px;
 }
-.arena-conn-node {
+.arena-thin-node::after {
+  content: '';
   position: absolute;
-  left: -31px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 9px;
-  height: 9px;
+  left: -33px;
+  top: 7px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #38bdf8;
+  background: #60a5fa;
   box-shadow: 0 0 10px #38bdf8;
 }
-.arena-conn-item.is-offset .arena-conn-node {
-  left: -65px;
+.arena-thin-node.is-step::after {
+  left: -105px;
 }
-.arena-conn-body h4 {
-  font-size: 13.5px;
+.arena-thin-node h4 {
+  font-size: 14.5px;
   font-weight: 700;
   color: #ffffff;
   margin-bottom: 2px;
 }
-.arena-conn-body p {
-  font-size: 12px;
-  color: var(--ch-ink-muted);
+.arena-thin-node p {
+  font-size: 12.5px;
+  color: rgba(203, 213, 225, 0.82);
   line-height: 1.45;
 }
 
-.arena-cargo99-panel {
-  border-radius: 26px !important;
-  padding: 28px;
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
-  gap: 28px;
-  align-items: center;
-  background:
-    radial-gradient(ellipse 60% 70% at 85% 50%, rgba(37, 99, 235, 0.14) 0%, transparent 65%),
-    rgba(6, 14, 30, 0.78) !important;
+/* SLIDE 4: JANGKAUAN + SILENT CANVAS OVERLAY + 3D GLOBE + 2x2 ROYAL BLUE CARDS */
+.arena-silent-map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.78;
 }
-.arena-cargo99-stat {
-  font-size: clamp(28px, 3vw, 38px);
-  font-weight: 800;
+.arena-network-split {
+  margin: auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 32px;
+  align-items: center;
+}
+.arena-mini-globe-wrap {
+  width: 280px;
+  height: 280px;
+  margin-bottom: 12px;
+  position: relative;
+}
+#page-home .arena-mini-globe-wrap #hero-globe-map {
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+}
+.arena-blue-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.arena-blue-card {
+  padding: 20px 18px;
+  border-radius: 12px;
+  background: rgba(30, 68, 138, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(96, 165, 250, 0.34);
+  transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+.arena-blue-card:hover {
+  transform: translateY(-4px);
+  background: rgba(37, 99, 235, 0.50);
+  border-color: rgba(147, 197, 253, 0.65);
+}
+.arena-blue-card-ico {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+}
+.arena-blue-card h4 {
+  font-size: 14px;
+  font-weight: 700;
   color: #ffffff;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+  margin-bottom: 4px;
+}
+.arena-blue-card p {
+  font-size: 12px;
+  color: rgba(219, 234, 254, 0.80);
+  line-height: 1.45;
+}
+
+/* SLIDE 5: 99% JENIS KARGO + 3x2 SQUARE BLUE ICON TILES */
+.arena-cargo-split {
+  margin: auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: 36px;
+  align-items: center;
+}
+.arena-cargo-big {
+  font-size: clamp(32px, 3.8vw, 46px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: #ffffff;
   margin-bottom: 10px;
 }
-.arena-cargo99-stat span {
+.arena-cargo-big span {
   color: #60a5fa;
 }
-.arena-cargo99-grid {
+.arena-square-3x2 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
-.arena-square-tile {
-  padding: 18px 14px;
-  border-radius: 16px;
-  background: linear-gradient(160deg, rgba(29, 78, 216, 0.28) 0%, rgba(15, 23, 42, 0.72) 100%);
-  border: 1px solid rgba(96, 165, 250, 0.28);
-  text-align: center;
+.arena-sq-item {
+  padding: 22px 14px 18px;
+  border-radius: 12px;
+  background: rgba(30, 68, 138, 0.44);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(96, 165, 250, 0.34);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
 }
-.arena-square-tile:hover {
+.arena-sq-item:hover {
   transform: translateY(-4px);
-  border-color: rgba(147, 197, 253, 0.62);
+  background: rgba(37, 99, 235, 0.52);
+  border-color: rgba(147, 197, 253, 0.65);
 }
-.arena-square-ico {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: rgba(37, 99, 235, 0.24);
-  border: 1px solid rgba(147, 197, 253, 0.42);
-  color: #e0f2fe;
+.arena-sq-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.arena-square-tile h4 {
+.arena-sq-item span {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: #ffffff;
 }
-.arena-square-tile span {
-  font-size: 11px;
-  color: var(--ch-ink-muted);
+
+.arena-ports-drawer {
+  margin-top: -8px;
 }
 
-/* Terminal Horizon CTA Banner (Slide 6) */
-.arena-cta-terminal {
-  position: relative;
-  overflow: hidden;
+/* SLIDE 6: KONTAK & PORTAL */
+.arena-contact-body {
+  margin: auto 0;
+  max-width: 440px;
 }
-.arena-cta-truck-lane {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 4px;
-  background: rgba(56, 189, 248, 0.14);
+.arena-contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 26px;
 }
-.arena-cta-mini-truck {
-  position: absolute;
-  left: -90px;
-  bottom: 0;
-  width: 96px;
-  height: 3px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, #38bdf8, #ffffff);
-  box-shadow: 0 0 12px #38bdf8;
-  animation: arenaBeamGlide 5.5s linear infinite;
+.arena-contact-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.arena-contact-row.is-click {
+  cursor: pointer;
+}
+.arena-contact-row.is-click:hover strong {
+  color: #60a5fa;
+}
+.arena-contact-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.32);
+  border: 1px solid rgba(96, 165, 250, 0.48);
+  color: #93c5fd;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.arena-contact-row small {
+  display: block;
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.85);
+}
+.arena-contact-row strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  transition: color 0.16s ease;
+}
+.arena-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 /* ==========================================================================
-   LOGIN / AUTH PAGE ANIMATED LOGISTICS BACKDROP & MINI ROUTE MAP
+   LOGIN / REGISTER PAGE — SILENT CINEMATIC PHOTO BACKDROP + CLEAN RIGHT PANEL
    ========================================================================== */
-.arena-auth-motion-bg {
+.arena-auth-photo-bg {
   position: fixed;
   inset: 0;
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
 }
-.arena-auth-grid {
+.arena-auth-photo-veil {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, black 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, black 35%, transparent 100%);
+  z-index: 1;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(6, 15, 32, 0.64) 0%, rgba(3, 8, 18, 0.86) 100%);
+}
+#page-auth .auth-glass-shell {
+  position: relative;
+  z-index: 2;
+}
+.arena-auth-right-photo {
+  position: relative;
+  overflow: hidden;
+  padding: 0 !important;
+}
+.arena-auth-right-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(4, 11, 24, 0.82) 0%, rgba(6, 16, 36, 0.72) 55%, rgba(4, 10, 22, 0.90) 100%);
+}
+.arena-auth-right-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 36px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
 }
 .arena-auth-top-strip {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(186, 230, 253, 0.16);
 }
-.arena-auth-map-box {
-  position: relative;
-  width: 100%;
-  height: 152px;
-  border-radius: 16px;
-  overflow: hidden;
-  background: radial-gradient(circle at 45% 50%, #0e2a55 0%, #051126 78%);
-  border: 1px solid rgba(96, 165, 250, 0.30);
-  box-shadow: inset 0 0 26px rgba(37, 99, 235, 0.16);
+.arena-auth-right-mid {
+  margin: auto 0;
 }
-#arena-auth-map-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
+.arena-auth-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 22px;
 }
-.arena-auth-map-label {
-  position: absolute;
-  left: 10px;
-  bottom: 8px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(4, 11, 24, 0.78);
-  border: 1px solid rgba(96, 165, 250, 0.32);
+.arena-auth-mini-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+.arena-auth-mini-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.arena-auth-mini-row span {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #bae6fd;
+  color: #60a5fa;
+  flex-shrink: 0;
+}
+.arena-auth-mini-row p {
+  font-size: 13px;
+  color: rgba(203, 213, 225, 0.88);
+  line-height: 1.45;
+  margin: 0;
+}
+.arena-auth-mini-row strong {
+  color: #ffffff;
 }
 
 /* Hide MapLibre compact watermark on hero card */
 #page-home .maplibregl-ctrl-attrib { display: none; }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1220px) {
+@media (max-width: 1180px) {
   #page-home .brand-sub,
   #page-home .brand-divider { display: none; }
 }
 
-@media (max-width: 1119px) {
-  #page-home .roles-showcase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #page-home .security-features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .arena-network-grid,
-  .arena-connector-panel,
-  .arena-cargo99-panel { grid-template-columns: 1fr; }
-}
-
 @media (max-width: 960px) {
-  #page-home .hero-section { grid-template-columns: 1fr; padding: 36px 20px; gap: 32px; }
-  #page-home .arena-hero-wrap { margin: 10px 14px 0; border-radius: 20px; }
-  #page-home .hero-globe-stage { height: 360px; }
+  .arena-slides-stack { padding: 0 14px; gap: 18px; }
+  .arena-slide { min-height: 480px; border-radius: 18px; }
+  .arena-slide-inner { padding: 22px 24px 24px; }
+  .arena-trust-layout,
+  .arena-network-split,
+  .arena-cargo-split { grid-template-columns: 1fr; gap: 22px; }
+  .arena-thin-node.is-step { margin-left: 0; }
+  .arena-thin-node.is-step::before { left: -30px; width: 22px; }
+  .arena-thin-node.is-step::after { left: -33px; }
+  .arena-mini-globe-wrap { width: 230px; height: 230px; }
   #page-home .brand-sub,
   #page-home .brand-divider,
   #page-home .pub-nav-links { display: none; }
-  #page-home .pub-nav-inner { padding: 0 20px; }
-  #page-home .home-band { padding: 36px 20px 48px; }
-  #page-home .trust-split-grid { grid-template-columns: 1fr; }
+  #page-home .pub-nav-inner { padding: 0 18px; }
   #page-auth .auth-glass-shell { grid-template-columns: 1fr; }
   #page-auth .auth-right { display: none; }
   #page-auth .auth-left { padding: 28px 20px; }
-  .arena-conn-item.is-offset { margin-left: 0; }
-  .arena-conn-item.is-offset::before { left: -26px; width: 26px; }
-  .arena-conn-item.is-offset .arena-conn-node { left: -31px; }
 }
 
 @media (max-width: 640px) {
   #page-home .pub-nav-inner { height: 58px; padding: 0 14px; gap: 10px; }
   #page-home .pub-nav-actions { gap: 6px; }
   #page-home .hide-xs { display: none; }
-  #page-home .arena-hero-wrap { margin: 8px 10px 0; }
-  #page-home .hero-section { padding: 28px 16px 42px; }
-  #page-home .hero-title { font-size: 27px; }
+  .arena-slides-stack { padding: 0 10px; margin: 12px auto 32px; gap: 14px; }
+  .arena-slide { min-height: 440px; border-radius: 16px; }
+  .arena-slide-inner { padding: 18px 18px 20px; gap: 18px; }
+  .arena-display-title { font-size: 32px; }
+  .arena-display-sub { font-size: 20px; }
   #page-home .hero-track-form { flex-direction: column; }
   #page-home .hero-track-form .btn { width: 100%; min-height: 42px; }
-  #page-home .hero-metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  #page-home .hero-metric-val { font-size: 20px; }
-  #page-home .hero-globe-stage { height: 300px; }
-  #page-home .roles-showcase,
-  #page-home .security-features-grid,
-  .arena-services-2x2 { grid-template-columns: 1fr; }
-  .arena-cargo99-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .arena-big-map-canvas-wrap {
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  #arena-big-map-canvas {
-    height: 210px;
-  }
-  .arena-map-overlay-hud {
-    position: static;
-    padding: 10px;
-    border-top: 1px solid rgba(74, 144, 226, 0.22);
-    background: rgba(5, 13, 28, 0.88);
-  }
-  .arena-connector-panel,
-  .arena-cargo99-panel,
-  .arena-network-card { padding: 20px 16px; }
-  #page-home .home-band { padding: 28px 16px 40px; }
-  #page-home .home-cta-banner { padding: 20px 18px; }
+  .arena-mini-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .arena-blue-2x2 { grid-template-columns: 1fr; gap: 10px; }
+  .arena-square-3x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .arena-mini-globe-wrap { width: 210px; height: 210px; margin: 0 auto 10px; }
   #page-home .pub-footer-inner { padding: 20px 16px; }
   #page-auth { padding: 18px 12px; }
   #page-auth .role-choice-grid,

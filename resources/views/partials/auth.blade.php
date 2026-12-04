@@ -1,13 +1,8 @@
 <div id="page-auth" class="hidden">
-  <!-- LATAR ANIMASI LOGISTIK BERGERAK HALAMAN MASUK / DAFTAR -->
-  <div class="arena-auth-motion-bg" aria-hidden="true">
-    <div class="arena-auth-grid"></div>
-    <div class="arena-highway-bed is-auth">
-      <div class="arena-highway-lines"></div>
-    </div>
-    <div class="arena-truck-rig is-auth">
-      @include('partials.arena-truck', ['uid' => 'auth'])
-    </div>
+  <!-- LATAR FOTOGRAFI SINEMATIK BERGERAK SENYAP (SLIDE 1 TRUCK HIGHWAY) -->
+  <div class="arena-auth-photo-bg" aria-hidden="true">
+    <div class="arena-slide-bg is-glide" style="background-image:url('/assets/images/arena/slide-1-hero-truck.jpg');"></div>
+    <div class="arena-auth-photo-veil"></div>
   </div>
 
   <div class="auth-shell auth-glass-shell glass-surface">
@@ -249,51 +244,45 @@
       </form>
     </div>
 
-    <!-- KANAN: RINGKASAN KEAMANAN, PETA RUTE MINI BERGERAK & HORIZON TRUK ARENA -->
-    <div class="auth-right">
-      <div class="arena-auth-top-strip">
-        <div class="hero-eyebrow" style="margin-bottom:0;">
-          <span class="hero-eyebrow-dot"></span>
-          <span>TRANSPORT &amp; ESCROW HUB</span>
-        </div>
-        <span class="tag-mono tag-mode-sea">Live Corridor</span>
-      </div>
+    <!-- KANAN: RINGKASAN MINIMALIS BERLATAR TERMINAL SENJA (SLIDE 6 ARENA) -->
+    <div class="auth-right arena-auth-right-photo">
+      <div class="arena-slide-bg is-zoom" style="background-image:url('/assets/images/arena/slide-6-terminal-dusk.jpg');"></div>
+      <div class="arena-auth-right-veil"></div>
 
-      <!-- Mini Animated Route Radar (Sinkron dengan Peta Besar Beranda) -->
-      <div class="arena-auth-map-box">
-        <canvas id="arena-auth-map-canvas"></canvas>
-        <div class="arena-auth-map-label">
-          <span>5 PULAU &rarr; SINGAPURA &rarr; EROPA &middot; ASIA &middot; AS</span>
-        </div>
-      </div>
-
-      <div>
-        <h2 class="auth-right-title">
-          Solusi <span class="arena-blue-lead">ekspor &amp; impor</span> lintas negara yang jelas, cepat, dan terverifikasi.
-        </h2>
-        <p class="auth-right-desc">
-          Identitas pengirim dan pembeli diverifikasi Administrator. Petugas cabang memeriksa fisik barang sebelum berangkat via truk, kapal laut, atau pesawat kargo mitra.
-        </p>
-
-        <div class="auth-feature-list">
-          <div class="auth-feature-item">
-            <strong>1. Pihak Ketiga Netral (Biaya Layanan Transparan 2%)</strong>
-            <span>Buyer menyetor 100% kontrak ke Rekening Jaminan; saat barang tiba, Shipper menerima bersih 98% setelah potongan otomatis biaya layanan Meridian 2%.</span>
+      <div class="arena-auth-right-content">
+        <div class="arena-auth-top-strip">
+          <div class="hero-eyebrow" style="margin-bottom:0;">
+            <span class="hero-eyebrow-dot"></span>
+            <span>TRANSPORT &amp; ESCROW 2%</span>
           </div>
-          <div class="auth-feature-item">
-            <strong>2. Cek Fisik di 5 Pulau &amp; Hub Global</strong>
-            <span>Sumatra (Belawan/Kualanamu), Jawa (Priok/Soetta), Kalimantan (Pontianak/Supadio), Sulawesi (Makassar/Hasanuddin), Papua (Jayapura/Sentani).</span>
-          </div>
-          <div class="auth-feature-item">
-            <strong>3. Dokumen Digital &amp; Bantuan Admin</strong>
-            <span>Dukungan Telex Release e-B/L / Air Waybill digital dan layanan Bantuan Admin setiap saat.</span>
+          <span class="tag-mono tag-mode-sea">5 Pulau</span>
+        </div>
+
+        <div class="arena-auth-right-mid">
+          <h2 class="auth-right-title">
+            Kargo Anda,<br><span class="arena-blue-lead">tanggung jawab kami.</span>
+          </h2>
+
+          <div class="arena-auth-mini-list">
+            <div class="arena-auth-mini-row">
+              <span>01</span>
+              <p><strong>Rekening Jaminan 2%</strong> &middot; Shipper terima bersih 98%.</p>
+            </div>
+            <div class="arena-auth-mini-row">
+              <span>02</span>
+              <p><strong>Cek Fisik &amp; Segel ISO 6346</strong> &middot; Di 5 pulau utama.</p>
+            </div>
+            <div class="arena-auth-mini-row">
+              <span>03</span>
+              <p><strong>Peta 3D &amp; Surat Rilis</strong> &middot; e-B/L &amp; Air Waybill digital.</p>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="auth-right-footer">
-        <span class="tag-mono">Validasi Kontainer ISO 6346</span>
-        <span class="tag-mono">Data Cuaca Open-Meteo</span>
+        <div class="auth-right-footer">
+          <span class="tag-mono">ISO 6346</span>
+          <span class="tag-mono">Open-Meteo Live</span>
+        </div>
       </div>
     </div>
   </div>

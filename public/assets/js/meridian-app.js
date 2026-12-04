@@ -884,9 +884,6 @@ window.MeridianApp = (function () {
       if (window.MeridianGlobe?.initStarfield) {
         window.MeridianGlobe.initStarfield('cosmic-starfield');
       }
-      setTimeout(() => {
-        window.MeridianGlobe.initArenaRouteCanvas?.('arena-auth-map-canvas', true);
-      }, 40);
     } else if (isWorkspace) {
       if (page === 'track' && opts.trackingNumber) {
         await performPublicTrackLookup(opts.trackingNumber);
