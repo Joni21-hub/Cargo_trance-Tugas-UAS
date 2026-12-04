@@ -1268,11 +1268,40 @@ window.MeridianGlobe = (function () {
 
   function buildHeroGlobeStyle() {
     const base = buildGlobeStyle();
-    base.sky = { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.85, 5, 0.45, 7, 0] };
-    base.layers = base.layers.map(l => ({
-      ...l,
-      layout: { ...(l.layout || {}), visibility: l.id === 'layer-osm' ? 'none' : 'visible' },
-    }));
+    base.sky = {
+      'sky-color': '#050e1f',
+      'horizon-color': '#1d4ed8',
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.72, 5, 0.35, 7, 0],
+    };
+    base.layers = base.layers.map(l => {
+      if (l.id === 'layer-osm') {
+        return { ...l, layout: { ...(l.layout || {}), visibility: 'none' } };
+      }
+      if (l.id === 'layer-satellite') {
+        return {
+          ...l,
+          layout: { ...(l.layout || {}), visibility: 'visible' },
+          paint: {
+            'raster-saturation': -0.56,
+            'raster-brightness-min': 0.02,
+            'raster-brightness-max': 0.60,
+            'raster-contrast': 0.24,
+            'raster-hue-rotate': 12,
+          },
+        };
+      }
+      if (l.id === 'layer-satellite-labels') {
+        return {
+          ...l,
+          layout: { ...(l.layout || {}), visibility: 'visible' },
+          paint: {
+            'raster-opacity': 0.42,
+            'raster-brightness-max': 0.78,
+          },
+        };
+      }
+      return l;
+    });
     return base;
   }
 
@@ -1280,7 +1309,7 @@ window.MeridianGlobe = (function () {
     const corridors = [
       { o: [98.67, 3.78], m: [[103.85, 1.29], [79.84, 6.95], [32.3, 31.26], [-5.4, 36.1]], d: [4.48, 51.92], color: '#38bdf8', glow: '#00e5ff' },
       { o: [106.88, -6.10], m: [[103.99, 1.36], [121.47, 31.23], [140.39, 35.77]], d: [-118.24, 33.74], color: '#60a5fa', glow: '#3b82f6' },
-      { o: [119.40, -5.12], m: [[114.17, 22.32]], d: [139.77, 35.63], color: '#a78bfa', glow: '#8b5cf6' },
+      { o: [119.40, -5.12], m: [[114.17, 22.32]], d: [139.77, 35.63], color: '#93c5fd', glow: '#60a5fa' },
       { o: [98.67, 3.78], m: [[106.88, -6.10], [119.40, -5.12]], d: [140.72, -2.54], color: '#34d399', glow: '#10b981' },
     ];
     const features = corridors.map((c, idx) => {
@@ -1311,8 +1340,8 @@ window.MeridianGlobe = (function () {
     heroMap = new maplibregl.Map({
       container: containerId,
       style: buildHeroGlobeStyle(),
-      center: [108, 4],
-      zoom: 0.62,
+      center: [114, 2],
+      zoom: 0.68,
       minZoom: 0.45,
       maxZoom: 16,
       attributionControl: false,
@@ -1326,161 +1355,35 @@ window.MeridianGlobe = (function () {
       pushDataToMap(heroMap, currentLocations, [], null, false);
       heroMap.getSource('meridian-routes-traveled')?.setData(buildHeroShowcaseGeoJSON());
 
-      // Gentle continuous orbital rotation; resumes 4s after user releases pointer
+      // Silent orbital cradle anchored around Indonesia & Asia-Pacific (never wanders to Sahara/Atlantic)
       let heroSpinning = true;
       let resumeTimer = null;
       const pauseSpin = () => {
         heroSpinning = false;
         clearTimeout(resumeTimer);
-        resumeTimer = setTimeout(() => { heroSpinning = true; }, 4200);
+        resumeTimer = setTimeout(() => {
+          if (!heroMap) return;
+          const nowT = performance.now() * 0.00022;
+          heroMap.easeTo({
+            center: [114 + Math.sin(nowT) * 20, 2 + Math.cos(nowT * 0.72) * 4],
+            zoom: 0.68,
+            duration: 1400,
+          });
+          setTimeout(() => { heroSpinning = true; }, 1420);
+        }, 5000);
       };
       ['mousedown', 'touchstart', 'wheel'].forEach(evt => heroMap.on(evt, pauseSpin));
-      function spinHero() {
+      function spinHero(now) {
         if (heroMap && heroSpinning && !document.getElementById('page-home')?.classList.contains('hidden')) {
-          const c = heroMap.getCenter();
-          heroMap.setCenter([c.lng + 0.11, c.lat]);
+          const t = (now || performance.now()) * 0.00022;
+          const targetLng = 114 + Math.sin(t) * 20;
+          const targetLat = 2 + Math.cos(t * 0.72) * 4;
+          heroMap.setCenter([targetLng, targetLat]);
         }
         requestAnimationFrame(spinHero);
       }
       requestAnimationFrame(spinHero);
     });
-  }
-
-  /* ------------------------------------------------------------------------
-     ARENA SILENT LUMINOUS ROUTE OVERLAY CANVAS (SLIDE 4 NIGHT HORIZON)
-     ------------------------------------------------------------------------ */
-  const arenaCanvasRegistry = new Map();
-
-  const ARENA_MAP_NODES = [
-    { id: 'BLW', x: 0.34, y: 0.50, id5: true },
-    { id: 'TPR', x: 0.40, y: 0.58, id5: true },
-    { id: 'PNK', x: 0.44, y: 0.49, id5: true },
-    { id: 'MAK', x: 0.50, y: 0.55, id5: true },
-    { id: 'DJJ', x: 0.58, y: 0.53, id5: true },
-    { id: 'SIN', x: 0.39, y: 0.44 },
-    { id: 'DXB', x: 0.24, y: 0.34 },
-    { id: 'RTM', x: 0.11, y: 0.20 },
-    { id: 'TYO', x: 0.66, y: 0.26 },
-    { id: 'LAX', x: 0.85, y: 0.32 },
-    { id: 'JFK', x: 0.94, y: 0.24 },
-  ];
-
-  const ARENA_CORRIDORS = [
-    { from: 'BLW', to: 'SIN', curve: -0.05, speed: 0.42, mode: 'SEA' },
-    { from: 'SIN', to: 'DXB', curve: -0.10, speed: 0.26, mode: 'SEA' },
-    { from: 'DXB', to: 'RTM', curve: -0.09, speed: 0.28, mode: 'AIR' },
-    { from: 'TPR', to: 'SIN', curve: -0.04, speed: 0.48, mode: 'LAND' },
-    { from: 'SIN', to: 'TYO', curve: -0.11, speed: 0.30, mode: 'AIR' },
-    { from: 'TYO', to: 'LAX', curve: -0.13, speed: 0.24, mode: 'SEA' },
-    { from: 'LAX', to: 'JFK', curve: -0.07, speed: 0.36, mode: 'AIR' },
-    { from: 'PNK', to: 'MAK', curve: -0.05, speed: 0.46, mode: 'SEA' },
-    { from: 'MAK', to: 'TYO', curve: -0.12, speed: 0.27, mode: 'AIR' },
-    { from: 'MAK', to: 'DJJ', curve: -0.06, speed: 0.44, mode: 'SEA' },
-  ];
-
-  function quadBezierPt(p0, cp, p1, t) {
-    const omt = 1 - t;
-    return [
-      omt * omt * p0[0] + 2 * omt * t * cp[0] + t * t * p1[0],
-      omt * omt * p0[1] + 2 * omt * t * cp[1] + t * t * p1[1],
-    ];
-  }
-
-  function initArenaRouteCanvas(canvasId, compact = false) {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-    if (arenaCanvasRegistry.has(canvasId)) {
-      arenaCanvasRegistry.get(canvasId).syncSize();
-      return;
-    }
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const nodeLookup = Object.fromEntries(ARENA_MAP_NODES.map(n => [n.id, n]));
-    let width = 600;
-    let height = 300;
-
-    function syncSize() {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    syncSize();
-    window.addEventListener('resize', syncSize);
-
-    const startTime = performance.now();
-
-    function drawFrame(now) {
-      const pageEl = document.getElementById(compact ? 'page-auth' : 'page-home');
-      const isVisible = pageEl && !pageEl.classList.contains('hidden');
-
-      if (isVisible) {
-        if (canvas.getBoundingClientRect().width !== width) syncSize();
-        const elapsed = (now - startTime) * 0.001;
-        ctx.clearRect(0, 0, width, height);
-
-        // Silent luminous route arcs floating across the upper night horizon
-        const driftOffset = Math.sin(elapsed * 0.28) * 6;
-        ARENA_CORRIDORS.forEach((arc, idx) => {
-          const a = nodeLookup[arc.from];
-          const b = nodeLookup[arc.to];
-          if (!a || !b) return;
-          const p0 = [a.x * width + driftOffset, a.y * height * 0.82];
-          const p1 = [b.x * width + driftOffset, b.y * height * 0.82];
-          const cp = [(p0[0] + p1[0]) / 2, ((p0[1] + p1[1]) / 2) + arc.curve * height * 1.4];
-
-          ctx.strokeStyle = arc.mode === 'AIR' ? 'rgba(147, 197, 253, 0.26)' : 'rgba(56, 189, 248, 0.30)';
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.moveTo(p0[0], p0[1]);
-          ctx.quadraticCurveTo(cp[0], cp[1], p1[0], p1[1]);
-          ctx.stroke();
-
-          // Gentle slow glowing pulse moving silently along arc
-          const t = (elapsed * (arc.speed * 0.34) + idx * 0.19) % 1;
-          const head = quadBezierPt(p0, cp, p1, t);
-          const tail = quadBezierPt(p0, cp, p1, Math.max(0, t - 0.11));
-
-          const trailGrad = ctx.createLinearGradient(tail[0], tail[1], head[0], head[1]);
-          trailGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-          trailGrad.addColorStop(1, 'rgba(224, 242, 254, 0.85)');
-          ctx.strokeStyle = trailGrad;
-          ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.moveTo(tail[0], tail[1]);
-          ctx.lineTo(head[0], head[1]);
-          ctx.stroke();
-
-          ctx.fillStyle = '#e0f2fe';
-          ctx.shadowColor = '#38bdf8';
-          ctx.shadowBlur = 9;
-          ctx.beginPath();
-          ctx.arc(head[0], head[1], 2.1, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
-        });
-
-        ARENA_MAP_NODES.forEach((n, idx) => {
-          const x = n.x * width + driftOffset;
-          const y = n.y * height * 0.82;
-          const alpha = 0.38 + 0.28 * Math.sin(elapsed * 1.4 + idx);
-          ctx.fillStyle = n.id5 ? `rgba(52, 211, 153, ${alpha.toFixed(2)})` : `rgba(96, 165, 250, ${alpha.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-      requestAnimationFrame(drawFrame);
-    }
-
-    arenaCanvasRegistry.set(canvasId, { syncSize });
-    requestAnimationFrame(drawFrame);
   }
 
   function getInlineGlobePadding(hasFocused) {
@@ -1677,7 +1580,6 @@ window.MeridianGlobe = (function () {
 
   return {
     initHeroGlobe,
-    initArenaRouteCanvas,
     initInlineGlobe,
     initStarfield,
     initWorkspaceGlobe,

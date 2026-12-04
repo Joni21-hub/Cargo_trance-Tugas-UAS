@@ -165,11 +165,10 @@
       </div>
     </section>
 
-    <!-- SLIDE 4: JANGKAUAN & LAYANAN (NIGHT CONVOY + SILENT GLOWING ROUTES + 3D GLOBE + 2x2 BLUE CARDS) -->
+    <!-- SLIDE 4: JANGKAUAN & LAYANAN (NIGHT CONVOY + MIDNIGHT 3D GLOBE + 2x2 BLUE CARDS) -->
     <section class="arena-slide arena-slide-network" id="beranda-sistem-kerja">
       <div class="arena-slide-bg is-drift" style="background-image:url('/assets/images/arena/slide-4-night-convoy.jpg');"></div>
       <div class="arena-slide-veil veil-network"></div>
-      <canvas id="arena-big-map-canvas" class="arena-silent-map-canvas" aria-hidden="true"></canvas>
 
       <div class="arena-slide-inner">
         <div class="arena-slide-top-rule">
@@ -180,6 +179,7 @@
         <div class="arena-network-split">
           <div class="arena-globe-showcase">
             <div class="arena-mini-globe-wrap">
+              <div class="arena-globe-atmosphere" aria-hidden="true"></div>
               <div id="hero-globe-map"></div>
             </div>
             <h2 class="arena-slide-h2" style="margin-bottom:4px;">Kami Beroperasi</h2>

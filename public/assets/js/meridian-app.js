@@ -875,7 +875,6 @@ window.MeridianApp = (function () {
       renderHomeSummary();
       setTimeout(() => {
         window.MeridianGlobe.initHeroGlobe('hero-globe-map', state.locations);
-        window.MeridianGlobe.initArenaRouteCanvas?.('arena-big-map-canvas', false);
       }, 50);
     } else if (isAuthPage) {
       if (page === 'forgot-password') switchAuthTab('forgot', opts);
