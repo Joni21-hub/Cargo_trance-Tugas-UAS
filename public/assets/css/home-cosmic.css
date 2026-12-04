@@ -710,8 +710,9 @@
   position: absolute;
   inset: 0;
   background-size: cover;
-  background-position: center 48%;
+  background-position: center center;
   background-repeat: no-repeat;
+  filter: brightness(1.12) saturate(1.12);
   transform-origin: 50% 48%;
   animation: heroMmSilentBreath 28s ease-in-out infinite alternate;
   z-index: 0;
@@ -727,8 +728,8 @@
   z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 48%, rgba(12, 26, 48, 0.04) 0%, rgba(6, 15, 30, 0.36) 76%, rgba(5, 13, 26, 0.62) 100%),
-    linear-gradient(180deg, rgba(5, 13, 26, 0.56) 0%, rgba(8, 19, 38, 0.12) 24%, rgba(8, 19, 38, 0.06) 72%, #071122 100%);
+    radial-gradient(ellipse at 50% 48%, transparent 0%, transparent 40%, rgba(6, 15, 30, 0.30) 80%, rgba(5, 13, 26, 0.55) 100%),
+    linear-gradient(180deg, rgba(5, 13, 26, 0.40) 0%, transparent 14%, transparent 76%, #071122 100%);
 }
 
 /* Enlarged 3D Globe Blended Naturally Into the Twilight Horizon (Zero Sticker Frame) */
@@ -759,6 +760,25 @@
 }
 #page-home .hero-mm-globe-cradle #hero-globe-map canvas {
   filter: saturate(0.84) brightness(0.95) contrast(1.04);
+}
+/* Brighter luminous halo ring around the globe */
+.hero-mm-globe-cradle::before {
+  content: '';
+  position: absolute;
+  inset: 34px;
+  border-radius: 50%;
+  border: 2px solid rgba(147, 214, 255, 0.85);
+  box-shadow:
+    0 0 18px rgba(96, 190, 255, 0.70),
+    0 0 46px rgba(56, 160, 255, 0.45),
+    inset 0 0 26px rgba(96, 190, 255, 0.40);
+  pointer-events: none;
+  z-index: 1;
+  animation: heroHaloBreath 6s ease-in-out infinite alternate;
+}
+@keyframes heroHaloBreath {
+  0%   { opacity: 0.82; }
+  100% { opacity: 1; }
 }
 
 /* Floating Location Pins & Escrow Badge (BlueBox Reference) */
