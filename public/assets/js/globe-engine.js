@@ -1524,7 +1524,7 @@ window.MeridianGlobe = (function () {
       return;
     }
 
-    const initialZoom = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 0.92 : 1.14;
+    const initialZoom = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 0.92 : 1.22;
 
     heroMap = new maplibregl.Map({
       container: containerId,
@@ -1551,7 +1551,7 @@ window.MeridianGlobe = (function () {
         resumeTimer = setTimeout(() => {
           if (!heroMap) return;
           const nowT = performance.now() * 0.00016;
-          const z = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 0.92 : 1.14;
+          const z = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 0.92 : 1.22;
           heroMap.easeTo({
             center: [117 + Math.sin(nowT) * 14, -1.2 + Math.cos(nowT * 0.72) * 3],
             zoom: z,
