@@ -12,10 +12,63 @@ window.MeridianGlobe = (function () {
   let currentShipments = [];
   let activeShipment = null;
   let activeStyleMode = 'satellite'; // 'satellite' (3D Earth Globe default) | 'osm'
+  let workspaceThemeMode = 'dark';  // 'dark' (Night Starlight) | 'light' (Cool Blue Sky & Clouds)
+  try {
+    const savedWsTheme = window.localStorage.getItem('meridian_ws_theme');
+    if (savedWsTheme === 'light' || savedWsTheme === 'dark') workspaceThemeMode = savedWsTheme;
+  } catch {}
   const mapCallbacks = new WeakMap();
   const mapPopups = new WeakMap();
   const mapVehicleStores = new WeakMap(); // map -> Map<shipmentId, entry>
   let animRafId = null;
+
+  const WORKSPACE_CITY_LIGHTS = [
+    [98.67, 3.59], [106.85, -6.18], [109.34, -0.02], [119.43, -5.14], [140.71, -2.53],
+    [112.75, -7.25], [103.85, 1.29], [114.17, 22.32], [121.47, 31.23], [139.77, 35.65],
+    [126.98, 37.57], [151.21, -33.87], [79.85, 6.95], [72.88, 19.08], [55.27, 25.20],
+    [32.30, 31.26], [4.48, 51.92], [9.99, 53.55], [-0.12, 51.51], [-74.01, 40.71],
+    [-118.24, 33.74], [13.40, 52.52],
+  ];
+
+  function buildWsCityLightsGeoJSON() {
+    return {
+      type: 'FeatureCollection',
+      features: WORKSPACE_CITY_LIGHTS.map((coords, i) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: coords },
+        properties: { phase: i * 0.45 },
+      })),
+    };
+  }
+
+  function buildWsRouteSparksGeoJSON(routes, nowMs) {
+    const features = [];
+    const lines = [
+      ...(routes?.traveled?.features || []).map(f => ({ coords: f.geometry?.coordinates || [], speed: 1.0, op: 0.92 })),
+      ...(routes?.upcoming?.features || []).map(f => ({ coords: f.geometry?.coordinates || [], speed: 0.65, op: 0.48 })),
+    ];
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (!Array.isArray(l.coords) || l.coords.length < 2 || typeof l.coords[0][0] !== 'number') continue;
+      for (let k = 0; k < 2; k++) {
+        const u = ((nowMs * 0.00014 * l.speed) + i * 0.23 + k * 0.5) % 1;
+        const idx = u * (l.coords.length - 1);
+        const i0 = Math.floor(idx);
+        const i1 = Math.min(l.coords.length - 1, i0 + 1);
+        const frac = idx - i0;
+        const pt = [
+          l.coords[i0][0] + (l.coords[i1][0] - l.coords[i0][0]) * frac,
+          l.coords[i0][1] + (l.coords[i1][1] - l.coords[i0][1]) * frac,
+        ];
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: pt },
+          properties: { op: l.op },
+        });
+      }
+    }
+    return { type: 'FeatureCollection', features };
+  }
 
   function getVehicleStore(map) {
     let store = mapVehicleStores.get(map);
@@ -842,7 +895,7 @@ window.MeridianGlobe = (function () {
       },
     });
 
-    // 2. Upcoming remaining corridor ahead (translucent guide track)
+    // 2. Upcoming remaining corridor ahead (translucent delicate track)
     map.addLayer({
       id: 'layer-upcoming-glow',
       type: 'line',
@@ -850,9 +903,9 @@ window.MeridianGlobe = (function () {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['coalesce', ['get', 'glowColor'], '#38bdf8'],
-        'line-width': 9,
-        'line-blur': 5,
-        'line-opacity': 0.18,
+        'line-width': 3.6,
+        'line-blur': 2.5,
+        'line-opacity': 0.14,
       },
     });
     map.addLayer({
@@ -861,24 +914,24 @@ window.MeridianGlobe = (function () {
       source: 'meridian-routes-upcoming',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': ['coalesce', ['get', 'color'], '#38bdf8'],
-        'line-width': 2.6,
+        'line-color': ['coalesce', ['get', 'color'], '#7dd3fc'],
+        'line-width': 1.4,
         'line-dasharray': [2, 2.2],
-        'line-opacity': 0.62,
+        'line-opacity': 0.56,
       },
     });
 
-    // 3. Traveled active corridor (3-layer optical laser beam: outer aura + neon ribbon + white-hot core)
+    // 3. Traveled active corridor (refined crisp thread — zero harsh neon tube)
     map.addLayer({
       id: 'layer-traveled-aura',
       type: 'line',
       source: 'meridian-routes-traveled',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': ['coalesce', ['get', 'glowColor'], '#00e5ff'],
-        'line-width': 15,
-        'line-blur': 8.5,
-        'line-opacity': 0.42,
+        'line-color': ['coalesce', ['get', 'glowColor'], '#38bdf8'],
+        'line-width': 5.2,
+        'line-blur': 3.4,
+        'line-opacity': 0.22,
       },
     });
     map.addLayer({
@@ -887,9 +940,9 @@ window.MeridianGlobe = (function () {
       source: 'meridian-routes-traveled',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': ['coalesce', ['get', 'color'], '#38bdf8'],
-        'line-width': 4.8,
-        'line-opacity': 0.96,
+        'line-color': ['coalesce', ['get', 'color'], '#60a5fa'],
+        'line-width': 2.1,
+        'line-opacity': 0.88,
       },
     });
     map.addLayer({
@@ -898,9 +951,56 @@ window.MeridianGlobe = (function () {
       source: 'meridian-routes-traveled',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': ['coalesce', ['get', 'coreColor'], '#e0f2fe'],
-        'line-width': 1.7,
+        'line-color': ['coalesce', ['get', 'coreColor'], '#f8fafc'],
+        'line-width': 0.9,
         'line-opacity': 0.92,
+      },
+    });
+
+    // 3b. Twinkling city & hub lights + live streaming pulse sparks along routes
+    map.addSource('meridian-ws-city-lights', { type: 'geojson', data: buildWsCityLightsGeoJSON() });
+    map.addSource('meridian-ws-sparks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+
+    map.addLayer({
+      id: 'layer-city-lights-halo',
+      type: 'circle',
+      source: 'meridian-ws-city-lights',
+      paint: {
+        'circle-radius': 5.2,
+        'circle-color': '#fde68a',
+        'circle-blur': 0.85,
+        'circle-opacity': workspaceThemeMode === 'light' ? 0.10 : 0.36,
+      },
+    });
+    map.addLayer({
+      id: 'layer-city-lights-core',
+      type: 'circle',
+      source: 'meridian-ws-city-lights',
+      paint: {
+        'circle-radius': 1.7,
+        'circle-color': '#fffbeb',
+        'circle-opacity': workspaceThemeMode === 'light' ? 0.32 : 0.85,
+      },
+    });
+    map.addLayer({
+      id: 'layer-ws-sparks-halo',
+      type: 'circle',
+      source: 'meridian-ws-sparks',
+      paint: {
+        'circle-radius': 6,
+        'circle-color': '#bae6fd',
+        'circle-blur': 0.9,
+        'circle-opacity': 0.34,
+      },
+    });
+    map.addLayer({
+      id: 'layer-ws-sparks-core',
+      type: 'circle',
+      source: 'meridian-ws-sparks',
+      paint: {
+        'circle-radius': 2.2,
+        'circle-color': '#ffffff',
+        'circle-opacity': ['get', 'op'],
       },
     });
 
@@ -1137,9 +1237,11 @@ window.MeridianGlobe = (function () {
     animRafId = requestAnimationFrame(step);
   }
 
+  let lastInlineRoutes = null;
   function pushDataToMap(map, locations, shipments, focused, withVehicles) {
     if (!map || !map.isStyleLoaded()) return;
     const routes = buildRoutesGeoJSON(shipments, focused);
+    if (map === inlineMap) lastInlineRoutes = routes;
     map.getSource('meridian-routes-traveled')?.setData(routes.traveled);
     map.getSource('meridian-routes-upcoming')?.setData(routes.upcoming);
     map.getSource('meridian-land-routes')?.setData(routes.land);
@@ -1578,14 +1680,44 @@ window.MeridianGlobe = (function () {
     });
   }
 
+  function applyWorkspaceGlobeTheme(map) {
+    if (!map || !map.isStyleLoaded()) return;
+    const isLight = workspaceThemeMode === 'light';
+    try {
+      map.setSky(isLight
+        ? { 'sky-color': '#c7e3ff', 'horizon-color': '#60a5fa', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.56, 5, 0.25, 7, 0] }
+        : { 'sky-color': '#030816', 'horizon-color': '#1d4ed8', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.72, 5, 0.34, 7, 0] });
+    } catch {}
+    try {
+      map.setPaintProperty('layer-satellite', 'raster-saturation', isLight ? 0.14 : -0.34);
+      map.setPaintProperty('layer-satellite', 'raster-brightness-min', isLight ? 0.16 : 0.03);
+      map.setPaintProperty('layer-satellite', 'raster-brightness-max', isLight ? 1.0 : 0.70);
+      map.setPaintProperty('layer-satellite', 'raster-contrast', isLight ? 0.08 : 0.24);
+      map.setPaintProperty('layer-satellite-labels', 'raster-opacity', isLight ? 0.85 : 0.55);
+      map.setPaintProperty('layer-city-lights-halo', 'circle-opacity', isLight ? 0.10 : 0.36);
+      map.setPaintProperty('layer-city-lights-core', 'circle-opacity', isLight ? 0.30 : 0.86);
+    } catch {}
+  }
+
+  function setWorkspaceTheme(mode) {
+    workspaceThemeMode = mode === 'light' ? 'light' : 'dark';
+    [inlineMap, workspaceMap].forEach(m => applyWorkspaceGlobeTheme(m));
+  }
+
   function getInlineGlobePadding(hasFocused) {
-    if (typeof window === 'undefined') return { top: 100, bottom: 215, left: 0, right: 120 };
-    const isMobile = window.innerWidth <= 960;
-    const bottomPad = isMobile
-      ? Math.round(window.innerHeight * 0.34)
-      : Math.round(Math.min(245, Math.max(195, window.innerHeight * 0.31)));
-    const rightPad = isMobile ? 0 : (hasFocused ? 415 : 125);
-    return { top: isMobile ? 68 : 102, bottom: bottomPad, left: 0, right: rightPad };
+    if (typeof window === 'undefined') return { top: 24, bottom: 24, left: 0, right: 295 };
+    const vw = window.innerWidth;
+    if (vw <= 960) return { top: 14, bottom: 14, left: 14, right: 14 };
+    const is3Zone = Boolean(document.getElementById('ws-inline-globe-wrap')?.classList.contains('is-3zone'));
+    if (is3Zone) {
+      if (vw <= 1180) {
+        return { top: 18, bottom: 18, left: hasFocused ? 258 : 20, right: 266 };
+      }
+      return { top: 24, bottom: 24, left: hasFocused ? 295 : 24, right: 310 };
+    }
+    const bottomPad = Math.round(Math.min(245, Math.max(195, window.innerHeight * 0.31)));
+    const rightPad = hasFocused ? 415 : 125;
+    return { top: 102, bottom: bottomPad, left: 0, right: rightPad };
   }
 
   function buildWorkspaceMap(containerId, existingMap, onSelectShipment, zoomLevel = 2.6, withControls = true, autoSpin = false) {
@@ -1622,17 +1754,24 @@ window.MeridianGlobe = (function () {
 
     map.on('load', () => {
       attachDataLayers(map, true);
+      applyWorkspaceGlobeTheme(map);
       pushDataToMap(map, currentLocations, currentShipments, activeShipment, true);
 
       if (autoSpin) {
         let spinning = true;
         ['mousedown', 'touchstart', 'wheel'].forEach(evt => map.on(evt, () => { spinning = false; }));
-        function spinInline() {
+        function spinInline(now) {
+          const ts = now || performance.now();
           const stageEl = document.getElementById('ws-inline-globe-stage');
           const wsEl = document.getElementById('page-workspace');
-          if (map && spinning && !activeShipment && wsEl && !wsEl.classList.contains('hidden') && stageEl && !stageEl.classList.contains('hidden')) {
-            const c = map.getCenter();
-            map.setCenter([c.lng + 0.06, c.lat]);
+          if (map && wsEl && !wsEl.classList.contains('hidden') && stageEl && !stageEl.classList.contains('hidden')) {
+            if (spinning && !activeShipment) {
+              const c = map.getCenter();
+              map.setCenter([c.lng + 0.045, c.lat]);
+            }
+            if (lastInlineRoutes) {
+              map.getSource('meridian-ws-sparks')?.setData(buildWsRouteSparksGeoJSON(lastInlineRoutes, ts));
+            }
           }
           requestAnimationFrame(spinInline);
         }
@@ -1643,8 +1782,16 @@ window.MeridianGlobe = (function () {
     return map;
   }
 
+  function getInlineZooms() {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+    if (vw <= 767) return { idle: 0.78, focused: 1.50 };
+    if (vw <= 960) return { idle: 0.94, focused: 1.88 };
+    return { idle: 1.06, focused: 2.35 };
+  }
+
   function initInlineGlobe(containerId, onSelectShipment) {
-    inlineMap = buildWorkspaceMap(containerId, inlineMap, onSelectShipment, 1.06, false, true);
+    const z = getInlineZooms();
+    inlineMap = buildWorkspaceMap(containerId, inlineMap, onSelectShipment, z.idle, false, true);
     setLayerMode(activeStyleMode);
   }
 
@@ -1666,6 +1813,7 @@ window.MeridianGlobe = (function () {
 
   function focusShipment(s) {
     activeShipment = s || null;
+    const z = getInlineZooms();
     if (!s) {
       [inlineMap, workspaceMap].forEach((m, idx) => {
         if (!m) return;
@@ -1674,7 +1822,7 @@ window.MeridianGlobe = (function () {
         pushDataToMap(m, currentLocations, currentShipments, null, true);
         m.flyTo({
           center: [115, 2],
-          zoom: idx === 0 ? 1.06 : 2.2,
+          zoom: idx === 0 ? z.idle : 2.2,
           pitch: 0,
           bearing: 0,
           padding: idx === 0 ? getInlineGlobePadding(false) : { top: 0, bottom: 0, left: 0, right: 0 },
@@ -1694,7 +1842,7 @@ window.MeridianGlobe = (function () {
       if (targetPt) {
         m.flyTo({
           center: targetPt,
-          zoom: idx === 0 ? 2.35 : 3.2,
+          zoom: idx === 0 ? z.focused : 3.2,
           padding: idx === 0 ? getInlineGlobePadding(true) : { top: 0, bottom: 0, left: 0, right: 0 },
           duration: 1100,
           essential: true,
@@ -1779,6 +1927,7 @@ window.MeridianGlobe = (function () {
     focusShipment,
     zoomToPort,
     setLayerMode,
+    setWorkspaceTheme,
     resetView,
     resizeAll,
   };

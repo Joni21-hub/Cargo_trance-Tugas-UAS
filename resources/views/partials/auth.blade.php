@@ -78,7 +78,6 @@
               </div>
               <div class="role-choice-title">Pengirim (Shipper)</div>
               <div class="role-choice-tag">Eksportir · Supplier · Produsen</div>
-              <div class="role-choice-desc">Pajang katalog ekspor/impor, panggil cek fisik Operator cabang &amp; terima dana Rekening Jaminan.</div>
             </button>
 
             <button
@@ -101,12 +100,9 @@
               </div>
               <div class="role-choice-title">Pembeli (Buyer)</div>
               <div class="role-choice-tag">Importir · Distributor · Mitra Global</div>
-              <div class="role-choice-desc">Temukan mitra komoditas terverifikasi, negosiasi di Chat &amp; bayar aman via Rekening Jaminan.</div>
             </button>
           </div>
-          <div id="reg-role-hint" class="role-choice-hint">
-            Pilih salah satu peran di atas agar sistem langsung membuka ruang kerja yang sesuai.
-          </div>
+          <div id="reg-role-hint" class="role-choice-hint hidden"></div>
         </div>
 
         <div class="form-grid-2">
@@ -126,25 +122,37 @@
             <input type="email" id="reg-email" class="input" required placeholder="nama@perusahaan.com">
           </div>
           <div class="field">
-            <label for="reg-phone">Nomor Telepon / WhatsApp <span class="req">*</span></label>
-            <input type="text" id="reg-phone" class="input" required placeholder="+62 812 xxxx xxxx">
+            <div class="field-label-row">
+              <label for="reg-phone">No. Telepon / WhatsApp <span class="req">*</span></label>
+              <span id="reg-phone-mode-hint" class="auth-mode-pill">OTP WA &amp; Gmail</span>
+            </div>
+            <input type="text" id="reg-phone" class="input" required placeholder="+62 812xxxx / +1 415xxxx" oninput="MeridianApp.syncPhoneVerificationHint()">
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="field">
-            <label for="reg-city">Kota / Daerah</label>
-            <input type="text" id="reg-city" class="input" placeholder="Cth: Lhokseumawe / Los Angeles">
+            <div class="field-label-row">
+              <label for="reg-city">Kota / Daerah</label>
+              <button type="button" id="btn-detect-reg-location" class="auth-inline-link auth-loc-btn" onclick="MeridianApp.detectRegistrationLocation({ silent: false })">
+                Deteksi Lokasi
+              </button>
+            </div>
+            <input type="text" id="reg-city" class="input" placeholder="Cth: Lhokseumawe / Los Angeles" oninput="this.dataset.autofilled='0'">
           </div>
           <div class="field">
             <label for="reg-country">Negara</label>
-            <input type="text" id="reg-country" class="input" placeholder="Cth: Indonesia / Amerika Serikat" data-autofilled="1">
+            <input type="text" id="reg-country" class="input" placeholder="Cth: Indonesia / Amerika Serikat" data-autofilled="1" oninput="this.dataset.autofilled='0'; MeridianApp.syncPhoneVerificationHint()">
           </div>
         </div>
+        <input type="hidden" id="reg-lat" value="">
+        <input type="hidden" id="reg-lng" value="">
+        <input type="hidden" id="reg-location-source" value="">
+        <div id="reg-loc-status" class="auth-loc-status hidden"></div>
 
         <div class="field">
-          <label for="reg-identity" id="lbl-reg-identity">Nomor Identitas / NIB / NPWP (Untuk Verifikasi Admin)</label>
-          <input type="text" id="reg-identity" class="input mono" placeholder="Opsional: NIB / NPWP / Izin Usaha">
+          <label for="reg-identity" id="lbl-reg-identity">NIB / NPWP (Opsional)</label>
+          <input type="text" id="reg-identity" class="input mono" placeholder="NIB / NPWP / Izin Usaha">
         </div>
 
         <div class="form-grid-2">
@@ -165,11 +173,53 @@
           </div>
         </div>
 
+        <label class="auth-terms-row" for="reg-terms-accepted">
+          <input type="checkbox" id="reg-terms-accepted" required>
+          <span>
+            Saya menyetujui
+            <button type="button" class="auth-inline-link" onclick="MeridianApp.openLegalModal('terms')">Syarat &amp; Ketentuan</button>
+            serta
+            <button type="button" class="auth-inline-link" onclick="MeridianApp.openLegalModal('privacy')">Kebijakan Privasi</button>
+            Meridian.
+          </span>
+        </label>
+
         <button type="submit" id="btn-register-submit" class="btn btn-accent btn-lg" style="width:100%;margin-top:6px;">
-          Pilih Peran (Pengirim / Pembeli) untuk Daftar
+          Daftar Sekarang
         </button>
-        <div class="field-hint" style="text-align:center;margin-top:8px;">
-          Akun petugas Operator Cabang hanya dibuat dan ditugaskan langsung oleh Administrator.
+      </form>
+
+      <!-- FORM VERIFIKASI OTP PENDAFTARAN (GMAIL + WHATSAPP / GMAIL SAJA UNTUK NO. LUAR NEGERI) -->
+      <form id="form-register-otp" class="hidden" onsubmit="MeridianApp.handleVerifyRegisterOtpSubmit(event)">
+        <div id="otp-mode-banner" class="auth-otp-banner"></div>
+
+        <div id="otp-inputs-grid" class="auth-otp-grid">
+          <div class="field">
+            <label for="otp-email-code">Kode OTP Gmail <span class="req">*</span></label>
+            <input type="text" id="otp-email-code" class="input mono auth-otp-input" inputmode="numeric" maxlength="6" pattern="\d{6}" required placeholder="6 digit kode email">
+            <div id="otp-email-target" class="field-hint"></div>
+          </div>
+
+          <div class="field" id="otp-wa-group">
+            <label for="otp-wa-code">Kode OTP WhatsApp <span class="req">*</span></label>
+            <input type="text" id="otp-wa-code" class="input mono auth-otp-input" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="6 digit kode WA">
+            <div id="otp-wa-target" class="field-hint"></div>
+          </div>
+        </div>
+
+        <div id="otp-dev-preview" class="auth-dev-preview hidden"></div>
+
+        <button type="submit" id="btn-verify-otp-submit" class="btn btn-accent btn-lg auth-submit-btn" style="width:100%;margin-top:6px;">
+          Verifikasi &amp; Aktifkan Akun
+        </button>
+
+        <div class="auth-recovery-footer" style="margin-top:14px;">
+          <button type="button" class="auth-inline-link" onclick="MeridianApp.cancelRegistrationOtp()">
+            &larr; Ubah Data Daftar
+          </button>
+          <button type="button" id="btn-resend-reg-otp" class="auth-inline-link" onclick="MeridianApp.resendRegistrationOtp()">
+            Kirim Ulang OTP
+          </button>
         </div>
       </form>
 

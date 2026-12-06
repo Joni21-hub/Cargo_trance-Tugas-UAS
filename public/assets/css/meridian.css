@@ -1583,11 +1583,11 @@ html, body {
   box-shadow: 0 2px 12px rgba(2, 132, 199, 0.28);
 }
 
-/* Nusantara Coffee Directory Grid (Non-Marketplace, No Price) */
+/* Nusantara Coffee Directory Grid (Non-Marketplace, No Price — 2 cards per row) */
 .coffee-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
 .coffee-card {
   padding: 18px;

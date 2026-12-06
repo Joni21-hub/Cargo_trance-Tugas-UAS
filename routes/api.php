@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AdminWhatsAppController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\DashboardController;
@@ -27,6 +28,9 @@ $registerMeridianApi = function () {
     // ---------------------------------------------------------
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/register/initiate', [AuthController::class, 'initiateRegister']);
+    Route::post('/register/verify-otp', [AuthController::class, 'verifyRegisterOtp']);
+    Route::post('/register/resend-otp', [AuthController::class, 'resendRegisterOtp']);
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -50,9 +54,11 @@ $registerMeridianApi = function () {
     Route::get('/locations', fn () => response()->json(['success' => true, 'data' => Location::orderBy('island')->orderBy('name')->get()]));
     Route::get('/carriers', fn () => response()->json(['success' => true, 'data' => Carrier::where('is_active', true)->orderBy('name')->get()]));
 
-    // External API Integrations (Open-Meteo Live Weather & Geocoding)
+    // External API Integrations (Open-Meteo Live Weather, Geocoding & Auto-Location)
     Route::get('/weather', [WeatherController::class, 'show']);
     Route::get('/geocode', [GeocodingController::class, 'show']);
+    Route::get('/location/reverse', [GeocodingController::class, 'reverse']);
+    Route::get('/location/detect', [GeocodingController::class, 'detect']);
 
     // ---------------------------------------------------------
     // 1. AUTHENTICATED USER ENDPOINTS (SESSION COOKIE OR SANCTUM BEARER)
@@ -161,6 +167,14 @@ $registerMeridianApi = function () {
             Route::post('/locations', [AdminController::class, 'storeLocation']);
             Route::match(['put', 'patch'], '/locations/{id}', [AdminController::class, 'updateLocation']);
             Route::post('/support-tickets/{id}/reply', [SupportTicketController::class, 'reply']);
+
+            // WhatsApp Web OTP Gateway (Baileys QR Session Management)
+            Route::prefix('wa')->group(function () {
+                Route::get('/status', [AdminWhatsAppController::class, 'status']);
+                Route::post('/connect', [AdminWhatsAppController::class, 'connect']);
+                Route::post('/disconnect', [AdminWhatsAppController::class, 'disconnect']);
+                Route::post('/test-send', [AdminWhatsAppController::class, 'testSend']);
+            });
         });
     });
 };

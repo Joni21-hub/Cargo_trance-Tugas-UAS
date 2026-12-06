@@ -32,4 +32,43 @@ class GeocodingController extends BaseApiController
 
         return $this->sendResponse($result, 'Koordinat lokasi berhasil ditemukan.');
     }
+
+    /**
+     * GET /api/v1/location/reverse?lat=5.18&lng=97.15
+     * Convert browser GPS coordinates into City/Region & Country.
+     */
+    public function reverse(Request $request): JsonResponse
+    {
+        $lat = $request->query('lat');
+        $lng = $request->query('lng');
+
+        if (!is_numeric($lat) || !is_numeric($lng)) {
+            return $this->sendError('Koordinat lintang (lat) dan bujur (lng) yang valid wajib dikirim.', null, 422);
+        }
+
+        $latF = (float) $lat;
+        $lngF = (float) $lng;
+        if ($latF < -90 || $latF > 90 || $lngF < -180 || $lngF > 180) {
+            return $this->sendError('Rentang koordinat geografis tidak valid.', null, 422);
+        }
+
+        $result = $this->geocodingService->reverseGeocode($latF, $lngF);
+
+        if (!$result['found']) {
+            return $this->sendError('Nama kota/negara pada koordinat tersebut belum teridentifikasi.', $result, 404);
+        }
+
+        return $this->sendResponse($result, 'Lokasi berhasil dideteksi.');
+    }
+
+    /**
+     * GET /api/v1/location/detect
+     * Approximate city/country lookup via client IP with graceful local fallback.
+     */
+    public function detect(Request $request): JsonResponse
+    {
+        $result = $this->geocodingService->detectFromIp($request->ip());
+
+        return $this->sendResponse($result, $result['found'] ? 'Lokasi IP terdeteksi.' : 'Gunakan GPS peramban untuk deteksi akurat.');
+    }
 }

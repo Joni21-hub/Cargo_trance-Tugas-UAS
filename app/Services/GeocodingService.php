@@ -146,4 +146,156 @@ class GeocodingService
             ];
         });
     }
+
+    /**
+     * Reverse-geocode browser GPS coordinates (latitude, longitude) into City/Region and Country.
+     * Uses OpenStreetMap Nominatim (with 24-hour cache) + nearest local hub preset fallback if offline.
+     *
+     * @return array{found: bool, source: string, city: string|null, country: string|null, display_name: string|null, latitude: float, longitude: float}
+     */
+    public function reverseGeocode(float $lat, float $lng): array
+    {
+        $rLat = round($lat, 4);
+        $rLng = round($lng, 4);
+        $cacheKey = 'meridian_revgeo_' . md5("{$rLat},{$rLng}");
+
+        return Cache::remember($cacheKey, 86400, function () use ($lat, $lng, $rLat, $rLng) {
+            try {
+                $response = Http::withHeaders([
+                    'User-Agent' => 'MeridianCargoPlatform/1.0 (https://mymeridian.my.id)',
+                    'Accept' => 'application/json',
+                ])->timeout(5)->get('https://nominatim.openstreetmap.org/reverse', [
+                    'format' => 'jsonv2',
+                    'lat' => $lat,
+                    'lon' => $lng,
+                    'zoom' => 10,
+                    'accept-language' => 'id',
+                ]);
+
+                if ($response->successful()) {
+                    $json = $response->json();
+                    $addr = $json['address'] ?? [];
+                    $city = $addr['city']
+                        ?? $addr['town']
+                        ?? $addr['municipality']
+                        ?? $addr['county']
+                        ?? $addr['state_district']
+                        ?? $addr['state']
+                        ?? null;
+                    $country = $addr['country'] ?? null;
+
+                    if ($city || $country) {
+                        return [
+                            'found' => true,
+                            'source' => 'OpenStreetMap Nominatim',
+                            'city' => $city,
+                            'country' => $country,
+                            'display_name' => trim(implode(', ', array_filter([$city, $country]))),
+                            'latitude' => $rLat,
+                            'longitude' => $rLng,
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Reverse geocoding failed: ' . $e->getMessage());
+            }
+
+            // Fallback: find nearest preset city within ~180 km via Haversine distance
+            $best = null;
+            $bestKm = INF;
+            foreach (self::LOCAL_PRESETS as $preset) {
+                $km = $this->haversineKm($lat, $lng, $preset['lat'], $preset['lng']);
+                if ($km < $bestKm) {
+                    $bestKm = $km;
+                    $best = $preset;
+                }
+            }
+
+            if ($best && $bestKm <= 180) {
+                return [
+                    'found' => true,
+                    'source' => 'Fallback Nearest Hub',
+                    'city' => trim(explode(',', $best['name'])[0]),
+                    'country' => $best['country'],
+                    'display_name' => trim(explode(',', $best['name'])[0]) . ', ' . $best['country'],
+                    'latitude' => $rLat,
+                    'longitude' => $rLng,
+                ];
+            }
+
+            return [
+                'found' => false,
+                'source' => 'Unresolved',
+                'city' => null,
+                'country' => null,
+                'display_name' => null,
+                'latitude' => $rLat,
+                'longitude' => $rLng,
+            ];
+        });
+    }
+
+    /**
+     * Best-effort approximate city/country lookup from public client IP address.
+     * On localhost/private IPs returns needs_browser_gps = true cleanly without failing.
+     *
+     * @return array{found: bool, needs_browser_gps: bool, source: string, city: string|null, country: string|null, latitude: float|null, longitude: float|null}
+     */
+    public function detectFromIp(?string $ip): array
+    {
+        $cleanIp = trim((string) $ip);
+        $isPrivate = $cleanIp === ''
+            || filter_var($cleanIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+
+        if ($isPrivate) {
+            return [
+                'found' => false,
+                'needs_browser_gps' => true,
+                'source' => 'Private/Local IP',
+                'city' => null,
+                'country' => null,
+                'latitude' => null,
+                'longitude' => null,
+            ];
+        }
+
+        return Cache::remember('meridian_ipgeo_' . sha1($cleanIp), 21600, function () use ($cleanIp) {
+            try {
+                $res = Http::timeout(3)->get("https://ipwho.is/{$cleanIp}");
+                if ($res->successful() && $res->json('success') === true) {
+                    return [
+                        'found' => true,
+                        'needs_browser_gps' => false,
+                        'source' => 'IP Geolocation',
+                        'city' => $res->json('city'),
+                        'country' => $res->json('country'),
+                        'latitude' => $res->json('latitude') !== null ? round((float) $res->json('latitude'), 4) : null,
+                        'longitude' => $res->json('longitude') !== null ? round((float) $res->json('longitude'), 4) : null,
+                    ];
+                }
+            } catch (\Throwable $e) {
+                Log::warning('IP geolocation lookup skipped: ' . $e->getMessage());
+            }
+
+            return [
+                'found' => false,
+                'needs_browser_gps' => true,
+                'source' => 'Unavailable',
+                'city' => null,
+                'country' => null,
+                'latitude' => null,
+                'longitude' => null,
+            ];
+        });
+    }
+
+    protected function haversineKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r = 6371.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * (sin($dLng / 2) ** 2);
+
+        return 2 * $r * asin(min(1.0, sqrt($a)));
+    }
 }

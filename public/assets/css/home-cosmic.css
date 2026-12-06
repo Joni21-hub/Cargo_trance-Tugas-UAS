@@ -1355,6 +1355,168 @@
   color: #ffffff;
 }
 
+/* Panel kanan: teks selalu terbungkus rapi, tidak pernah terpotong */
+#page-auth .arena-auth-right-content,
+#page-auth .arena-auth-right-mid,
+#page-auth .arena-auth-mini-row p { min-width: 0; }
+#page-auth .auth-right-title {
+  font-size: clamp(22px, 2.1vw, 28px);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  margin-bottom: 6px;
+}
+#page-auth .arena-auth-mini-row p { overflow-wrap: break-word; }
+
+/* Formulir daftar lebih ringkas & baseline rata di semua kolom */
+#page-auth #form-register .field { margin-bottom: 10px; }
+#page-auth #form-register #reg-role-field { margin-bottom: 12px; }
+#page-auth #form-register .field-label-row,
+#page-auth #form-register .form-grid-2 .field > label {
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 5px;
+}
+#page-auth #form-register .field-label-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 0;
+  line-height: 1.25;
+}
+#page-auth .role-choice-card { gap: 3px; padding: 11px 13px !important; }
+#page-auth .role-choice-hint {
+  margin-top: 8px;
+  padding: 8px 12px;
+  font-size: 11.5px;
+}
+
+/* Deteksi lokasi otomatis, indikator OTP nomor, checkbox S&K, & layar verifikasi OTP */
+#page-auth .auth-mode-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+#page-auth .auth-mode-pill.is-foreign {
+  color: #bae6fd;
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.30);
+}
+#page-auth .auth-loc-btn {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #38bdf8 !important;
+  white-space: nowrap;
+}
+#page-auth .auth-loc-status {
+  margin: -6px 0 12px;
+  font-size: 11px;
+  color: #7dd3fc;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#page-auth .auth-loc-status.is-muted { color: #94a3b8; }
+#page-auth .auth-terms-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 4px 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+#page-auth .auth-terms-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#page-auth .auth-otp-banner {
+  background: rgba(56, 189, 248, 0.10);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  margin-bottom: 16px;
+}
+#page-auth .auth-otp-banner strong { color: #38bdf8; }
+#page-auth .auth-otp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#page-auth .auth-otp-grid.is-single {
+  grid-template-columns: 1fr;
+}
+#page-auth .auth-otp-input {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+}
+@media (max-width: 640px) {
+  #page-auth .auth-otp-grid { grid-template-columns: 1fr; }
+}
+
+/* Mode Daftar (desktop): kartu pas setinggi layar, formulir bergulir di panel kiri,
+   foto & ringkasan di panel kanan tetap utuh setinggi kartu (tidak ikut terpotong). */
+@media (min-width: 961px) {
+  #page-auth.is-register-mode {
+    padding: 24px 20px;
+    align-items: center;
+  }
+  #page-auth .auth-glass-shell.is-register {
+    max-width: 1100px;
+    height: calc(100vh - 48px);
+    height: calc(100dvh - 48px);
+    min-height: 620px;
+    max-height: 960px;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.68fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #page-auth .auth-glass-shell.is-register .auth-left {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 22px 34px 20px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+  #page-auth.is-register-mode .auth-top-row { margin-bottom: 14px; }
+  #page-auth.is-register-mode .auth-heading { font-size: 22px; margin-bottom: 4px; }
+  #page-auth.is-register-mode .auth-sub { margin-bottom: 12px; font-size: 13px; }
+  #page-auth.is-register-mode .auth-tabs { margin-bottom: 14px; }
+  #page-auth.is-register-mode .input { padding-top: 9px; padding-bottom: 9px; }
+  #page-auth .auth-glass-shell.is-register .auth-left::-webkit-scrollbar { width: 8px; }
+  #page-auth .auth-glass-shell.is-register .auth-left::-webkit-scrollbar-track { background: transparent; }
+  #page-auth .auth-glass-shell.is-register .auth-left::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.30);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  #page-auth .auth-glass-shell.is-register .auth-left::-webkit-scrollbar-thumb:hover {
+    background: rgba(186, 230, 253, 0.50);
+    background-clip: padding-box;
+  }
+  #page-auth .auth-glass-shell.is-register .auth-right { min-height: 0; }
+  #page-auth .auth-glass-shell.is-register .arena-auth-right-content { padding: 32px 30px; }
+}
+
 /* Hide MapLibre compact watermark on hero card */
 #page-home .maplibregl-ctrl-attrib { display: none; }
 
@@ -1364,15 +1526,22 @@
   #page-home .brand-divider { display: none; }
 }
 
+@media (max-width: 1024px) {
+  #page-auth .auth-left { padding: 28px 26px; }
+  .hero-mm-tablet-bezel { width: min(560px, 92vw); }
+}
+
 @media (max-width: 960px) {
   .arena-slides-stack { padding: 0; gap: 0; }
   .arena-slide { min-height: 520px; border-radius: 0; }
   .arena-slide-hero-mm { min-height: 100svh; padding-top: 60px; }
-  .hero-mm-globe-cradle { width: 380px; height: 380px; top: 49%; }
-  .arena-slide-inner { padding: 38px 24px 40px; }
+  .hero-mm-globe-cradle { width: 350px; height: 350px; top: 47%; }
+  .arena-slide-inner { padding: 36px 24px 38px; }
   .arena-trust-layout,
   .arena-network-split,
   .arena-cargo-split { grid-template-columns: 1fr; gap: 22px; }
+  .arena-square-3x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .arena-fee-strip { flex-wrap: wrap; gap: 8px; }
   .arena-thin-node.is-step { margin-left: 0; }
   .arena-thin-node.is-step::before { left: -30px; width: 22px; }
   .arena-thin-node.is-step::after { left: -33px; }
@@ -1380,29 +1549,45 @@
   #page-home .brand-divider,
   #page-home .pub-nav-links { display: none; }
   #page-home .pub-nav-inner { padding: 0 18px; }
-  #page-auth .auth-glass-shell { grid-template-columns: 1fr; }
+  #page-auth .auth-glass-shell {
+    grid-template-columns: 1fr;
+    max-width: 540px;
+    margin: 0 auto;
+  }
   #page-auth .auth-right { display: none; }
-  #page-auth .auth-left { padding: 28px 20px; }
+  #page-auth .auth-left { padding: 28px 24px; }
 }
 
 @media (max-width: 640px) {
-  #page-home .pub-nav-inner { height: 58px; padding: 0 14px; gap: 10px; }
+  #page-home .pub-nav-inner { height: 54px; padding: 0 12px; gap: 8px; }
   #page-home .pub-nav-actions { gap: 6px; }
+  #page-home .pub-nav-actions .btn { min-height: 34px; padding: 5px 10px; font-size: 11.5px; }
   #page-home .hide-xs { display: none; }
   .arena-slides-stack { padding: 0; margin: 0; gap: 0; }
-  .arena-slide { min-height: 480px; border-radius: 0; }
-  .arena-slide-hero-mm { min-height: 100svh; padding-top: 58px; }
-  .hero-mm-content { padding: 16px 14px 24px; }
-  .hero-mm-brand-sub { font-size: 9.5px; letter-spacing: 0.08em; }
-  .hero-mm-globe-cradle { width: 310px; height: 310px; top: 48%; }
+  .arena-slide { min-height: 460px; border-radius: 0; }
+  .arena-slide-hero-mm { min-height: 100svh; padding-top: 54px; }
+  .hero-mm-content { padding: 12px 12px 18px; }
+  .hero-mm-brand-title { font-size: clamp(24px, 7vw, 30px); letter-spacing: 0.10em; }
+  .hero-mm-brand-sub { font-size: 8.8px; letter-spacing: 0.06em; line-height: 1.4; max-width: 315px; margin: 5px auto 0; }
+  .hero-mm-globe-cradle { width: min(268px, 72vw); height: min(268px, 72vw); top: 44%; }
+  .hero-mm-tablet-bezel { width: 100%; padding: 5px; border-radius: 16px; }
+  .hero-mm-tablet-screen { padding: 10px 11px; }
   .hero-mm-track-dock { width: min(350px, 92vw); }
-  .arena-slide-inner { padding: 32px 18px 34px; gap: 18px; }
+  .arena-slide-inner { padding: 28px 16px 32px; gap: 16px; }
   .arena-blue-2x2 { grid-template-columns: 1fr; gap: 10px; }
-  .arena-square-3x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  #page-home .pub-footer-inner { padding: 20px 16px; }
-  #page-auth { padding: 18px 12px; }
+  .arena-square-3x2 { grid-template-columns: 1fr; gap: 10px; }
+  #page-home .pub-footer-inner { padding: 18px 14px; }
+  #page-auth { padding: 14px 10px 24px; align-items: flex-start; }
+  #page-auth .auth-left { padding: 20px 16px; }
+  #page-auth .auth-top-row { flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  #page-auth .auth-top-row .btn { min-height: 34px; padding: 5px 10px; font-size: 11.5px; }
+  #page-auth .auth-heading { font-size: 20px; }
+  #page-auth .auth-sub { font-size: 12.5px; margin-bottom: 14px; }
   #page-auth .role-choice-grid,
-  #page-auth .form-grid-2 { grid-template-columns: 1fr; }
+  #page-auth .form-grid-2 { grid-template-columns: 1fr; gap: 10px; }
+  #page-auth .role-choice-card { padding: 12px 13px; }
   #page-auth .input,
-  #page-auth .btn { min-height: 42px; }
+  #page-auth .select,
+  #page-auth #btn-login-submit,
+  #page-auth .auth-submit-btn { min-height: 42px; }
 }

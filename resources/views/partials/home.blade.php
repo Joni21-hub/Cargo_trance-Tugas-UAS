@@ -63,7 +63,7 @@
       <div class="hero-mm-content">
         <div class="hero-mm-top">
           <h1 class="hero-mm-brand-title"><span class="arena-blue-lead">M</span>ERIDIAN</h1>
-          <p class="hero-mm-brand-sub">SOLUSI PIHAK KETIGA EKSPOR, IMPOR &amp; REKENING JAMINAN 2%</p>
+          <p class="hero-mm-brand-sub">SOLUSI PIHAK KETIGA LOGISTIK ANTARPULAU, ANTARNEGARA &amp; REKENING JAMINAN 2%</p>
         </div>
 
         <!-- FLOATING INTERACTIVE GLASS COMMAND TABLET -->
@@ -117,7 +117,7 @@
         <div class="arena-about-body">
           <h2 class="arena-slide-h2">Tentang Meridian</h2>
           <p class="arena-clean-p">
-            Meridian hadir sebagai pihak ketiga netral yang menjamin keamanan transaksi ekspor &amp; impor lintas 5 pulau Indonesia hingga pasar internasional.
+            Meridian hadir sebagai pihak ketiga netral yang menjamin keamanan pengiriman logistik domestik antarpulau di 5 pulau Indonesia hingga ekspor–impor antarnegara.
           </p>
           <p class="arena-clean-p">
             Petugas cabang memeriksa fisik barang, menimbang berat sah, dan memasang segel ISO 6346 sebelum muatan diberangkatkan via laut atau udara.
@@ -403,8 +403,12 @@
         @include('partials.brand-logo')
         <span>&copy; {{ date('Y') }} Meridian Global &mdash; Transport, Export-Import &amp; Escrow 2%</span>
       </div>
-      <div class="pub-footer-tech">
-        ISO 6346 &middot; Peta 3D Multimoda &middot; Rekening Jaminan 2% &middot; Open-Meteo
+      <div class="pub-footer-tech" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <button type="button" class="auth-inline-link" onclick="MeridianApp.openLegalModal('terms')" style="font-size:11.5px;color:#93c5fd;">Syarat &amp; Ketentuan</button>
+        <span aria-hidden="true">&middot;</span>
+        <button type="button" class="auth-inline-link" onclick="MeridianApp.openLegalModal('privacy')" style="font-size:11.5px;color:#93c5fd;">Kebijakan Privasi</button>
+        <span aria-hidden="true" class="hide-xs">&middot;</span>
+        <span class="hide-xs">ISO 6346 &middot; Escrow 2%</span>
       </div>
     </div>
   </footer>

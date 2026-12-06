@@ -43,3 +43,8 @@ Wallet_*.zip
 
 # Local personal checklist (keep out of public repo)
 Roadmap_UAS.md
+
+# Local WhatsApp Web Gateway dependencies & session credentials
+/wa-gateway/node_modules
+/wa-gateway/auth_info
+/wa-gateway/*.log
