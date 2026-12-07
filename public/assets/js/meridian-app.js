@@ -556,14 +556,116 @@ window.MeridianApp = (function () {
     hint.innerHTML = `Setor Buyer 100%: <strong>${fmtMoney(b.gross)}</strong> &middot; Komisi Meridian ${b.rate}%: <strong style="color:var(--warn);">-${fmtMoney(b.fee)}</strong> &middot; Cair Bersih Shipper (98%): <strong style="color:var(--ok);">${fmtMoney(b.net)}</strong>`;
   }
 
+  const CARGO_CATEGORIES = [
+    'Hasil Bumi, Rempah & Kopi',
+    'Manufaktur, Mesin & Industri',
+    'Elektronik & Suku Cadang',
+    'Tekstil, Furnitur & Kerajinan',
+    'Bahan Baku & Pangan',
+    'Barang Impor & Kargo Umum',
+  ];
+
+  function inferCargoCategory(text) {
+    const s = String(text || '').toLowerCase();
+    if (/kopi|arabika|robusta|liberika|rempah|kakao|lada|cengkeh|teh|sawit|vanili|karet/.test(s)) {
+      return 'Hasil Bumi, Rempah & Kopi';
+    }
+    if (/elektronik|chip|komponen|baterai|panel|sensor|komputer/.test(s)) {
+      return 'Elektronik & Suku Cadang';
+    }
+    if (/furnitur|jati|rotan|tekstil|kain|garmen|kerajinan|kayu/.test(s)) {
+      return 'Tekstil, Furnitur & Kerajinan';
+    }
+    if (/pangan|beras|gula|tepung|ikan|udang|beku|makanan/.test(s)) {
+      return 'Bahan Baku & Pangan';
+    }
+    if (/mesin|industri|baja|otomotif|pabrik|traktor/.test(s)) {
+      return 'Manufaktur, Mesin & Industri';
+    }
+    return 'Hasil Bumi, Rempah & Kopi';
+  }
+
+  function resolvePickupTransportMode(pkp) {
+    if (!pkp) return 'SEA';
+    const bType = pkp.branch_location?.type;
+    const dType = pkp.destination_location?.type;
+    if (bType === 'AIRPORT' || dType === 'AIRPORT') return 'AIR';
+    if (bType === 'PORT' && dType === 'PORT') return 'SEA';
+    if (pkp.preferred_mode === 'AIR' || pkp.preferred_mode === 'SEA') return pkp.preferred_mode;
+    if (pkp.target_days && Number(pkp.target_days) <= 7) return 'AIR';
+    return 'SEA';
+  }
+
+  function resolvePickupCargoSpecs(pkp) {
+    if (!pkp) {
+      const defCategory = inferCargoCategory(state.user?.company_name || '');
+      return {
+        itemName: '',
+        category: defCategory,
+        weightKg: 18000,
+        quantity: 300,
+        volumeCbm: 56.3,
+        hasExplicitWeight: false,
+        isLegacyNumericOnly: false,
+      };
+    }
+    const rawSummary = String(pkp.commodity_summary || '').trim();
+    const numericOnlyMatch = rawSummary.match(/^(\d+(?:[.,]\d+)?)\s*(kg|ton)?$/i);
+    let itemName = rawSummary;
+    let isLegacyNumericOnly = false;
+    let legacyParsedKg = null;
+
+    if (numericOnlyMatch) {
+      isLegacyNumericOnly = true;
+      itemName = '';
+      const rawNum = parseFloat(numericOnlyMatch[1].replace(',', '.'));
+      const unit = (numericOnlyMatch[2] || 'kg').toLowerCase();
+      if (!isNaN(rawNum) && rawNum > 0) {
+        legacyParsedKg = unit === 'ton' ? rawNum * 1000 : rawNum;
+      }
+    }
+
+    const explicitWeight = Number(pkp.estimated_weight_kg || 0);
+    const weightKg = explicitWeight > 0
+      ? explicitWeight
+      : (legacyParsedKg && legacyParsedKg > 0 ? legacyParsedKg : 18000);
+    const explicitQty = Number(pkp.estimated_quantity || 0);
+    const quantity = explicitQty > 0
+      ? explicitQty
+      : Math.max(1, Math.round(weightKg / 60));
+    const category = (pkp.cargo_category && CARGO_CATEGORIES.includes(pkp.cargo_category))
+      ? pkp.cargo_category
+      : inferCargoCategory(`${itemName} ${pkp.shipper?.company_name || ''} ${pkp.shipper?.name || ''}`);
+    const volumeCbm = Math.max(0.5, Math.round((weightKg / 320) * 10) / 10);
+
+    return {
+      itemName,
+      category,
+      weightKg,
+      quantity,
+      volumeCbm,
+      hasExplicitWeight: explicitWeight > 0 || Boolean(legacyParsedKg),
+      isLegacyNumericOnly,
+    };
+  }
+
+  function formatPickupCargoLine(pkp) {
+    if (!pkp) return 'Muatan Kargo';
+    const specs = resolvePickupCargoSpecs(pkp);
+    const label = specs.itemName || 'Muatan Kargo';
+    const parts = [label];
+    if (Number(pkp.estimated_weight_kg) > 0 || specs.isLegacyNumericOnly) {
+      parts.push(`${Number(specs.weightKg).toLocaleString('id-ID')} kg`);
+    }
+    if (Number(pkp.estimated_quantity) > 0) {
+      parts.push(`${Number(pkp.estimated_quantity).toLocaleString('id-ID')} Koli`);
+    }
+    return parts.join(' · ');
+  }
+
   function renderMemberVerifiedCardHtml(member, expectedType = 'buyer') {
     if (!member || !member.id) {
-      const ex = expectedType === 'shipper' ? 'MRD-SHP-0008' : 'MRD-BYR-0013';
-      const roleName = expectedType === 'shipper' ? 'Pengirim (Shipper)' : 'Pembeli (Buyer)';
-      return `
-        <div class="member-hint-card">
-          Masukkan kode <strong>ID ${roleName}</strong> resmi (contoh: <span class="mono">${ex}</span>) hasil kesepakatan di Obrolan (Chat), lalu klik <strong>Cek ID</strong>.
-        </div>`;
+      return '';
     }
     const code = formatMemberCode(member);
     const locParts = [member.city, member.country].filter(Boolean).join(', ');
@@ -1995,21 +2097,24 @@ window.MeridianApp = (function () {
       <input type="text" class="ws-3z-search" value="${esc(wsRightSearch)}" placeholder="Cari resi atau kontainer..." oninput="MeridianApp.setRightPanelSearch(this.value)">
 
       <div class="ws-3z-list">
-        ${activeCalls.map(p => `
+        ${activeCalls.map(p => {
+          const pMode = resolvePickupTransportMode(p);
+          return `
           <div class="ws-3z-item is-pickup">
             <div class="ws-3z-item-top">
               <span class="mono ws-3z-track">${esc(p.request_code)}</span>
-              <span class="ws-3z-mode">Cek Fisik</span>
+              <span class="ws-3z-mode">${pMode === 'AIR' ? 'Udara' : 'Laut'} &middot; Cek Fisik</span>
             </div>
             <div class="ws-3z-route">${esc(p.pickup_city)} &rarr; ${esc(p.destination_location?.code || 'POD')}</div>
             <div class="ws-3z-item-foot">
-              <span class="ws-3z-cargo">${esc(p.commodity_summary || 'Menunggu Operator')}</span>
+              <span class="ws-3z-cargo">${esc(formatPickupCargoLine(p))}</span>
               <div style="display:flex;gap:4px;">
                 ${p.assigned_operator ? `<button type="button" class="ws-3z-detail-btn" onclick="MeridianApp.startChatWith(${p.assigned_operator.id})">Chat</button>` : ''}
                 <button type="button" class="ws-3z-detail-btn is-danger" onclick="MeridianApp.handleCancelPickup(${p.id})">Batal</button>
               </div>
             </div>
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
 
         ${list.length === 0 && activeCalls.length === 0
           ? `<div class="ws-3z-empty">Belum ada pengiriman pada filter ini.</div>`
@@ -3785,7 +3890,7 @@ window.MeridianApp = (function () {
                     </div>
                     <div>
                       <div class="muted-sm">Barang &amp; Kesepakatan Jaminan</div>
-                      <strong>${esc(p.commodity_summary)}</strong>
+                      <strong>${esc(formatPickupCargoLine(p))}</strong>
                       <div style="font-size:13px;">Pembeli: ${esc(p.buyer?.name || 'Belum dipilih')} ${p.buyer ? `<span class="mono" style="color:#7dd3fc;">(${esc(formatMemberCode(p.buyer))})</span>` : ''} &middot; Jaminan: <strong>${fmtMoney(p.agreed_escrow_usd)}</strong></div>
                     </div>
                     <div>
@@ -3805,14 +3910,38 @@ window.MeridianApp = (function () {
       `;
     } else if (state.operatorTab === 'create') {
       const pkp = state.prefillPickupId ? state.pickupRequests.find(x => x.id === state.prefillPickupId) : null;
-      const mode = pkp?.preferred_mode || 'SEA';
+      const mode = resolvePickupTransportMode(pkp);
+      const wantLocType = mode === 'AIR' ? 'AIRPORT' : 'PORT';
+      const cargoSpecs = resolvePickupCargoSpecs(pkp);
       const today = new Date();
       const dep = new Date(today.getTime() + 86400000).toISOString().slice(0, 10);
-      const arrDays = mode === 'AIR' ? (pkp?.target_days || 5) : 18;
+      const arrDays = Number(pkp?.target_days) > 0 ? Number(pkp.target_days) : (mode === 'AIR' ? 5 : 18);
       const arr = new Date(today.getTime() + arrDays * 86400000).toISOString().slice(0, 10);
-      const defaultIso = generateIso6346('MSKU');
-      const defaultOriginId = pkp?.branch_location_id || state.user?.location_id || state.locations[0]?.id;
-      const defaultDestId = pkp?.destination_location_id || state.locations.find(l => l.code === 'USLAX')?.id || state.locations.find(l => l.code === 'NLRTM')?.id;
+      const defaultIso = mode === 'AIR' ? '' : generateIso6346('MSKU');
+
+      const modeLocations = state.locations.filter(l => l.type === wantLocType);
+      const locPool = modeLocations.length > 0 ? modeLocations : state.locations;
+      const rawOrigin = state.locations.find(l => l.id === Number(pkp?.branch_location_id || state.user?.location_id));
+      const resolvedOrigin = (rawOrigin && rawOrigin.type === wantLocType)
+        ? rawOrigin
+        : (locPool.find(l => rawOrigin && l.island === rawOrigin.island) || locPool.find(l => l.island !== 'Internasional') || locPool[0]);
+      const defaultOriginId = resolvedOrigin?.id;
+
+      const rawDest = state.locations.find(l => l.id === Number(pkp?.destination_location_id));
+      const resolvedDest = (rawDest && rawDest.type === wantLocType)
+        ? rawDest
+        : (locPool.find(l => rawDest && l.country === rawDest.country && l.id !== defaultOriginId)
+          || locPool.find(l => l.code === (mode === 'AIR' ? 'USJFK' : 'USLAX'))
+          || locPool.find(l => l.island === 'Internasional')
+          || locPool[0]);
+      const defaultDestId = resolvedDest?.id;
+
+      const fullPickupAddr = pkp
+        ? [pkp.pickup_address, pkp.pickup_city]
+            .filter(Boolean)
+            .reduce((acc, part) => (acc.toLowerCase().includes(String(part).toLowerCase()) ? acc : (acc ? `${acc}, ${part}` : part)), '')
+        : (state.user?.city || '');
+      const prefillNotes = pkp?.scheduled_note ? `Catatan Shipper: ${pkp.scheduled_note}` : '';
       const prefillShipper = pkp?.shipper || null;
       const prefillBuyer = pkp?.buyer || null;
       const pendingCalls = (state.pickupRequests || []).filter(p => !['CANCELLED', 'CONVERTED_TO_SHIPMENT'].includes(p.status));
@@ -3831,9 +3960,9 @@ window.MeridianApp = (function () {
           <div class="section-bar">
             <div>
               <div class="section-title">Loket Input Barang &amp; Verifikasi Fisik Cabang</div>
-              <div class="muted-sm">Catat hasil timbang, segel, dan nomor kontainer ISO 6346 secara langsung — klik panggilan di kanan untuk auto-isi.</div>
+              <div class="muted-sm">Catat hasil timbang, segel, dan manifest resmi — klik panggilan di kanan untuk auto-isi data Shipper.</div>
             </div>
-            ${pkp ? `<span class="badge badge-sky">Dari Panggilan: ${esc(pkp.request_code)} (${esc(pkp.pickup_city)})</span>` : ''}
+            ${pkp ? `<span class="badge badge-sky">Dari Panggilan: ${esc(pkp.request_code)} &middot; ${mode === 'AIR' ? 'Jalur Udara' : 'Jalur Laut'} (${esc(pkp.pickup_city)})</span>` : ''}
           </div>
 
           <form id="op-create-form" onsubmit="MeridianApp.handleNewShipmentSubmit(event)">
@@ -3848,38 +3977,44 @@ window.MeridianApp = (function () {
                 <div class="form-grid-2">
                   <div class="field">
                     <label>Nama Komoditas / Barang <span class="req">*</span></label>
-                    <input id="ns-item-name" class="input" required value="${esc(pkp?.commodity_summary || '')}" placeholder="Cth: Suku Cadang Mesin / Kakao / Furnitur Jati / Kopi Arabika">
+                    <input id="ns-item-name" class="input" required value="${esc(cargoSpecs.itemName)}" placeholder="Cth: Kopi Arabika Gayo Grade 1">
+                    ${cargoSpecs.isLegacyNumericOnly ? `<span class="field-hint" style="color:var(--warn);">Angka ${Number(cargoSpecs.weightKg).toLocaleString('id-ID')} kg sudah dipindah ke Berat Sah — isi nama barang di sini.</span>` : ''}
                   </div>
                   <div class="field">
                     <label>Kategori Barang</label>
                     <select id="ns-category" class="select">
-                      <option value="Manufaktur, Mesin & Industri">Manufaktur, Mesin &amp; Industri</option>
-                      <option value="Elektronik & Suku Cadang">Elektronik &amp; Suku Cadang</option>
-                      <option value="Hasil Bumi, Rempah & Kopi">Hasil Bumi, Rempah &amp; Kopi</option>
-                      <option value="Tekstil, Furnitur & Kerajinan">Tekstil, Furnitur &amp; Kerajinan</option>
-                      <option value="Bahan Baku & Pangan">Bahan Baku &amp; Pangan</option>
-                      <option value="Barang Impor & Kargo Umum">Barang Impor &amp; Kargo Umum</option>
+                      ${CARGO_CATEGORIES.map(cat => `<option value="${esc(cat)}" ${cargoSpecs.category === cat ? 'selected' : ''}>${esc(cat)}</option>`).join('')}
                     </select>
                   </div>
                 </div>
 
                 <div class="form-grid-3">
-                  <div class="field"><label>Jumlah Karung/Koli <span class="req">*</span></label><input id="ns-quantity" type="number" min="1" value="500" class="input mono" required></div>
-                  <div class="field"><label>Berat Sah (kg) <span class="req">*</span></label><input id="ns-weight" type="number" step="0.01" min="1" value="18500" class="input mono" required></div>
-                  <div class="field"><label>Volume (m&sup3;)</label><input id="ns-volume" type="number" step="0.1" min="0.1" value="58" class="input mono"></div>
+                  <div class="field">
+                    <label>Jumlah Karung/Koli <span class="req">*</span></label>
+                    <input id="ns-quantity" type="number" min="1" value="${cargoSpecs.quantity}" class="input mono" required>
+                  </div>
+                  <div class="field">
+                    <label>Berat Sah (kg) <span class="req">*</span></label>
+                    <input id="ns-weight" type="number" step="0.01" min="1" value="${cargoSpecs.weightKg}" class="input mono" required oninput="MeridianApp.syncOperatorWeightVolume(this.value)">
+                    ${pkp && cargoSpecs.hasExplicitWeight ? `<span class="field-hint">Est. Shipper: ${Number(cargoSpecs.weightKg).toLocaleString('id-ID')} kg</span>` : ''}
+                  </div>
+                  <div class="field">
+                    <label>Volume (m&sup3;)</label>
+                    <input id="ns-volume" type="number" step="0.1" min="0.1" value="${cargoSpecs.volumeCbm}" class="input mono" oninput="this.dataset.manual='1'">
+                  </div>
                 </div>
 
                 <div class="form-grid-2">
                   <div class="field">
-                    <label>Nomor Kontainer (Standar ISO 6346)</label>
-                    <div style="display:flex;gap:6px;">
-                      <input id="ns-container" class="input mono" value="${defaultIso}" oninput="MeridianApp.handleIsoLiveInput()">
+                    <div class="field-label-bar">
+                      <label for="ns-container" id="ns-container-label">${mode === 'AIR' ? 'Kontainer / ULD (ISO 6346)' : 'Nomor Kontainer (ISO 6346)'}</label>
                       <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.fillGeneratedIso()">Buat Otomatis</button>
                     </div>
-                    <span class="field-hint" id="ns-iso-hint" style="color:var(--ok);">Format ISO 6346 valid (${defaultIso})</span>
+                    <input id="ns-container" class="input mono" style="width:100%;" value="${defaultIso}" placeholder="${mode === 'AIR' ? 'Opsional untuk kargo udara' : 'Cth: MSKU1234565'}" oninput="MeridianApp.handleIsoLiveInput()">
+                    <span class="field-hint" id="ns-iso-hint" style="color:${defaultIso ? 'var(--ok)' : 'var(--ink-3)'};">${defaultIso ? `Format ISO 6346 valid (${defaultIso})` : 'Opsional untuk pengiriman pesawat'}</span>
                   </div>
                   <div class="field">
-                    <label>Nomor Segel Pengaman Kontainer</label>
+                    <label for="ns-seal">Nomor Segel Pengaman</label>
                     <input id="ns-seal" class="input mono" value="SEAL-MRD-${Math.floor(1000 + Math.random() * 8999)}" placeholder="Cth: SEAL-BLW-8821">
                   </div>
                 </div>
@@ -3901,21 +4036,21 @@ window.MeridianApp = (function () {
                 <div style="font-weight:800;font-size:14px;color:var(--primary);margin-bottom:12px;">2. Pihak Transaksi, Jalur (Kapal/Pesawat) &amp; Jaminan</div>
                 <div class="form-grid-2">
                   <div class="field">
-                    <label>ID Pengirim / Shipper <span class="req">*</span></label>
-                    <input type="hidden" id="ns-customer" value="${prefillShipper?.id || ''}">
-                    <div class="member-lookup-row">
-                      <input id="ns-customer-code" class="input mono" required value="${esc(prefillShipper ? formatMemberCode(prefillShipper) : '')}" placeholder="Cth: MRD-SHP-0004" oninput="MeridianApp.lookupMemberInput('ns-customer', 'shipper', false)">
+                    <div class="field-label-bar">
+                      <label for="ns-customer-code">ID Pengirim / Shipper <span class="req">*</span></label>
                       <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.lookupMemberInput('ns-customer', 'shipper', true)">Cek ID</button>
                     </div>
+                    <input type="hidden" id="ns-customer" value="${prefillShipper?.id || ''}">
+                    <input id="ns-customer-code" class="input mono" style="width:100%;" required value="${esc(prefillShipper ? formatMemberCode(prefillShipper) : '')}" placeholder="Cth: MRD-SHP-0008" oninput="MeridianApp.lookupMemberInput('ns-customer', 'shipper', false)">
                     <div id="ns-customer-preview">${renderMemberVerifiedCardHtml(prefillShipper, 'shipper')}</div>
                   </div>
                   <div class="field">
-                    <label>ID Pembeli / Buyer <span class="req">*</span></label>
-                    <input type="hidden" id="ns-buyer" value="${prefillBuyer?.id || ''}">
-                    <div class="member-lookup-row">
-                      <input id="ns-buyer-code" class="input mono" required value="${esc(prefillBuyer ? formatMemberCode(prefillBuyer) : '')}" placeholder="Cth: MRD-BYR-0005" oninput="MeridianApp.lookupMemberInput('ns-buyer', 'buyer', false)">
+                    <div class="field-label-bar">
+                      <label for="ns-buyer-code">ID Pembeli / Buyer <span class="req">*</span></label>
                       <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.lookupMemberInput('ns-buyer', 'buyer', true)">Cek ID</button>
                     </div>
+                    <input type="hidden" id="ns-buyer" value="${prefillBuyer?.id || ''}">
+                    <input id="ns-buyer-code" class="input mono" style="width:100%;" required value="${esc(prefillBuyer ? formatMemberCode(prefillBuyer) : '')}" placeholder="Cth: MRD-BYR-0013" oninput="MeridianApp.lookupMemberInput('ns-buyer', 'buyer', false)">
                     <div id="ns-buyer-preview">${renderMemberVerifiedCardHtml(prefillBuyer, 'buyer')}</div>
                   </div>
                 </div>
@@ -3932,8 +4067,9 @@ window.MeridianApp = (function () {
                     <label>Perusahaan Kapal / Maskapai Mitra <span class="req">*</span></label>
                     <select id="ns-carrier" class="select" required>
                       ${(() => {
-                        const list = state.carriers.filter(c => c.transport_mode !== 'LAND');
-                        const defCarrier = list.find(c => c.transport_mode === mode) || list[0];
+                        const filtered = state.carriers.filter(c => c.transport_mode === mode);
+                        const list = filtered.length > 0 ? filtered : state.carriers.filter(c => c.transport_mode !== 'LAND');
+                        const defCarrier = list[0];
                         return list.map(c => `<option value="${c.id}" ${defCarrier && c.id === defCarrier.id ? 'selected' : ''}>[${c.transport_mode === 'AIR' ? 'PESAWAT' : 'KAPAL'}] ${esc(c.name)}</option>`).join('');
                       })()}
                     </select>
@@ -3941,21 +4077,21 @@ window.MeridianApp = (function () {
                 </div>
 
                 <div class="field">
-                  <label>Kota / Alamat Jemput Armada Truk Cabang (Opsional — Memunculkan Animasi Truk Darat)</label>
-                  <input id="ns-pickup-addr" class="input" value="${esc(pkp?.pickup_city || 'Lhokseumawe, Aceh')}" placeholder="Contoh: Lhokseumawe, Aceh atau Curup, Bengkulu">
+                  <label>Kota / Alamat Jemput Armada Truk Cabang (Opsional)</label>
+                  <input id="ns-pickup-addr" class="input" value="${esc(fullPickupAddr)}" placeholder="Contoh: Takengon, Aceh atau Kawasan Pergudangan">
                 </div>
 
                 <div class="form-grid-2">
                   <div class="field">
-                    <label>Pelabuhan / Bandara Asal (5 Pulau) <span class="req">*</span></label>
+                    <label id="ns-origin-label">${mode === 'AIR' ? 'Bandara Kargo Asal' : 'Pelabuhan Laut Asal'} <span class="req">*</span></label>
                     <select id="ns-origin" class="select" required>
-                      ${state.locations.map(l => `<option value="${l.id}" ${Number(defaultOriginId) === l.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}
+                      ${locPool.map(l => `<option value="${l.id}" ${Number(defaultOriginId) === l.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}
                     </select>
                   </div>
                   <div class="field">
-                    <label>Pelabuhan / Bandara Tujuan <span class="req">*</span></label>
+                    <label id="ns-dest-label">${mode === 'AIR' ? 'Bandara Kargo Tujuan' : 'Pelabuhan Laut Tujuan'} <span class="req">*</span></label>
                     <select id="ns-dest" class="select" required>
-                      ${state.locations.map(l => `<option value="${l.id}" ${Number(defaultDestId) === l.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}
+                      ${locPool.map(l => `<option value="${l.id}" ${Number(defaultDestId) === l.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}
                     </select>
                   </div>
                 </div>
@@ -3974,7 +4110,7 @@ window.MeridianApp = (function () {
 
                 <div class="field">
                   <label>Catatan Pemeriksaan Lapangan</label>
-                  <textarea id="ns-notes" class="textarea" rows="2" placeholder="Opsional: hasil cek fisik, kondisi segel, atau catatan dokumen ekspor"></textarea>
+                  <textarea id="ns-notes" class="textarea" rows="2" placeholder="Opsional: hasil cek fisik, kondisi segel, atau catatan dokumen ekspor">${esc(prefillNotes)}</textarea>
                 </div>
               </div>
             </div>
@@ -3997,14 +4133,18 @@ window.MeridianApp = (function () {
               ? `<div class="muted-sm">Belum ada panggilan jemput aktif. Anda bisa langsung input manual di formulir kiri.</div>`
               : pendingCalls.map(p => {
                   const pInfo = PICKUP_ID[p.status] || { text: p.status, cls: 'badge-neutral' };
+                  const pMode = resolvePickupTransportMode(p);
                   return `
                     <div class="op-list-item">
                       <div class="op-list-top">
                         <span class="mono" style="font-weight:800;color:var(--primary);font-size:11.5px;">${esc(p.request_code)}</span>
                         <span class="badge ${pInfo.cls}" style="font-size:10px;">${esc(pInfo.text)}</span>
                       </div>
-                      <div style="font-weight:700;font-size:12px;margin-top:2px;">${esc(p.commodity_summary || 'Muatan Kargo')}</div>
-                      <div class="muted-sm" style="font-size:11px;">${esc(p.shipper?.name || 'Pengirim')} &middot; ${esc(p.pickup_city)}</div>
+                      <div style="font-weight:700;font-size:12px;margin-top:3px;">${esc(formatPickupCargoLine(p))}</div>
+                      <div class="muted-sm" style="font-size:11px;margin-top:2px;">
+                        <span class="mono" style="color:#7dd3fc;">[${pMode === 'AIR' ? 'UDARA' : 'LAUT'}]</span>
+                        ${esc(p.shipper?.name || 'Pengirim')} &middot; ${esc(p.pickup_city)}
+                      </div>
                       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
                         ${p.status === 'PENDING_INSPECTION' ? `<button type="button" class="btn btn-sm btn-outline" onclick="MeridianApp.handleDispatchTruck(${p.id})">Kirim Mobil</button>` : ''}
                         <button type="button" class="btn btn-sm btn-primary" onclick="MeridianApp.prefillShipmentFromPickup(${p.id})">Isi Form &rarr;</button>
@@ -4625,40 +4765,45 @@ window.MeridianApp = (function () {
      ======================================================================== */
   function renderChatWorkspaceHtml() {
     const myId = state.user?.id;
-    const activePeer = state.chatContacts.find(c => c.id === state.activeChatPeerId)
-      || state.chatThreads.find(t => t.peer.id === state.activeChatPeerId)?.peer
+    const activePeer = state.chatThreads.find(t => t.peer.id === state.activeChatPeerId)?.peer
+      || state.chatContacts.find(c => c.id === state.activeChatPeerId)
       || null;
+    const activeIsDraft = Boolean(
+      activePeer && !state.chatThreads.some(t => Number(t.peer.id) === Number(activePeer.id))
+    );
 
     return `
       <div class="chat-layout">
         <div class="surface-card chat-sidebar">
           <div style="padding:12px 14px;border-bottom:1px solid var(--border);">
-            <div style="font-weight:800;font-size:14px;margin-bottom:8px;">Daftar Kontak &amp; Percakapan</div>
+            <div style="font-weight:800;font-size:14px;margin-bottom:8px;">Riwayat Percakapan</div>
             <form style="display:flex;gap:6px;" onsubmit="MeridianApp.startChatByCode(event)">
               <input id="chat-lookup-code" class="input mono" style="padding:6px 10px;font-size:12px;" placeholder="Cari ID (MRD-BYR-0005)...">
               <button type="submit" class="btn btn-sm btn-soft-primary">Hubungi</button>
             </form>
           </div>
           <div class="chat-list">
-            ${state.chatThreads.length > 0 ? `<div style="padding:8px 14px;font-size:11px;font-weight:700;color:var(--ink-3);background:var(--bg-subtle);">PERCAKAPAN TERBARU</div>` : ''}
-            ${state.chatThreads.map(t => `
-              <div class="chat-peer-row ${state.activeChatPeerId === t.peer.id ? 'active' : ''}" onclick="MeridianApp.selectChatPeer(${t.peer.id})">
+            ${activeIsDraft ? `
+              <div class="chat-peer-row active" onclick="MeridianApp.selectChatPeer(${activePeer.id})">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <strong style="font-size:13px;">${esc(t.peer.name)}</strong>
-                  ${t.unread_count > 0 ? `<span class="notif-dot-badge">${t.unread_count}</span>` : ''}
+                  <strong style="font-size:13px;">${esc(activePeer.name)}</strong>
+                  ${userRoleBadge(activePeer)}
                 </div>
-                <div class="muted-sm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.last_message)}</div>
-              </div>`).join('')}
+                <div class="muted-sm">Percakapan baru (belum ada pesan)</div>
+              </div>` : ''}
 
-            <div style="padding:8px 14px;font-size:11px;font-weight:700;color:var(--ink-3);background:var(--bg-subtle);">KONTAK PENGGUNA &amp; OPERATOR CABANG</div>
-            ${state.chatContacts.map(c => `
-              <div class="chat-peer-row ${state.activeChatPeerId === c.id ? 'active' : ''}" onclick="MeridianApp.selectChatPeer(${c.id})">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <strong style="font-size:13px;">${esc(c.name)}</strong>
-                  ${userRoleBadge(c)}
-                </div>
-                <div class="muted-sm">${esc(c.branch_location?.name || c.company_name || c.city || c.email)}</div>
-              </div>`).join('')}
+            ${state.chatThreads.length === 0 && !activeIsDraft
+              ? `<div style="padding:28px 16px;text-align:center;color:var(--ink-3);font-size:12.5px;line-height:1.55;">
+                   Belum ada riwayat percakapan.
+                 </div>`
+              : state.chatThreads.map(t => `
+                  <div class="chat-peer-row ${state.activeChatPeerId === t.peer.id ? 'active' : ''}" onclick="MeridianApp.selectChatPeer(${t.peer.id})">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <strong style="font-size:13px;">${esc(t.peer.name)}</strong>
+                      ${t.unread_count > 0 ? `<span class="notif-dot-badge">${t.unread_count}</span>` : userRoleBadge(t.peer)}
+                    </div>
+                    <div class="muted-sm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.last_message)}</div>
+                  </div>`).join('')}
           </div>
         </div>
 
@@ -4683,12 +4828,12 @@ window.MeridianApp = (function () {
               </div>
               <div class="chat-messages" id="chat-messages-box">
                 ${state.chatMessages.length === 0
-                  ? `<div style="margin:auto;text-align:center;color:var(--ink-3);max-width:340px;">Belum ada pesan. Mulailah berdiskusi soal kualitas kopi, negosiasi harga, atau jadwal penjemputan barang.</div>`
+                  ? `<div style="margin:auto;text-align:center;color:var(--ink-3);max-width:340px;">Belum ada pesan. Mulailah berdiskusi soal kualitas komoditas, negosiasi harga, atau jadwal penjemputan barang.</div>`
                   : state.chatMessages.map(m => {
                       const mine = Number(m.sender_id) === Number(myId);
                       return `
                         <div class="chat-bubble ${mine ? 'mine' : 'theirs'}">
-                          ${m.export_product ? `<div style="font-size:11px;font-weight:700;opacity:0.85;margin-bottom:4px;">Topik Kopi: ${esc(m.export_product.name)} (${esc(m.export_product.island)})</div>` : ''}
+                          ${m.export_product ? `<div style="font-size:11px;font-weight:700;opacity:0.85;margin-bottom:4px;">Topik Komoditas: ${esc(m.export_product.name)} (${esc(m.export_product.island)})</div>` : ''}
                           <div>${esc(m.message)}</div>
                           <div class="chat-bubble-meta">${esc(m.sender?.name || '')} &middot; ${fmtDateTime(m.created_at)}</div>
                         </div>`;
@@ -4698,7 +4843,7 @@ window.MeridianApp = (function () {
                 <input id="chat-input-msg" class="input" required placeholder="Tulis pesan negosiasi atau koordinasi pengiriman..." autocomplete="off">
                 <button type="submit" class="btn btn-primary">Kirim</button>
               </form>`
-            : `<div style="margin:auto;padding:30px;text-align:center;color:var(--ink-3);">Pilih salah satu kontak di sebelah kiri (Pembeli, Pengirim, atau Operator Cabang) untuk memulai obrolan langsung.</div>`}
+            : `<div style="margin:auto;padding:30px;text-align:center;color:var(--ink-3);">Belum ada percakapan yang dibuka. Cari ID pengguna di kolom kiri atau klik <strong>Chat Negosiasi</strong> dari Etalase Komoditas.</div>`}
         </div>
       </div>
     `;
@@ -5010,38 +5155,78 @@ window.MeridianApp = (function () {
     }
   }
 
-  function setPickupModeChoice(mode, syncHubs = false) {
+  function populatePickupHubSelectsForMode(mode, preferredBranchId = null, preferredDestId = null) {
+    const val = mode === 'SEA' ? 'SEA' : 'AIR';
+    const wantType = val === 'AIR' ? 'AIRPORT' : 'PORT';
+    const bEl = document.getElementById('pk-branch');
+    const dEl = document.getElementById('pk-dest');
+    const bLbl = document.getElementById('pk-branch-label');
+    const dLbl = document.getElementById('pk-dest-label');
+    if (bLbl) bLbl.innerHTML = `${val === 'AIR' ? 'Bandara Kargo Asal' : 'Pelabuhan Laut Asal'} <span class="req">*</span>`;
+    if (dLbl) dLbl.textContent = val === 'AIR' ? 'Bandara Kargo Tujuan' : 'Pelabuhan Laut Tujuan';
+
+    const typedLocs = state.locations.filter(l => l.type === wantType);
+    const pool = typedLocs.length > 0 ? typedLocs : state.locations;
+    const idLocs = pool.filter(l => l.island !== 'Internasional');
+    const worldLocs = pool.filter(l => l.island === 'Internasional');
+
+    if (bEl) {
+      const curId = Number(preferredBranchId || bEl.value || 0);
+      const prevLoc = state.locations.find(l => l.id === curId);
+      const targetBranch = (prevLoc && prevLoc.type === wantType)
+        ? prevLoc
+        : (idLocs.find(l => prevLoc && l.island === prevLoc.island)
+          || idLocs.find(l => state.user?.branch_location?.island && l.island === state.user.branch_location.island)
+          || idLocs[0] || pool[0]);
+      bEl.innerHTML = `
+        <optgroup label="${val === 'AIR' ? 'Bandara Kargo 5 Pulau Indonesia' : 'Pelabuhan Laut 5 Pulau Indonesia'}">
+          ${idLocs.map(l => `<option value="${l.id}" ${targetBranch && l.id === targetBranch.id ? 'selected' : ''}>${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
+        </optgroup>
+        <optgroup label="${val === 'AIR' ? 'Bandara Kargo Internasional' : 'Pelabuhan Laut Internasional'}">
+          ${worldLocs.map(l => `<option value="${l.id}" ${targetBranch && l.id === targetBranch.id ? 'selected' : ''}>${esc(l.country)} · ${esc(l.name)}</option>`).join('')}
+        </optgroup>
+      `;
+    }
+
+    if (dEl) {
+      const curId = Number(preferredDestId || dEl.value || 0);
+      const prevDest = state.locations.find(l => l.id === curId);
+      const targetDest = (prevDest && prevDest.type === wantType)
+        ? prevDest
+        : (worldLocs.find(l => prevDest && l.country === prevDest.country)
+          || worldLocs.find(l => l.code === (val === 'AIR' ? 'USJFK' : 'USLAX'))
+          || worldLocs[0] || pool[0]);
+      dEl.innerHTML = `
+        <optgroup label="${val === 'AIR' ? 'Bandara Kargo Internasional' : 'Pelabuhan Laut Internasional'}">
+          ${worldLocs.map(l => `<option value="${l.id}" ${targetDest && l.id === targetDest.id ? 'selected' : ''}>${esc(l.country)} · ${esc(l.name)}</option>`).join('')}
+        </optgroup>
+        <optgroup label="${val === 'AIR' ? 'Bandara Kargo 5 Pulau Indonesia' : 'Pelabuhan Laut 5 Pulau Indonesia'}">
+          ${idLocs.map(l => `<option value="${l.id}" ${targetDest && l.id === targetDest.id ? 'selected' : ''}>${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
+        </optgroup>
+      `;
+    }
+  }
+
+  function setPickupModeChoice(mode, syncHubs = false, preferredBranchId = null) {
     const val = mode === 'SEA' ? 'SEA' : 'AIR';
     const sel = document.getElementById('pk-mode');
     if (sel) sel.value = val;
     document.getElementById('pk-pill-air')?.classList.toggle('active', val === 'AIR');
     document.getElementById('pk-pill-sea')?.classList.toggle('active', val === 'SEA');
-    if (syncHubs) {
-      const wantType = val === 'AIR' ? 'AIRPORT' : 'PORT';
-      const bEl = document.getElementById('pk-branch');
-      const dEl = document.getElementById('pk-dest');
-      const daysEl = document.getElementById('pk-days');
-      if (daysEl) {
-        const curDays = Number(daysEl.value || 0);
-        if (val === 'AIR' && (curDays <= 0 || curDays > 7)) daysEl.value = 5;
-        if (val === 'SEA' && curDays <= 7) daysEl.value = 18;
-      }
-      if (bEl) {
-        const curB = state.locations.find(l => l.id === Number(bEl.value));
-        if (curB && curB.type !== wantType) {
-          const matchB = state.locations.find(l => l.type === wantType && l.island === curB.island)
-            || state.locations.find(l => l.type === wantType && l.island !== 'Internasional');
-          if (matchB) bEl.value = matchB.id;
-        }
-      }
-      if (dEl) {
-        const curD = state.locations.find(l => l.id === Number(dEl.value));
-        if (curD && curD.type !== wantType) {
-          const matchD = state.locations.find(l => l.type === wantType && l.country === curD.country)
-            || state.locations.find(l => l.type === wantType && l.island === 'Internasional');
-          if (matchD) dEl.value = matchD.id;
-        }
-      }
+    const daysEl = document.getElementById('pk-days');
+    if (syncHubs && daysEl) {
+      const curDays = Number(daysEl.value || 0);
+      if (val === 'AIR' && (curDays <= 0 || curDays > 7)) daysEl.value = 5;
+      if (val === 'SEA' && curDays <= 7) daysEl.value = 18;
+    }
+    populatePickupHubSelectsForMode(val, preferredBranchId, null);
+    syncPickupSummary();
+  }
+
+  function syncPickupCategoryFromName(val) {
+    const catEl = document.getElementById('pk-category');
+    if (catEl && !catEl.dataset.manual && String(val || '').trim().length >= 3) {
+      catEl.value = inferCargoCategory(val);
     }
     syncPickupSummary();
   }
@@ -5050,20 +5235,41 @@ window.MeridianApp = (function () {
     const escrow = Math.max(0, Number(document.getElementById('pk-escrow')?.value || 0));
     const fee = Math.round(escrow * 0.02 * 100) / 100;
     const net = Math.round((escrow - fee) * 100) / 100;
-    const mode = document.getElementById('pk-mode')?.value === 'SEA' ? 'Laut FCL/LCL' : 'Udara Ekspres';
+    const isSea = document.getElementById('pk-mode')?.value === 'SEA';
+    const mode = isSea ? 'Kapal Laut (FCL / LCL)' : 'Pesawat Kargo (Udara Ekspres)';
+    const days = Number(document.getElementById('pk-days')?.value || (isSea ? 18 : 5));
     const bSel = document.getElementById('pk-branch');
     const dSel = document.getElementById('pk-dest');
     const bText = bSel?.options[bSel.selectedIndex]?.text || 'Hub Asal';
     const dText = dSel?.options[dSel.selectedIndex]?.text || 'Hub Tujuan';
+    const commodity = (document.getElementById('pk-commodity')?.value || '').trim() || 'Belum diisi';
+    const category = document.getElementById('pk-category')?.value || CARGO_CATEGORIES[0];
+    const weight = Math.max(0, Number(document.getElementById('pk-weight')?.value || 0));
+    const qty = Math.max(0, Number(document.getElementById('pk-quantity')?.value || 0));
+
     const routeEl = document.getElementById('pk-summary-route');
+    const cargoEl = document.getElementById('pk-summary-cargo');
     const escEl = document.getElementById('pk-summary-escrow');
     if (routeEl) {
-      routeEl.innerHTML = `<div class="mono" style="font-weight:700;">${esc(mode)}</div><div class="muted-sm" style="margin-top:3px;">${esc(bText)} &rarr; ${esc(dText)}</div>`;
+      routeEl.innerHTML = `
+        <div class="mono" style="font-weight:700;color:#7dd3fc;">${esc(mode)} &middot; Target ${days} Hari</div>
+        <div class="muted-sm" style="margin-top:3px;">${esc(bText)} &rarr; ${esc(dText)}</div>
+      `;
+    }
+    if (cargoEl) {
+      cargoEl.innerHTML = `
+        <div style="font-weight:700;">${esc(commodity)}</div>
+        <div class="muted-sm" style="margin-top:2px;">${esc(category)}</div>
+        <div class="pk-sum-row" style="margin-top:4px;border-top:1px solid var(--border);padding-top:5px;">
+          <span>Estimasi Berat &amp; Kemasan</span>
+          <strong class="mono">${weight > 0 ? weight.toLocaleString('id-ID') + ' kg' : '—'}${qty > 0 ? ' · ' + qty.toLocaleString('id-ID') + ' Koli' : ''}</strong>
+        </div>
+      `;
     }
     if (escEl) {
       escEl.innerHTML = `
         <div class="pk-sum-row"><span>Setoran Buyer (100%)</span><strong class="mono">${fmtMoney(escrow)}</strong></div>
-        <div class="pk-sum-row"><span>Cair ke Shipper (98%)</span><strong class="mono">${fmtMoney(net)}</strong></div>
+        <div class="pk-sum-row"><span>Cair ke Shipper (98%)</span><strong class="mono" style="color:var(--ok);">${fmtMoney(net)}</strong></div>
         <div class="pk-sum-row"><span>Biaya Layanan Meridian (2%)</span><strong class="mono">${fmtMoney(fee)}</strong></div>
       `;
     }
@@ -5071,11 +5277,7 @@ window.MeridianApp = (function () {
 
   /* Shipper "Buat Pengiriman" Modal -> Clean 2-Column Split Layout (Sea & Air Focus) */
   function openCreatePickupModal(preselectBranchId = null, prefillBuyer = null) {
-    const idLocs = state.locations.filter(l => l.island !== 'Internasional');
-    const worldLocs = state.locations.filter(l => l.island === 'Internasional');
-    const defaultBranch = (preselectBranchId ? state.locations.find(l => l.id === Number(preselectBranchId)) : null)
-      || idLocs.find(l => l.code === 'IDBLW') || idLocs[0];
-    const defaultDest = worldLocs.find(l => l.code === 'USLAX') || worldLocs[0];
+    const preBranch = preselectBranchId ? state.locations.find(l => l.id === Number(preselectBranchId)) : null;
 
     const recentChatBuyers = (state.chatThreads || [])
       .map(t => t.peer)
@@ -5084,6 +5286,7 @@ window.MeridianApp = (function () {
 
     const initialBuyer = prefillBuyer && prefillBuyer.id ? prefillBuyer : null;
     const initialBuyerCode = initialBuyer ? formatMemberCode(initialBuyer) : '';
+    const defaultCategory = inferCargoCategory(`${state.user?.company_name || ''} ${state.user?.name || ''}`);
 
     const body = `
       <form onsubmit="MeridianApp.handleCreatePickupSubmit(event)">
@@ -5093,15 +5296,14 @@ window.MeridianApp = (function () {
             <div class="pk-step-strip">
               <span class="pk-step-pill active">1. Pihak &amp; Moda</span>
               <span>&rarr;</span>
-              <span class="pk-step-pill">2. Rute &amp; Muatan</span>
+              <span class="pk-step-pill">2. Rute &amp; Spesifikasi Muatan</span>
               <span>&rarr;</span>
               <span class="pk-step-pill">3. Rekening Jaminan 2%</span>
             </div>
 
             <div class="field">
               <label>Moda Pengiriman Utama <span class="req">*</span></label>
-              <input type="hidden" id="pk-mode-mirror">
-              <select id="pk-mode" class="hidden" onchange="MeridianApp.setPickupModeChoice(this.value)">
+              <select id="pk-mode" class="hidden" onchange="MeridianApp.setPickupModeChoice(this.value, true)">
                 <option value="AIR">Pesawat Kargo (Udara Ekspres)</option>
                 <option value="SEA">Kapal Laut (Laut FCL/LCL)</option>
               </select>
@@ -5112,12 +5314,12 @@ window.MeridianApp = (function () {
             </div>
 
             <div class="field">
-              <label>Kode Unik Pembeli (ID Buyer) <span class="req">*</span></label>
-              <input type="hidden" id="pk-buyer" value="${initialBuyer ? initialBuyer.id : ''}">
-              <div class="member-lookup-row">
-                <input id="pk-buyer-code" class="input mono" required value="${esc(initialBuyerCode)}" placeholder="Contoh: MRD-BYR-0013" autocomplete="off" oninput="MeridianApp.lookupMemberInput('pk-buyer', 'buyer', false)">
+              <div class="field-label-bar">
+                <label for="pk-buyer-code">Kode Unik Pembeli (ID Buyer) <span class="req">*</span></label>
                 <button type="button" class="btn btn-outline btn-sm" onclick="MeridianApp.lookupMemberInput('pk-buyer', 'buyer', true)">Cek ID</button>
               </div>
+              <input type="hidden" id="pk-buyer" value="${initialBuyer ? initialBuyer.id : ''}">
+              <input id="pk-buyer-code" class="input mono" required value="${esc(initialBuyerCode)}" placeholder="Contoh: MRD-BYR-0013" autocomplete="off" oninput="MeridianApp.lookupMemberInput('pk-buyer', 'buyer', false)">
               ${recentChatBuyers.length > 0 ? `
                 <div class="member-chat-chips">
                   ${recentChatBuyers.map(b => {
@@ -5130,47 +5332,50 @@ window.MeridianApp = (function () {
 
             <div class="form-grid-2">
               <div class="field">
-                <label>Pelabuhan / Bandara Asal <span class="req">*</span></label>
-                <select id="pk-branch" class="select" required onchange="MeridianApp.syncPickupSummary()">
-                  <optgroup label="Hub 5 Pulau Indonesia">
-                    ${idLocs.map(l => `<option value="${l.id}" ${defaultBranch && l.id === defaultBranch.id ? 'selected' : ''}>${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
-                  </optgroup>
-                  <optgroup label="Hub Internasional">
-                    ${worldLocs.map(l => `<option value="${l.id}">${esc(l.country)} · ${esc(l.name)}</option>`).join('')}
-                  </optgroup>
-                </select>
+                <label id="pk-branch-label">Bandara Kargo Asal <span class="req">*</span></label>
+                <select id="pk-branch" class="select" required onchange="MeridianApp.syncPickupSummary()"></select>
               </div>
               <div class="field">
-                <label>Pelabuhan / Bandara Tujuan</label>
-                <select id="pk-dest" class="select" onchange="MeridianApp.syncPickupSummary()">
-                  <optgroup label="Hub Internasional">
-                    ${worldLocs.map(l => `<option value="${l.id}" ${defaultDest && l.id === defaultDest.id ? 'selected' : ''}>${esc(l.country)} · ${esc(l.name)}</option>`).join('')}
-                  </optgroup>
-                  <optgroup label="Hub 5 Pulau Indonesia">
-                    ${idLocs.map(l => `<option value="${l.id}">${esc(l.island)} · ${esc(l.name)}</option>`).join('')}
-                  </optgroup>
-                </select>
+                <label id="pk-dest-label">Bandara Kargo Tujuan</label>
+                <select id="pk-dest" class="select" onchange="MeridianApp.syncPickupSummary()"></select>
               </div>
             </div>
 
             <div class="form-grid-2">
               <div class="field">
-                <label>Rincian Muatan &amp; Berat <span class="req">*</span></label>
-                <input id="pk-commodity" class="input" required placeholder="Cth: Kopi Arabika / Mesin Industri (50 Koli)">
+                <label for="pk-commodity">Nama Komoditas / Barang <span class="req">*</span></label>
+                <input id="pk-commodity" class="input" required placeholder="Cth: Kopi Arabika Gayo Grade 1" oninput="MeridianApp.syncPickupCategoryFromName(this.value)">
               </div>
               <div class="field">
-                <label>Nilai Kesepakatan Escrow ($ USD)</label>
+                <label for="pk-category">Kategori Barang</label>
+                <select id="pk-category" class="select" onchange="this.dataset.manual='1'; MeridianApp.syncPickupSummary()">
+                  ${CARGO_CATEGORIES.map(cat => `<option value="${esc(cat)}" ${defaultCategory === cat ? 'selected' : ''}>${esc(cat)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="pk-weight">Estimasi Berat (kg) <span class="req">*</span></label>
+                <input id="pk-weight" type="number" min="1" step="0.01" value="18000" class="input mono" required oninput="MeridianApp.syncPickupSummary()">
+              </div>
+              <div class="field">
+                <label for="pk-quantity">Jumlah Karung / Koli <span class="req">*</span></label>
+                <input id="pk-quantity" type="number" min="1" step="1" value="300" class="input mono" required oninput="MeridianApp.syncPickupSummary()">
+              </div>
+              <div class="field">
+                <label for="pk-escrow">Nilai Escrow ($ USD)</label>
                 <input id="pk-escrow" type="number" min="0" step="100" value="25000" class="input mono" oninput="MeridianApp.syncPickupSummary()">
               </div>
             </div>
 
             <div class="form-grid-2">
               <div class="field">
-                <label>Kota Asal Muatan <span class="req">*</span></label>
+                <label for="pk-city">Kota Asal Muatan <span class="req">*</span></label>
                 <input id="pk-city" class="input" required value="${esc(state.user?.city || 'Jakarta Utara')}" placeholder="Kota pengiriman">
               </div>
               <div class="field">
-                <label>Target Lama Tiba (Hari)</label>
+                <label for="pk-days">Target Lama Tiba (Hari)</label>
                 <input id="pk-days" type="number" min="1" max="90" value="5" class="input mono" oninput="MeridianApp.syncPickupModeHint(this.value)">
               </div>
             </div>
@@ -5195,14 +5400,16 @@ window.MeridianApp = (function () {
           <!-- KOLOM KANAN (40%): RINGKASAN LANGSUNG & ISO 6346 -->
           <div class="pk-split-right">
             <div class="pk-summary-card">
-              <div class="pk-sum-title">Ringkasan Pengiriman</div>
+              <div class="pk-sum-title">Ringkasan Rute &amp; Moda</div>
               <div id="pk-summary-route" class="pk-summary-box"></div>
-              <div class="pk-sum-title" style="margin-top:12px;">Estimasi Rekening Jaminan</div>
+              <div class="pk-sum-title" style="margin-top:10px;">Spesifikasi Muatan</div>
+              <div id="pk-summary-cargo" class="pk-summary-box"></div>
+              <div class="pk-sum-title" style="margin-top:10px;">Estimasi Rekening Jaminan</div>
               <div id="pk-summary-escrow" class="pk-summary-box"></div>
-              <div class="pk-sum-title" style="margin-top:12px;">Standar Keamanan Pihak Ketiga</div>
+              <div class="pk-sum-title" style="margin-top:10px;">Standar Keamanan Pihak Ketiga</div>
               <div class="pk-summary-checks">
-                <div>&#10003; Cek Fisik &amp; Timbang Operator Cabang</div>
-                <div>&#10003; Validasi Segel &amp; Nomor ISO 6346</div>
+                <div>&#10003; Cek Fisik &amp; Timbang Sah Operator Cabang</div>
+                <div>&#10003; Validasi Segel &amp; Kontainer / AWB Resmi</div>
                 <div>&#10003; Dana Aman Ditahan Escrow 2%</div>
               </div>
             </div>
@@ -5210,14 +5417,21 @@ window.MeridianApp = (function () {
         </div>
       </form>
     `;
-    openModal('Buat Pengiriman Baru', 'Pilih rute pelabuhan/bandara, ID Buyer, dan konfirmasi Rekening Jaminan 2%', body);
-    const initialMode = preselectBranchId && defaultBranch?.type === 'PORT' ? 'SEA' : 'AIR';
-    setPickupModeChoice(initialMode, !preselectBranchId);
+    openModal('Buat Pengiriman Baru', 'Pilih rute pelabuhan/bandara, spesifikasi komoditas, ID Buyer & Rekening Jaminan 2%', body);
+    const initialMode = preBranch ? (preBranch.type === 'PORT' ? 'SEA' : 'AIR') : 'SEA';
+    setPickupModeChoice(initialMode, true, preBranch?.id || null);
   }
 
   function syncPickupModeHint(val) {
     const days = Number(val || 0);
-    setPickupModeChoice(days > 0 && days <= 7 ? 'AIR' : 'SEA');
+    if (days <= 0) return;
+    const targetMode = days <= 7 ? 'AIR' : 'SEA';
+    const curMode = document.getElementById('pk-mode')?.value;
+    if (curMode !== targetMode) {
+      setPickupModeChoice(targetMode, false);
+    } else {
+      syncPickupSummary();
+    }
   }
 
   /* Route Calculator Modal for Buyer (Kapal vs Pesawat <= 7 Hari) */
@@ -6179,6 +6393,15 @@ window.MeridianApp = (function () {
       toast('Masukkan Kode ID Buyer resmi terlebih dahulu (contoh: MRD-BYR-0005).', 'err');
       return;
     }
+    const commodityVal = (document.getElementById('pk-commodity')?.value || '').trim();
+    if (/^\d+(?:[.,]\d+)?\s*(kg|ton)?$/i.test(commodityVal)) {
+      toast('Isi Nama Komoditas / Barang (contoh: Kopi Arabika Gayo), bukan angka berat. Masukkan berat di kolom Estimasi Berat (kg).', 'err');
+      document.getElementById('pk-commodity')?.focus();
+      return;
+    }
+    const estWeight = Number(document.getElementById('pk-weight')?.value || 0) || null;
+    const estQty = Number(document.getElementById('pk-quantity')?.value || 0) || null;
+    const cargoCategory = (document.getElementById('pk-category')?.value || '').trim() || null;
     try {
       const res = await api('/api/v1/pickup-requests', {
         method: 'POST',
@@ -6188,7 +6411,10 @@ window.MeridianApp = (function () {
           agreed_escrow_usd: Number(document.getElementById('pk-escrow').value) || 0,
           pickup_city: document.getElementById('pk-city').value.trim(),
           pickup_address: document.getElementById('pk-address').value.trim(),
-          commodity_summary: document.getElementById('pk-commodity').value.trim(),
+          commodity_summary: commodityVal,
+          cargo_category: cargoCategory,
+          estimated_weight_kg: estWeight,
+          estimated_quantity: estQty,
           target_days: Number(document.getElementById('pk-days').value) || null,
           preferred_mode: document.getElementById('pk-mode').value,
           branch_location_id: Number(document.getElementById('pk-branch').value),
@@ -6228,11 +6454,69 @@ window.MeridianApp = (function () {
     state.prefillPickupId = null;
   }
 
+  function syncOperatorWeightVolume(weightVal) {
+    const volEl = document.getElementById('ns-volume');
+    if (!volEl || volEl.dataset.manual === '1') return;
+    const kg = Number(weightVal || 0);
+    if (kg > 0) {
+      volEl.value = String(Math.max(0.5, Math.round((kg / 320) * 10) / 10));
+    }
+  }
+
   function handleModeChangeFilter(mode) {
+    const val = mode === 'AIR' ? 'AIR' : 'SEA';
+    const wantType = val === 'AIR' ? 'AIRPORT' : 'PORT';
     const sel = document.getElementById('ns-carrier');
-    if (!sel) return;
-    const match = state.carriers.find(c => c.transport_mode === mode);
-    if (match) sel.value = String(match.id);
+    if (sel) {
+      const filtered = state.carriers.filter(c => c.transport_mode === val);
+      const list = filtered.length > 0 ? filtered : state.carriers.filter(c => c.transport_mode !== 'LAND');
+      sel.innerHTML = list.map((c, idx) => `<option value="${c.id}" ${idx === 0 ? 'selected' : ''}>[${c.transport_mode === 'AIR' ? 'PESAWAT' : 'KAPAL'}] ${esc(c.name)}</option>`).join('');
+    }
+
+    const origEl = document.getElementById('ns-origin');
+    const destEl = document.getElementById('ns-dest');
+    const origLbl = document.getElementById('ns-origin-label');
+    const destLbl = document.getElementById('ns-dest-label');
+    if (origLbl) origLbl.innerHTML = `${val === 'AIR' ? 'Bandara Kargo Asal' : 'Pelabuhan Laut Asal'} <span class="req">*</span>`;
+    if (destLbl) destLbl.innerHTML = `${val === 'AIR' ? 'Bandara Kargo Tujuan' : 'Pelabuhan Laut Tujuan'} <span class="req">*</span>`;
+
+    const typed = state.locations.filter(l => l.type === wantType);
+    const pool = typed.length > 0 ? typed : state.locations;
+    if (origEl) {
+      const prevO = state.locations.find(l => l.id === Number(origEl.value));
+      const matchO = (prevO && prevO.type === wantType)
+        ? prevO
+        : (pool.find(l => prevO && l.island === prevO.island) || pool.find(l => l.island !== 'Internasional') || pool[0]);
+      origEl.innerHTML = pool.map(l => `<option value="${l.id}" ${matchO && l.id === matchO.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('');
+    }
+    if (destEl) {
+      const prevD = state.locations.find(l => l.id === Number(destEl.value));
+      const matchD = (prevD && prevD.type === wantType)
+        ? prevD
+        : (pool.find(l => prevD && l.country === prevD.country) || pool.find(l => l.code === (val === 'AIR' ? 'USJFK' : 'USLAX')) || pool.find(l => l.island === 'Internasional') || pool[0]);
+      destEl.innerHTML = pool.map(l => `<option value="${l.id}" ${matchD && l.id === matchD.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('');
+    }
+
+    const contLbl = document.getElementById('ns-container-label');
+    const contInp = document.getElementById('ns-container');
+    if (contLbl) contLbl.textContent = val === 'AIR' ? 'Kontainer / ULD (ISO 6346)' : 'Nomor Kontainer (ISO 6346)';
+    if (contInp) {
+      contInp.placeholder = val === 'AIR' ? 'Opsional untuk kargo udara' : 'Cth: MSKU1234565';
+      if (val === 'SEA' && !contInp.value.trim()) {
+        contInp.value = generateIso6346('MSKU');
+      }
+      handleIsoLiveInput();
+    }
+
+    const depEl = document.getElementById('ns-departure');
+    const arrEl = document.getElementById('ns-arrival');
+    if (depEl && arrEl && depEl.value) {
+      const depDate = new Date(depEl.value);
+      if (!isNaN(depDate.getTime())) {
+        const days = val === 'AIR' ? 5 : 18;
+        arrEl.value = new Date(depDate.getTime() + days * 86400000).toISOString().slice(0, 10);
+      }
+    }
   }
 
   function handleIsoLiveInput() {
@@ -7605,7 +7889,10 @@ window.MeridianApp = (function () {
     selectThreeZoneShipment,
     selectDirectoryProduct,
     setPickupModeChoice,
+    syncPickupModeHint,
+    syncPickupCategoryFromName,
     syncPickupSummary,
+    syncOperatorWeightVolume,
     editAdminUser,
     editAdminCarrier,
     editAdminLocation,

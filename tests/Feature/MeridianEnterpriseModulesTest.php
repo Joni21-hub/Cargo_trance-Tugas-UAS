@@ -124,7 +124,7 @@ class MeridianEnterpriseModulesTest extends TestCase
             ->assertStatus(200)
             ->assertJsonCount(1, 'data');
 
-        // 2. Shipper clicks "Buat Pengiriman" to call Operator (target 5 days -> auto AIR!)
+        // 2. Shipper clicks "Buat Pengiriman" to call Operator (with separated commodity, category, weight & quantity!)
         $pkpRes = $this->actingAs($shipper)->postJson('/api/v1/pickup-requests', [
             'buyer_id' => $buyer->id,
             'branch_location_id' => $kualanamu->id,
@@ -132,13 +132,21 @@ class MeridianEnterpriseModulesTest extends TestCase
             'pickup_city' => 'Lhokseumawe, Aceh',
             'pickup_address' => 'Gudang Kopi Jl. Merdeka No. 12, Lhokseumawe',
             'target_days' => 5,
+            'preferred_mode' => 'SEA', // Airport-to-Airport must auto-normalize to AIR
             'agreed_escrow_usd' => 35000,
-            'commodity_summary' => 'Kopi Arabika Gayo Grade 1 (500 karung)',
+            'commodity_summary' => 'Kopi Arabika Gayo Grade 1',
+            'cargo_category' => 'Hasil Bumi, Rempah & Kopi',
+            'estimated_weight_kg' => 18000,
+            'estimated_quantity' => 300,
             'scheduled_note' => 'Siap dicek besok pagi jam 09.00',
         ]);
         $pkpRes->assertStatus(201)
             ->assertJsonPath('data.preferred_mode', 'AIR')
+            ->assertJsonPath('data.commodity_summary', 'Kopi Arabika Gayo Grade 1')
+            ->assertJsonPath('data.cargo_category', 'Hasil Bumi, Rempah & Kopi')
+            ->assertJsonPath('data.estimated_quantity', 300)
             ->assertJsonPath('data.status', 'PENDING_INSPECTION');
+        $this->assertEquals(18000.0, (float) $pkpRes->json('data.estimated_weight_kg'));
 
         $pickupId = $pkpRes->json('data.id');
 

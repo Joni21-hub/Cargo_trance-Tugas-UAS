@@ -59,7 +59,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('attempts')->default(0);
             $table->unsignedTinyInteger('resend_count')->default(0);
             $table->timestamp('last_sent_at')->nullable();
-            $table->timestamp('expires_at');
+            $table->timestamp('expires_at')->nullable();
             $table->timestamp('verified_at')->nullable();
             $table->boolean('terms_accepted')->default(false);
             $table->string('terms_version', 40)->nullable();

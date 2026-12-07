@@ -23,6 +23,9 @@ class PickupRequest extends Model
         'preferred_mode',
         'agreed_escrow_usd',
         'commodity_summary',
+        'cargo_category',
+        'estimated_weight_kg',
+        'estimated_quantity',
         'scheduled_note',
         'status',
         'assigned_operator_id',
@@ -34,6 +37,8 @@ class PickupRequest extends Model
         'pickup_longitude' => 'float',
         'target_days' => 'integer',
         'agreed_escrow_usd' => 'float',
+        'estimated_weight_kg' => 'float',
+        'estimated_quantity' => 'integer',
     ];
 
     public function shipper()

@@ -3668,6 +3668,27 @@ body.ws-theme-light .ws-3z-alert { color: #b45309; }
   flex-direction: column;
   gap: 10px;
 }
+.pk-split-right {
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+.field-label-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.field-label-bar label {
+  margin-bottom: 0 !important;
+}
+.field-label-bar .btn {
+  padding: 3px 9px !important;
+  font-size: 11px !important;
+  min-height: 0 !important;
+  white-space: nowrap;
+}
 .pk-step-strip {
   display: flex;
   align-items: center;

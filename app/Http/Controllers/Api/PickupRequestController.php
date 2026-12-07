@@ -75,6 +75,9 @@ class PickupRequestController extends BaseApiController
             'preferred_mode' => ['nullable', 'in:SEA,AIR'],
             'agreed_escrow_usd' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'commodity_summary' => ['required', 'string', 'max:255'],
+            'cargo_category' => ['nullable', 'string', 'max:100'],
+            'estimated_weight_kg' => ['nullable', 'numeric', 'min:0.1', 'max:100000000'],
+            'estimated_quantity' => ['nullable', 'integer', 'min:1', 'max:10000000'],
             'scheduled_note' => ['nullable', 'string', 'max:600'],
         ]);
 
@@ -99,10 +102,16 @@ class PickupRequestController extends BaseApiController
             $resolvedBuyerId = User::resolveCanonicalUserId((int) $data['buyer_id']);
         }
 
-        // Smart routing rule: if target_days <= 7 days, auto-recommend AIR (Pesawat), else SEA (Kapal)
+        // Smart routing rule: keep mode consistent with selected hub types (AIRPORT vs PORT) or target_days <= 7
         $targetDays = isset($data['target_days']) ? (int) $data['target_days'] : null;
+        $branchLoc = \App\Models\Location::find($data['branch_location_id']);
+        $destLoc = !empty($data['destination_location_id']) ? \App\Models\Location::find($data['destination_location_id']) : null;
         $mode = $data['preferred_mode'] ?? (($targetDays !== null && $targetDays <= 7) ? 'AIR' : 'SEA');
-        if ($targetDays !== null && $targetDays <= 7 && empty($data['preferred_mode'])) {
+        if ($branchLoc && $branchLoc->type === 'AIRPORT' && (!$destLoc || $destLoc->type === 'AIRPORT')) {
+            $mode = 'AIR';
+        } elseif ($branchLoc && $branchLoc->type === 'PORT' && (!$destLoc || $destLoc->type === 'PORT')) {
+            $mode = 'SEA';
+        } elseif ($targetDays !== null && $targetDays <= 7 && empty($data['preferred_mode'])) {
             $mode = 'AIR';
         }
 
@@ -112,6 +121,9 @@ class PickupRequestController extends BaseApiController
             $data['pickup_latitude'] ?? null,
             $data['pickup_longitude'] ?? null
         );
+
+        $estWeight = isset($data['estimated_weight_kg']) ? (float) $data['estimated_weight_kg'] : null;
+        $estQty = isset($data['estimated_quantity']) ? (int) $data['estimated_quantity'] : null;
 
         $pickup = PickupRequest::create([
             'request_code' => 'PKP-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4)),
@@ -127,6 +139,9 @@ class PickupRequestController extends BaseApiController
             'preferred_mode' => $mode,
             'agreed_escrow_usd' => (float) ($data['agreed_escrow_usd'] ?? 0),
             'commodity_summary' => $data['commodity_summary'],
+            'cargo_category' => $data['cargo_category'] ?? null,
+            'estimated_weight_kg' => $estWeight,
+            'estimated_quantity' => $estQty,
             'scheduled_note' => $data['scheduled_note'] ?? null,
             'status' => 'PENDING_INSPECTION',
         ]);
@@ -141,13 +156,22 @@ class PickupRequestController extends BaseApiController
         }
 
         $modeLabel = $mode === 'AIR' ? 'Pesawat Kargo (Cepat)' : 'Kapal Laut (Reguler)';
+        $specParts = [$pickup->commodity_summary];
+        if ($estWeight) {
+            $specParts[] = number_format($estWeight, 0, ',', '.') . ' kg';
+        }
+        if ($estQty) {
+            $specParts[] = $estQty . ' Koli';
+        }
+        $specSummary = implode(' · ', $specParts);
+
         foreach ($branchOperators as $op) {
             $this->notificationService->notify(
                 $op->id,
                 null,
                 'PICKUP_CALL',
                 "Panggilan Cek Fisik Baru ({$pickup->request_code})",
-                "{$user->name} meminta pengecekan & penjemputan di {$pickup->pickup_city} ({$pickup->commodity_summary}, Jalur {$modeLabel})."
+                "{$user->name} meminta pengecekan & penjemputan di {$pickup->pickup_city} ({$specSummary}, Jalur {$modeLabel})."
             );
         }
 
@@ -161,6 +185,9 @@ class PickupRequestController extends BaseApiController
                 'request_code' => $pickup->request_code,
                 'pickup_city' => $pickup->pickup_city,
                 'preferred_mode' => $pickup->preferred_mode,
+                'commodity_summary' => $pickup->commodity_summary,
+                'estimated_weight_kg' => $pickup->estimated_weight_kg,
+                'estimated_quantity' => $pickup->estimated_quantity,
             ],
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
