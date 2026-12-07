@@ -3135,8 +3135,46 @@ body.ws-theme-light:not(.admin-glass-v2-active) #cosmic-starfield {
 body.ws-theme-light .ws-globe-night-atmosphere { opacity: 0; }
 body.ws-theme-light .ws-globe-day-clouds { opacity: 1; }
 body.ws-theme-light .ws-theme-pill {
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.90);
   border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+}
+body.ws-theme-light .brand-lockup,
+body.ws-theme-light .brand-mark {
+  color: #0f172a !important;
+}
+body.ws-theme-light .ws-3z-count {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+body.ws-theme-light .ws-3z-kicker {
+  color: #0284c7;
+}
+body.ws-theme-light .ws-3z-chip:not(.active) {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(248, 250, 252, 0.85);
+  color: #334155;
+}
+body.ws-theme-light .ws-3z-chip:not(.active):hover {
+  border-color: rgba(37, 99, 235, 0.36);
+  color: #1d4ed8;
+}
+body.ws-theme-light .ws-3z-empty,
+body.ws-theme-light .ws-dock-sub {
+  color: #475569;
+  opacity: 1;
+}
+body.ws-theme-light .ws-3z-mode {
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #334155;
+  opacity: 1;
+}
+body.ws-theme-light .ws-top-tab:not(.active) {
+  color: #334155;
+}
+body.ws-theme-light .ws-topnav-pillbar {
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
 }
 body.ws-theme-light .ws-theme-btn { color: #475569; }
 body.ws-theme-light .ws-theme-btn.active { background: #2563eb; color: #ffffff; }
