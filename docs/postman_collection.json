@@ -2,7 +2,7 @@
   "info": {
     "name": "Meridian (CargoTrace) Enterprise REST API — Complete UAS Collection",
     "_postman_id": "8e3b7e20-6c4d-4d89-9a4a-3b6e82c41101",
-    "description": "Complete Postman v2.1 collection covering 100% of Slide 12 mandatory endpoints plus Meridian Wallet, Saved Bank Accounts, Dynamic EMVCo QRIS Top-Up, Escrow, and Pickup Inspection APIs. Run '1.1 Login' first to auto-populate {{bearer_token}}.",
+    "description": "Complete Postman v2.1 collection covering 100% of Slide 12 mandatory endpoints plus Meridian Wallet, Saved Bank Accounts, Domestic & International Bank Transfer Deposit, Escrow, Dual OTP Registration, and Pickup Inspection APIs. Run '1.1 Login' first to auto-populate {{bearer_token}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -387,10 +387,10 @@
       ]
     },
     {
-      "name": "5. Virtual Wallet, Saved Bank Accounts, Dynamic QRIS & Escrow",
+      "name": "5. Virtual Wallet, Saved Bank Accounts, Bank Transfer Deposit & Escrow",
       "item": [
         {
-          "name": "5.1 Get Wallet, Banks, Pending QRIS & Ledger (GET /wallet)",
+          "name": "5.1 Get Wallet, Banks, Pending Transfers & Ledger (GET /wallet)",
           "request": {
             "method": "GET",
             "header": [
@@ -431,7 +431,7 @@
           }
         },
         {
-          "name": "5.3 Create Dynamic EMVCo QRIS Invoice (POST /wallet/topup/qris — 201)",
+          "name": "5.3 Create Bank Transfer Deposit Invoice (POST /wallet/topup/qris — 201)",
           "event": [
             {
               "listen": "test",
@@ -461,7 +461,7 @@
           }
         },
         {
-          "name": "5.4 Confirm & Credit QRIS Payment (POST /wallet/topup/qris/{code}/confirm)",
+          "name": "5.4 Confirm & Credit Bank Transfer Deposit (POST /wallet/topup/qris/{code}/confirm)",
           "request": {
             "method": "POST",
             "header": [
@@ -471,7 +471,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"payer_channel\": \"Livin' by Mandiri (QRIS)\"\n}"
+              "raw": "{\n  \"payer_channel\": \"Transfer Bank Mandiri\"\n}"
             },
             "url": "{{base_url}}/wallet/topup/qris/{{qris_invoice_code}}/confirm"
           }

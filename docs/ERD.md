@@ -1,6 +1,6 @@
 # Meridian (CargoTrace) — Entity Relationship Diagram & Data Dictionary
 
-## 1. Entity Relationship Diagram (Mermaid — 19 Tables)
+## 1. Entity Relationship Diagram (Mermaid — 20 Tables)
 
 ```mermaid
 erDiagram
@@ -15,10 +15,11 @@ erDiagram
     USERS ||--o{ TRACKING_EVENTS : "records (created_by)"
     USERS ||--o{ NOTIFICATIONS : "receives"
     USERS ||--o{ USER_BANK_ACCOUNTS : "registers payout accounts"
-    USERS ||--o{ WALLET_TOPUPS : "creates QRIS invoices"
+    USERS ||--o{ WALLET_TOPUPS : "creates bank transfer deposit invoices"
     USERS ||--o{ WALLET_WITHDRAWALS : "withdraws funds"
     USERS ||--o{ WALLET_MUTATIONS : "ledger entries"
     USERS ||--o{ AUDIT_LOGS : "performs"
+    REGISTRATION_OTPS ||--o| USERS : "verifies pending onboarding"
 
     CARRIERS ||--o{ SHIPMENTS : "transports (SEA / AIR / LAND)"
     LOCATIONS ||--o{ SHIPMENTS : "origin / destination / current"
@@ -67,7 +68,7 @@ erDiagram
 | 9 | `escrow_transactions` | Buyer–Shipper *Rekening Jaminan* contract state | `id` PK, `shipment_id` UNIQUE FK, `shipper_id` FK, `buyer_id` FK, `status` INDEX |
 | 10 | `wallet_mutations` | Immutable virtual wallet transaction history | `id` PK, `user_id` FK, `shipment_id` FK NULLABLE, `reference_code` UNIQUE |
 | 11 | `user_bank_accounts` | Saved beneficiary bank accounts for payouts | `id` PK, `user_id` FK CASCADE, `bank_code`, `account_number`, `is_primary` |
-| 12 | `wallet_topups` | Dynamic EMVCo QRIS top-up invoices & CRC-16 payloads | `id` PK, `user_id` FK CASCADE, `invoice_code` UNIQUE, `status` INDEX |
+| 12 | `wallet_topups` | Domestic (IDR VA) & International (USD) Bank Transfer deposit invoices & verification codes | `id` PK, `user_id` FK CASCADE, `invoice_code` UNIQUE, `status` INDEX |
 | 13 | `wallet_withdrawals` | Bank payout clearing records (`BI-FAST / RTGS / SWIFT`) | `id` PK, `user_id` FK CASCADE, `bank_account_id` FK NULLABLE, `withdrawal_code` UNIQUE |
 | 14 | `notifications` | In-app user alert center (mirrored to email for critical alerts) | `id` PK, `user_id` FK CASCADE, `shipment_id` FK NULLABLE, `is_read` INDEX |
 | 15 | `audit_logs` | Immutable security & operational audit trail (`old_values` / `new_values` JSON + IP) | `id` PK, `user_id` FK NULLABLE, `model_type`, `model_id` |
@@ -75,3 +76,4 @@ erDiagram
 | 17 | `pickup_requests` | Shipper calls dispatching Branch Operator trucks for physical cargo inspection | `id` PK, `request_code` UNIQUE, `shipper_id` FK, `buyer_id` FK, `branch_location_id` FK, `destination_location_id` FK, `assigned_operator_id` FK, `shipment_id` FK, `status` INDEX |
 | 18 | `chat_messages` | Direct negotiation & operational messaging (`Buyer ↔ Shipper ↔ Operator`) | `id` PK, `sender_id` FK, `recipient_id` FK, `shipment_id` FK NULLABLE, `export_product_id` FK NULLABLE |
 | 19 | `support_tickets` | Public & authenticated **Bantuan Admin** ticketing system | `id` PK, `ticket_code` UNIQUE, `user_id` FK NULLABLE, `replied_by` FK NULLABLE, `status` INDEX |
+| 20 | `registration_otps` | Pending registration sessions enforcing dual Gmail + WhatsApp OTP (`+62`) or Gmail-only OTP (foreign) | `id` PK, `email` INDEX, `phone_number` INDEX, `expires_at` INDEX |

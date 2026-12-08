@@ -101,20 +101,23 @@ Every endpoint returns a consistent JSON structure without leaking internal stac
 ### `GET /api/v1/admin/overview` & `GET /api/v1/audit-logs`
 - **Access:** `overview` (`role:admin`), `audit-logs` (`role:admin,operator`) — Returns `total_shipments`, `on_time_rate`, `delay_rate`, `exception_rate`, `by_status`, `by_carrier`, and immutable audit trail records.
 
-### `GET /api/v1/weather?location_id={id}` & `GET /api/v1/geocode?q={city_or_address}`
-- **Access:** Public — Live Open-Meteo Weather & Geocoding integration (`Http::timeout(5)` + caching + resilient offline fallbacks).
+### `GET /api/v1/weather?location_id={id}`, `GET /api/v1/geocode?q={city_or_address}`, `GET /api/v1/geocode/reverse?lat={lat}&lon={lon}` & `GET /api/v1/geocode/ip`
+- **Access:** Public — Live Open-Meteo Weather, Forward/Reverse Geocoding, and IP Location detection (`Http::timeout(5)` + caching + resilient offline fallbacks).
+
+### `POST /api/v1/register/request-otp` & `/api/v1/admin/whatsapp/*`
+- **Access:** `request-otp` (Public), `/admin/whatsapp/status|connect|disconnect|test-send` (`auth:sanctum` + `role:admin`) — Nationality-aware registration OTP dispatch (dual Gmail + WhatsApp OTP for `+62` Indonesian numbers; Gmail-only OTP for international numbers) and Admin WhatsApp Web QR gateway management.
 
 ---
 
-## 6. Virtual Wallet, Saved Bank Accounts, Dynamic QRIS Top-Up & Escrow
+## 6. Virtual Wallet, Saved Bank Accounts, Bank Transfer Deposit & Escrow
 
 All endpoints below require `auth:sanctum`:
 
 - `GET /api/v1/wallet` — Returns `balance_usd`, `exchange_rate_idr` (`16200.0`), `supported_banks` (13 Indonesian/global banks), saved `bank_accounts`, `pending_topups`, `withdrawals`, `mutations`, and `escrows`.
 - `GET /api/v1/wallet/bank-accounts` & `POST /api/v1/wallet/bank-accounts` — Manage saved withdrawal bank accounts (`bank_code`, `account_number`, `account_holder_name`, `branch_or_swift`, `is_primary`).
 - `PATCH /api/v1/wallet/bank-accounts/{id}/primary` & `DELETE /api/v1/wallet/bank-accounts/{id}` — Set primary bank account or remove unused account with ownership enforcement.
-- `POST /api/v1/wallet/topup/qris` — Creates a 15-minute dynamic EMVCo QRIS invoice (`amount_usd`, unique 3-digit IDR verification suffix, CRC-16 payload, and zero-dependency ISO/IEC 18004 QR SVG).
-- `GET /api/v1/wallet/topup/qris/{code}`, `POST /api/v1/wallet/topup/qris/{code}/confirm`, `POST /api/v1/wallet/topup/qris/{code}/cancel` — Inspect, atomically verify & credit wallet balance (with RRN & audit log), or cancel pending QRIS invoice.
+- `POST /api/v1/wallet/topup/qris` — Creates a 15-minute Bank Transfer deposit invoice (`amount_usd`, unique 3-digit IDR verification suffix, dedicated Domestic Virtual Account / International USD Escrow Account `TRF-...`, retaining backwards-compatible endpoint URI).
+- `GET /api/v1/wallet/topup/qris/{code}`, `POST /api/v1/wallet/topup/qris/{code}/confirm`, `POST /api/v1/wallet/topup/qris/{code}/cancel` — Inspect, atomically verify & credit wallet balance (`payer_channel` e.g. `Transfer Bank Mandiri` / `Transfer Bank Luar Negeri (USD)`), or cancel pending deposit invoice.
 - `POST /api/v1/wallet/withdraw` & `GET /api/v1/wallet/withdrawals/{code}` — Process withdrawal to a saved `bank_account_id` with automatic clearing rail selection (**BI-FAST** `< Rp250M`, **RTGS** `>= Rp250M`, **SWIFT** for Citibank/HSBC) and digital receipt lookup.
 - `POST /api/v1/shipments/{id}/escrow/deposit` & `POST /api/v1/shipments/{id}/escrow/dispute` — Lock buyer escrow funds (unlocking A4 Port Release Order) or freeze disputed escrow for Admin review.
 

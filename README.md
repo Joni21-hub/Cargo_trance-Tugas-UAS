@@ -27,9 +27,10 @@ Cross-border exporters, importers, and international buyers face four critical o
 | **Chronological Tracking Timeline** | Append-only checkpoints (`tracking_events`) enforcing chronological `event_time` ordering, terminal-state guards, coordinate history, automatic status/location sync, and immutable `audit_logs`. |
 | **Deterministic ETA & Delay Engine** | `calculated_eta = expected_arrival + Σ(unresolved exception impact_hours)`. Automatically flags `is_delayed = true` when slip ≥ `CARGOTRACE_DELAY_THRESHOLD` (default `12` hours) and computes `delay_severity` (`NONE`, `LOW`, `MEDIUM`, `HIGH`). |
 | **Exception Workflow & Email Alerts** | Operators log, investigate, and resolve `CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, `DAMAGED`, `MISROUTED`, and `DOCUMENTATION_ISSUE` (`OPEN → INVESTIGATING → RESOLVED`), triggering transactional email alerts (`ShipmentAlertMailNotification`), escrow freeze/unfreeze, and ETA recalculation. |
-| **Liquid Glass UI & 3D Spline Globe** | Refractive Liquid Glass interface + **MapLibre GL JS v5** 3D satellite/OSM globe with official compact tile attribution, glowing Catmull-Rom spline corridors, 7-stage maritime/air transit itineraries, auto-rotating Ship/Aircraft/Truck SVG beacons, and `← Kemarin / Besok →` simulation arrows. |
+| **Dual-Channel Registration OTP & Geolocation** | Smart nationality-aware onboarding: Indonesian phone numbers (`+62` / `08xx`) enforce dual **Gmail SMTP OTP + WhatsApp Web OTP** (powered by a `Node.js 20` `@whiskeysockets/baileys` worker managed from `/admin`), while international partners verify seamlessly via **Gmail OTP**, paired with one-click GPS/IP reverse geocoding. |
+| **4-Corner Spatial 3D Globe, Dual Theme & Counter Desk** | Responsive 4-corner **MapLibre GL JS v5** 3D globe workspace with **Dual Theme** (*Dark Starfield Night* & *Light Drifting-Cloud Day*), J&T/JNE-style **Operator Counter Desk (`Loket Input`)**, Buyer-first **5-Island Commodity Showcase (`Etalase Komoditas`)**, 7-stage maritime/air corridors, and `← Kemarin / Besok →` simulation arrows. |
 | **Executive Analytics (`Chart.js`)** | Real-time `on_time_rate`, `delay_rate`, and `exception_rate` KPIs plus interactive **Chart.js** Doughnut (*Shipment by Status*) and Bar (*Shipment by Carrier*) visualizations, paired with server-side table search, multi-filter, sort, and pagination. |
-| **Escrow, 2% Third-Party Fee, QRIS & Bank Rails** | Buyer deposits 100% into *Rekening Jaminan* (`PENDING_DEPOSIT → HELD_IN_ESCROW → FROZEN_ON_EXCEPTION / RELEASED / DISPUTED`); on `DELIVERED`, **98%** is disbursed net to the Shipper's wallet and **2%** is credited automatically to Meridian's platform treasury (`PLATFORM_FEE`), with EMVCo CRC-16 QRIS top-ups and `BI-FAST / RTGS / SWIFT` withdrawals. |
+| **Escrow, 2% Third-Party Fee & Bank Transfer Rails** | Buyer deposits 100% into *Rekening Jaminan* (`PENDING_DEPOSIT → HELD_IN_ESCROW → FROZEN_ON_EXCEPTION / RELEASED / DISPUTED`) via **Domestic Bank Transfer (IDR Virtual Account + 3-digit unique suffix)** or **International Bank Transfer (USD Escrow Account + SWIFT/BIC code)** (`TRF-...`); on `DELIVERED`, **98%** is disbursed net to the Shipper's wallet and **2%** is credited automatically to Meridian's platform treasury (`PLATFORM_FEE`), with `BI-FAST / RTGS / SWIFT` withdrawals. |
 | **Official A4 Port Release Letter** | Dedicated **Surat Pengambilan Pelabuhan** download center in `/buyer` generating an official A4 **Delivery Order (D/O) & Electronic Telex Release e-B/L / e-AWB** (`/shipments/{id}/release-document`) with scannable ISO/IEC 18004 QR verification, SHA-256 hash, and circular port authority seal. |
 | **Dual External APIs** | **Open-Meteo Weather API** (live port conditions) + **Open-Meteo Geocoding API** (automatic pickup city/address coordinate resolution), both using `Http::timeout(5)`, caching, and resilient offline fallbacks. |
 
@@ -37,31 +38,32 @@ Cross-border exporters, importers, and international buyers face four critical o
 
 ## 3. Tech Stack
 
-- **Backend:** PHP 8.2+, Laravel 12, Laravel Sanctum v4 (Stateful SPA Session + Stateless Bearer Token), Eloquent ORM, FormRequest Validation (`Iso6346Rule`)
-- **Cloud & Database:** Deployed with **HTTPS/TLS (Certbot Let's Encrypt)** on **Oracle Cloud Infrastructure (OCI) Compute (`https://mymeridian.my.id` · `168.110.216.40`)** backed by **MySQL 8.0** (also supports SQLite for zero-config offline development & fast unit testing)
-- **Frontend:** Blade Templates, Liquid Glass CSS, Vanilla ES6+ JavaScript, **MapLibre GL JS v5**, **Chart.js v4**, OpenStreetMap & Esri World Imagery tiles
-- **External APIs:** Open-Meteo Forecast API & Open-Meteo Geocoding API (zero secret keys required)
-- **DevOps & Quality:** PHPUnit 11 (**68 tests, 749 assertions**), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI
+- **Backend:** PHP 8.3+, Laravel 12, Laravel Sanctum v4 (Stateful SPA Session + Stateless Bearer Token), Eloquent ORM, FormRequest Validation (`Iso6346Rule`)
+- **Cloud & Database:** Deployed with **HTTPS/TLS (Certbot Let's Encrypt)** on **Oracle Cloud Infrastructure (OCI) Compute (`https://mymeridian.my.id` · `168.110.216.40`)** backed by **MySQL 8.0** + `systemd` WhatsApp OTP daemon (`meridian-wa-gateway.service`) (also supports SQLite for zero-config fast unit testing)
+- **Frontend:** Blade Templates, Responsive Liquid Glass CSS (Desktop, Tablet & Mobile + Dual Light/Dark Theme), Vanilla ES6+ JavaScript, **MapLibre GL JS v5**, **Chart.js v4**, OpenStreetMap & Esri World Imagery tiles
+- **External APIs & OTP Gateway:** Open-Meteo Forecast API, Open-Meteo / Nominatim Reverse Geocoding & IP Geolocation APIs, Gmail SMTP + Node.js 20 (`@whiskeysockets/baileys`) WhatsApp Web OTP Worker
+- **DevOps & Quality:** PHPUnit 11 (**73 tests, 809 assertions** passing on both SQLite & MySQL 8.0), Docker (`PHP 8.3-FPM` + `Nginx` + `MySQL 8.0`), GitHub Actions CI
 
 ---
 
 ## 4. Layered Architecture
 
 ```text
-Browser / API Client
+Browser / Mobile / API Client
    └──► Routes + Middleware (auth:sanctum, role:admin,operator)
            └──► FormRequest Validation (Iso6346Rule, Chronological & Ownership Rules)
                    └──► Thin Controllers (REST JSON + Printable A4 Document Controller)
                            └──► Service Layer (app/Services/*, DB::transaction)
-                                   ├──► Eloquent Models ──► MySQL 8 / SQLite
+                                   ├──► Eloquent Models (20 Tables) ──► MySQL 8.0 / SQLite
+                                   ├──► WhatsAppGatewayService ──► Node.js 20 Baileys Worker (:3001)
                                    └──► External HTTP Client (5s timeout + Cache + Fallback)
                                            ├──► Open-Meteo Weather API
-                                           └──► Open-Meteo Geocoding API
+                                           └──► Open-Meteo / Nominatim Geocoding & IP API
 ```
 
 Detailed technical references in `docs/`:
 - [System Architecture & Tech Stack Justification](docs/ARCHITECTURE.md) · [Draw.io Diagram](docs/diagrams/Arsitektur_Meridian.drawio)
-- [Entity Relationship Diagram & 19-Table Data Dictionary](docs/ERD.md)
+- [Entity Relationship Diagram & 20-Table Data Dictionary](docs/ERD.md)
 - [REST API Documentation](docs/API_DOCUMENTATION.md)
 - [Postman Collection v2.1](docs/postman_collection.json)
 - [Automated Test Evidence](docs/TEST_EVIDENCE.md)
@@ -70,9 +72,13 @@ Detailed technical references in `docs/`:
 
 ### Screenshots Preview
 
-| 3D Satellite Globe & Multimodal Corridor | Executive Analytics (`Chart.js`) | Official A4 Port Delivery Order (`D/O`) |
+| Multimodal 3D Landing & Public Tracking | 4-Corner 3D Globe (Light Mode) | 5-Island Commodity Showcase (`/buyer`) |
 |---|---|---|
-| ![3D Globe Route](docs/screenshots/01_buyer_3d_globe_route.png) | ![Admin Dashboard Charts](docs/screenshots/05_admin_dashboard_charts.png) | ![Port Release Order](docs/screenshots/08_port_release_header.png) |
+| ![Landing 3D Globe](docs/screenshots/00_landing_3d_globe_hero.png) | ![Light Mode 3D Globe](docs/screenshots/10_light_mode_3d_globe_tracking.png) | ![Commodity Showcase](docs/screenshots/11_buyer_commodity_showcase.png) |
+
+| Operator Counter Desk (`Loket Input` ISO 6346) | Executive Admin Dashboard V2 | Bank Transfer Escrow & Official A4 D/O |
+|---|---|---|
+| ![Operator Counter Desk](docs/screenshots/12_operator_counter_desk.png) | ![Admin Dashboard](docs/screenshots/05_admin_dashboard_charts.png) | ![Bank Transfer Instruction](docs/screenshots/07_buyer_bank_transfer_escrow.png) |
 
 ---
 
@@ -128,7 +134,7 @@ php artisan test
 DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 ```
 
-**Latest Test Result:** **68 passed (749 assertions, 0 failed)** across Unit and Feature suites (Authentication, Sanctum Bearer Tokens, RBAC & Negative Ownership Guards, ISO 6346 Check-Digit, Lifecycle State Machine, Chronological Tracking Events, Deterministic ETA/Delay Boundary `11h / 12h / multi-exception` & Explicit `delay_explanation`, Date Range Filtering, `CUSTOMS_HOLD` Escrow Freeze & 98%/2% Platform Fee Settlement, Unique Buyer ID Lookup, A4 Port Release Document Security, QRIS & Bank Withdrawals, Weather & Geocoding `Http::fake()`).
+**Latest Test Result:** **73 passed (809 assertions, 0 failed)** across Unit and Feature suites on both SQLite and MySQL 8.0 CI (Authentication, Dual Gmail+WhatsApp Registration OTP & Reverse Geocoding, Sanctum Bearer Tokens, RBAC & Negative Ownership Guards, ISO 6346 Check-Digit, Lifecycle State Machine, Chronological Tracking Events, Deterministic ETA/Delay Boundary `11h / 12h / multi-exception` & Explicit `delay_explanation`, Date Range Filtering, `CUSTOMS_HOLD` Escrow Freeze & 98%/2% Platform Fee Settlement, Unique Buyer ID Lookup, A4 Port Release Document Security, Domestic/International Bank Transfer Deposits & Withdrawals, Weather & Geocoding `Http::fake()`).
 
 ---
 
@@ -147,7 +153,7 @@ DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 
 - **3D Globe Mapping (`MapLibre GL JS v5` vs `Leaflet.js`):** Slide 09 recommends OpenStreetMap tiles via Leaflet.js. Meridian retains full **OpenStreetMap** + Esri attribution (`AttributionControl`) while adopting **MapLibre GL JS v5** to deliver true WebGL 3D global sphere projection, smooth Catmull-Rom maritime/air spline arcs, and GPU-accelerated multimodal beacons for cross-continental ocean corridors.
 - **Modular Liquid Glass CSS vs Utility Classes:** The presentation layer uses zero-build modular vanilla ES6+ JavaScript + Liquid Glass CSS with automatic `@filemtime()` cache-busting, avoiding heavy frontend build coupling inside shared XAMPP/cloud environments.
-- **Simulated Financial Settlement:** Escrow (*Rekening Jaminan*), dynamic QRIS confirmation, and bank clearing (`BI-FAST / RTGS / SWIFT`) are deterministic internal ledger simulations designed for academic safety without charging real bank cards.
+- **Simulated Financial Settlement:** Escrow (*Rekening Jaminan*), Domestic & International Bank Transfer deposit confirmation (`TRF-...` dedicated virtual accounts), and bank payout clearing (`BI-FAST / RTGS / SWIFT`) run as deterministic internal ledger simulations designed for academic safety without charging real bank accounts.
 - **Polling vs. WebSockets:** Chat and notifications update on workspace actions/refresh rather than persistent WebSocket (`Laravel Reverb`) channels.
 - **Weather Informative Scope:** Live Open-Meteo port weather is presented strictly as real-time situational awareness at origin/current/destination hubs; ETA shifts are calculated deterministically from logged operational exceptions rather than black-box AI predictions.
 
@@ -158,8 +164,9 @@ DB_CONNECTION=mysql DB_DATABASE=cargotrace_test php artisan test
 - [Laravel 12](https://laravel.com) & [Laravel Sanctum](https://laravel.com/docs/sanctum) — MIT License
 - [MapLibre GL JS v5](https://maplibre.org) — BSD-3-Clause License
 - [Chart.js v4](https://www.chartjs.org) — MIT License
+- [@whiskeysockets/baileys](https://github.com/WhiskeySockets/Baileys), [qrcode](https://github.com/soldair/node-qrcode) & [pino](https://github.com/pinojs/pino) — MIT License (WhatsApp Web OTP Worker)
 - Map tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; Satellite imagery © Esri, Maxar
-- Weather & Geocoding data © [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
+- Weather & Geocoding data © [Open-Meteo](https://open-meteo.com) (CC BY 4.0) & OpenStreetMap Nominatim
 - Typography: Plus Jakarta Sans & JetBrains Mono (SIL Open Font License)
 - Commodity Coffee Photography (`public/assets/images/coffee/`): Wikimedia Commons contributors (CC BY-SA / Public Domain) & Unsplash License
 - Portions of this project were developed and refined with AI pair-programming assistance and thoroughly verified by the engineering team.

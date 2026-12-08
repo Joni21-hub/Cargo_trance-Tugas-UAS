@@ -1,9 +1,9 @@
 # Meridian (CargoTrace) — Automated Test Evidence & Quality Verification
 
-**Date Verified:** 2026-11-30  
+**Date Verified:** 2026-12-08  
 **Framework:** PHPUnit `11.5.50` / Laravel `12.x`  
-**Command:** `php artisan test`  
-**Result:** **`68 passed (749 assertions)` · `0 failed`** · Duration: `21.71s`
+**Command:** `php artisan test` (verified on both in-memory SQLite & MySQL 8.0 CI)  
+**Result:** **`73 passed (809 assertions)` · `0 failed`** · Duration: `47.44s` (MySQL 8.0) / `21.71s` (SQLite)
 
 ---
 
@@ -19,14 +19,15 @@
 | `Tests\Feature\LiveDemoSeederAndWorkflowTest` | 7 | 5-island operators & 5-island shippers seeded, UN/LOCODE ports, carriers, 3 baseline scenarios & full end-to-end escrow workflow |
 | `Tests\Feature\MeridianEnterpriseModulesTest` | 7 | 5-island seaport/airport pairing, price-free commodity directory with multi-image gallery, public profile & Admin verification, operator dispatch, chat, A4 port release doc |
 | `Tests\Feature\RbacAccessTest` | 3 | Guest `401`, cross-role `403`, authorized operator `200` |
+| `Tests\Feature\RegistrationOtpAndLocationTest` | 5 | Dual Gmail + WhatsApp OTP for Indonesian numbers (`+62`), Gmail-only OTP for international numbers, `503` guard when WA gateway offline, reverse geocode & IP detect endpoints, Admin WA gateway RBAC & proxy |
 | `Tests\Feature\ShipmentApiEndpointsTest` | 9 | Search/pagination, ISO 6346 valid/invalid enforcement (`422`), RBAC on create/update/delete/tracking/exception |
 | `Tests\Feature\ShipmentLifecycleGuardTest` | 2 | State machine transition guard (`CREATED -> DELIVERED` rejected) |
 | `Tests\Feature\ShipmentTrackingApiTest` | 2 | Sanitized public tracking list & detail contracts |
 | `Tests\Feature\TrackingEventServiceTest` | 3 | Chronological event logging, automatic `IN_TRANSIT` & `DELIVERED` sync, audit logs |
 | `Tests\Feature\UasFullRoadmapCompletionTest` | 5 | Negative auth (`401`/`403`/`404` without trace), chronological `event_time` guard, terminal `DELIVERED` lock, Sanctum Bearer token, `PATCH /exceptions/{id}`, mail alerts, Geocoding `Http::fake()`, **date range filter & deterministic `delay_explanation` contract** |
 | `Tests\Feature\UasRoadmapModulesTest` | 7 | Anti-privilege-escalation registration, server-side ownership scoping, Admin branch provisioning, full Escrow freeze/release lifecycle (**98% net Shipper / 2% Meridian `PLATFORM_FEE`**), time-travel delay trigger, canonical account alias normalization, Unique Buyer ID (`MRD-BYR-XXXX`) & A4 release order download |
-| `Tests\Feature\WalletQrisAndBankWithdrawalTest` | 3 | Saved bank accounts CRUD & ownership isolation, dynamic EMVCo CRC-16 QRIS SVG creation/confirmation/cancellation/expiry, bank withdrawal rails (`BI-FAST / RTGS / SWIFT`) & digital receipts |
-| **Total** | **68** | **749 Assertions — 100% Pass** |
+| `Tests\Feature\WalletQrisAndBankWithdrawalTest` | 3 | Saved bank accounts CRUD & ownership isolation, Bank Transfer / deposit invoice creation, confirmation, cancellation & expiry, bank withdrawal rails (`BI-FAST / RTGS / SWIFT`) & digital receipts |
+| **Total** | **73** | **809 Assertions — 100% Pass (SQLite & MySQL 8.0)** |
 
 ---
 
@@ -46,6 +47,7 @@
    PASS  Tests\Feature\LiveDemoSeederAndWorkflowTest (7 tests)
    PASS  Tests\Feature\MeridianEnterpriseModulesTest (7 tests)
    PASS  Tests\Feature\RbacAccessTest (3 tests)
+   PASS  Tests\Feature\RegistrationOtpAndLocationTest (5 tests)
    PASS  Tests\Feature\ShipmentApiEndpointsTest (9 tests)
    PASS  Tests\Feature\ShipmentLifecycleGuardTest (2 tests)
    PASS  Tests\Feature\ShipmentTrackingApiTest (2 tests)
@@ -54,8 +56,8 @@
    PASS  Tests\Feature\UasRoadmapModulesTest (7 tests)
    PASS  Tests\Feature\WalletQrisAndBankWithdrawalTest (3 tests)
 
-  Tests:    68 passed (749 assertions)
-  Duration: 21.71s
+  Tests:    73 passed (809 assertions)
+  Duration: 47.44s
 ```
 
 ## 3. Continuous Integration & MySQL 8 Verification

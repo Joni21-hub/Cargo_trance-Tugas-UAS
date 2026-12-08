@@ -20,6 +20,7 @@ php artisan optimize:clear
 sudo -u www-data php artisan config:cache
 sudo -u www-data php artisan route:cache
 sudo -u www-data php artisan view:cache
+sudo systemctl status meridian-wa-gateway.service --no-pager
 ```
 
 ### Alternatif Menjalankan via Docker Compose (Lokal / Penguji)
@@ -72,9 +73,9 @@ docker compose exec app php artisan view:cache
 2. **Menit 2 — Operator Cek Fisik & Validasi ISO 6346 (`/operator`):**
    - Masuk sebagai `operator@cargotrace.com` (`MRD-OPR-0002`, password: `password`).
    - Klik **`Selesai Cek Fisik → Input Manifest Resmi`** (ID Pengirim `MRD-SHP-0008` & ID Buyer `MRD-BYR-0013` otomatis terisi, nomor kontainer **ISO 6346** tervalidasi *check-digit*, serta 5 ceklis fisik dicentang). Simpan manifest resmi, lalu Shipper menyetujui data.
-3. **Menit 3 — Buyer Bayar Rekening Jaminan & Unduh Surat Resmi Pelabuhan A4 (`/buyer`):**
+3. **Menit 3 — Buyer Setor Transfer Bank, Kunci Rekening Jaminan & Unduh Surat Resmi Pelabuhan A4 (`/buyer`):**
    - Masuk sebagai `buyer@cargotrace.com` (`password`).
-   - Bayar tagihan **Rekening Jaminan (Escrow)** (bisa Top Up via QRIS CRC-16).
+   - Klik **`+ Setor Dana`** untuk simulasi **Transfer Bank (Dalam Negeri IDR / Luar Negeri USD)** ke nomor rekening penampung khusus Meridian (`TRF-...`), lalu bayar tagihan **Rekening Jaminan (Escrow 100%)**.
    - Buka menu **`Surat Pengambilan Pelabuhan`** $\rightarrow$ klik **`Cetak / Simpan PDF (A4)`** atau **`Unduh File Surat (.HTML)`** untuk menampilkan *Delivery Order (D/O) & Telex Release e-B/L* resmi berstempel pelabuhan & QR Verifikasi ISO 18004.
 4. **Menit 4 — Bola Dunia 3D, 7 Titik Transit, Lompat Hari & Kendala `CUSTOMS_HOLD`:**
    - Klik baris pengiriman untuk menampilkan garis rute neon *spline* 3D, ikon Kapal/Pesawat berotasi otomatis, dan 7 tahap transit. Gunakan panah **`← Kemarin / Besok →`**.

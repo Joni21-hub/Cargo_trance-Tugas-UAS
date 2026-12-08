@@ -4,7 +4,7 @@ Dokumen rencana pengembangan lanjutan untuk platform **Meridian** (`https://myme
 
 ---
 
-## Rencana Pengembangan Berikutnya
+## Rencana Pengembangan Berikutnya (Future Work)
 - [ ] **Pembagian Peran Operator Cabang Asal vs Tujuan**: Memecah alur antrean operator menjadi **Operator Asal** (penjemputan, timbang & verifikasi fisik di cabang pengirim) dan **Operator Tujuan** (bongkar, inspeksi kedatangan, dan penerbitan pelepasan di pelabuhan/bandara tujuan) dengan filter per wilayah/cabang.
 - [ ] **Pembaruan Aset Foto Khusus per Komoditas Pulau**: Melengkapi foto produk unik untuk masing-masing komoditas pulau di Etalase Komoditas agar tidak berbagi foto stok.
-- [ ] **Sinkronisasi & Deploy Batch ke Oracle Cloud (`mymeridian.my.id`)**: Push gabungan seluruh perubahan yang telah diuji di server lokal setelah konfirmasi final.
+- [ ] **Notifikasi Real-Time WebSockets (`Laravel Reverb`)**: Menggantikan pembaruan obrolan dan lonceng notifikasi berbasis *fetch* dengan soket dua arah seketika.
