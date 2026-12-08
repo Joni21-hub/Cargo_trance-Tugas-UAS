@@ -41,9 +41,8 @@ id_ed25519*
 oci_api_key*
 Wallet_*.zip
 
-# Local personal checklist & generated UAS report files (keep out of public repo)
+# Local personal checklist (keep out of public repo)
 Roadmap_UAS.md
-Laporan_UAS_*
 
 # Local WhatsApp Web Gateway dependencies & session credentials
 /wa-gateway/node_modules
