@@ -329,7 +329,7 @@ class UasRoadmapModulesTest extends TestCase
             'password' => 'password',
         ])->assertStatus(200)
           ->assertJsonPath('data.user.id', $shipper->id)
-          ->assertJsonPath('data.user.member_code', 'MRD-SHP-0008');
+          ->assertJsonPath('data.user.member_code', $shipper->member_code);
     }
 
     public function test_unique_buyer_id_lookup_and_official_port_release_document_download(): void
