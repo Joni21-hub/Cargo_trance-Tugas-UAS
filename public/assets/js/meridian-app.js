@@ -2129,16 +2129,19 @@ window.MeridianApp = (function () {
                 ? 'Perlu Persetujuan'
                 : (needsBuyerPay ? 'Bayar Escrow' : (s.is_delayed && s.status !== 'DELIVERED' ? 'Terlambat' : (STATUS_ID[s.status]?.text || s.status)));
               const escrowMoney = s.escrow ? fmtMoney(s.escrow.amount_usd) : '';
-              const pct = Math.max(8, Math.min(92, Number(s.travel_progress_pct ?? (m === 'AIR' ? 45 : 30))));
+              const rawPct = Number(s.travel_progress_pct ?? (m === 'AIR' ? 45 : 30));
+              const isDone = s.status === 'DELIVERED' || rawPct >= 100;
+              const pct = isDone ? 100 : Math.max(8, Math.min(95, rawPct));
+              const trackLeft = isDone ? 'calc(100% - 3.5px)' : `${pct}%`;
               return `
                 <div role="button" tabindex="0" class="ws-3z-item ${isSelected ? 'is-selected' : ''}" onclick="MeridianApp.selectThreeZoneShipment(${s.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();MeridianApp.selectThreeZoneShipment(${s.id});}">
                   <div class="ws-3z-item-top">
                     <span class="mono ws-3z-track">${esc(s.tracking_number)}</span>
-                    <span class="ws-3z-status-dot ${(needsShipperOk || needsBuyerPay || s.is_delayed) ? 'is-warn-txt' : ''}">&bull; ${esc(stLabel)}</span>
+                    <span class="ws-3z-status-dot ${(needsShipperOk || needsBuyerPay || (s.is_delayed && s.status !== 'DELIVERED')) ? 'is-warn-txt' : ''}">&bull; ${esc(stLabel)}</span>
                   </div>
                   <div class="ws-3z-minitrack">
                     <span class="mono">${esc(oCode)}</span>
-                    <span class="ws-3z-line"><i style="left:${pct}%;"></i></span>
+                    <span class="ws-3z-line"><i style="left:${trackLeft};${isDone ? 'border-color:#10b981;' : ''}"></i></span>
                     <span class="mono">${esc(dCode)}</span>
                     <span class="ws-3z-mode">${m === 'AIR' ? 'Udara' : 'Laut'}</span>
                   </div>
@@ -6697,6 +6700,9 @@ window.MeridianApp = (function () {
       const res = await api(`/api/v1/shipments/${id}/confirm-shipper`, { method: 'POST' });
       toast(res.message || 'Data disetujui Pengirim.', 'ok');
       await refreshCurrentWorkspace();
+      if (state.selectedShipment && Number(state.selectedShipment.id) === Number(id)) {
+        window.MeridianGlobe?.focusShipment?.(state.selectedShipment);
+      }
     } catch (err) { toast(err.message, 'err'); }
   }
 
@@ -6705,6 +6711,12 @@ window.MeridianApp = (function () {
       const res = await api(`/api/v1/shipments/${id}/confirm-buyer`, { method: 'POST' });
       toast(res.message || 'Barang dikonfirmasi diterima & dana cair ke Pengirim.', 'ok');
       await refreshCurrentWorkspace();
+      const updated = state.shipments.find(s => Number(s.id) === Number(id));
+      if (updated) {
+        state.selectedShipment = updated;
+        renderInlineGlobeSidePanel();
+        window.MeridianGlobe?.focusShipment?.(updated);
+      }
     } catch (err) { toast(err.message, 'err'); }
   }
 

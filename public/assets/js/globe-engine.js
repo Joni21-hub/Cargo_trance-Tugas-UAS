@@ -807,7 +807,7 @@ window.MeridianGlobe = (function () {
       }
       if (main.length >= 2) {
         const rawPct = Math.max(0, Math.min(100, Number(s.travel_progress_pct ?? 20))) / 100;
-        const mainPct = s.status === 'DELIVERED'
+        const mainPct = (s.status === 'DELIVERED' || rawPct >= 1)
           ? 1
           : (['CREATED', 'BOOKED', 'CONFIRMED'].includes(s.status) && land.length >= 2
             ? 0.02
@@ -1146,7 +1146,7 @@ window.MeridianGlobe = (function () {
       } else {
         visualMode = mode === 'AIR' ? 'AIR' : (mode === 'LAND' ? 'LAND' : 'SEA');
         activePath = main;
-        pathProgress = s.status === 'DELIVERED' ? 1 : (land.length >= 2 ? Math.max(0.05, (pct - 0.2) / 0.8) : pct);
+        pathProgress = (s.status === 'DELIVERED' || pct >= 1) ? 1 : (land.length >= 2 ? Math.max(0.05, (pct - 0.2) / 0.8) : pct);
       }
 
       const modeBadgeClass = s.status === 'DELIVERED'
@@ -1181,13 +1181,17 @@ window.MeridianGlobe = (function () {
         entry = { marker, el, currentPct: pathProgress, targetPct: pathProgress, pathCoords: activePath, visualMode };
         store.set(s.id, entry);
       } else {
-        const tf = computeVehicleScreenTransform(map, activePath, entry.currentPct, visualMode);
+        const tf = computeVehicleScreenTransform(map, activePath, pathProgress, visualMode);
         entry.el.innerHTML = buildVehicleMarkerHtml(modeBadgeClass, visualMode, modeText, s.tracking_number, pctInt, daysLabel, tf);
         entry.pathCoords = activePath;
         entry.targetPct = pathProgress;
         if (entry.visualMode !== visualMode) {
           entry.visualMode = visualMode;
           entry.currentPct = Math.max(0, pathProgress - 0.12);
+        }
+        if (Math.abs(entry.targetPct - entry.currentPct) <= 0.002) {
+          entry.currentPct = pathProgress;
+          entry.marker.setLngLat(pointAlongPath(activePath, pathProgress));
         }
       }
     });
@@ -1238,8 +1242,13 @@ window.MeridianGlobe = (function () {
   }
 
   let lastInlineRoutes = null;
+  function areDataLayersReady(map) {
+    return Boolean(map && map.getSource('meridian-ports') && map.getSource('meridian-routes-traveled'));
+  }
+
   function pushDataToMap(map, locations, shipments, focused, withVehicles) {
-    if (!map || !map.isStyleLoaded()) return;
+    // Do NOT block on map.isStyleLoaded(): MapLibre returns false whenever background raster tiles are still streaming
+    if (!areDataLayersReady(map)) return;
     const routes = buildRoutesGeoJSON(shipments, focused);
     if (map === inlineMap) lastInlineRoutes = routes;
     map.getSource('meridian-routes-traveled')?.setData(routes.traveled);
@@ -1681,7 +1690,7 @@ window.MeridianGlobe = (function () {
   }
 
   function applyWorkspaceGlobeTheme(map) {
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !map.getLayer('layer-satellite')) return;
     const isLight = workspaceThemeMode === 'light';
     try {
       map.setSky(isLight
@@ -1831,10 +1840,20 @@ window.MeridianGlobe = (function () {
       });
       return;
     }
-    const { combined } = buildFullShipmentPath(s);
-    const targetPt = combined.length >= 2
-      ? pointAlongPath(combined, Math.max(0.15, (Number(s.travel_progress_pct ?? 30) / 100)))
-      : null;
+    const { land, main, combined } = buildFullShipmentPath(s);
+    const rawPct = Math.max(0, Math.min(100, Number(s.travel_progress_pct ?? 30))) / 100;
+    let targetPt = null;
+    if (s.status === 'DELIVERED' || rawPct >= 1) {
+      targetPt = (main.length >= 1 ? main[main.length - 1] : (combined.length >= 1 ? combined[combined.length - 1] : null));
+    } else if (land.length >= 2 && (['CREATED', 'BOOKED', 'CONFIRMED', 'PICKED_UP'].includes(s.status) || rawPct <= 0.25)) {
+      const lp = s.status === 'CREATED' ? 0.15 : (s.status === 'CONFIRMED' ? 0.45 : (s.status === 'PICKED_UP' ? 0.85 : Math.min(1, rawPct * 4)));
+      targetPt = pointAlongPath(land, lp);
+    } else if (main.length >= 2) {
+      const mp = land.length >= 2 ? Math.max(0.05, (rawPct - 0.2) / 0.8) : rawPct;
+      targetPt = pointAlongPath(main, mp);
+    } else if (combined.length >= 2) {
+      targetPt = pointAlongPath(combined, Math.max(0.15, rawPct));
+    }
 
     [inlineMap, workspaceMap].forEach((m, idx) => {
       if (!m) return;
@@ -1885,7 +1904,7 @@ window.MeridianGlobe = (function () {
 
     // Hero globe on the home page always stays on the cosmic satellite look
     [inlineMap, workspaceMap].forEach(m => {
-      if (!m || !m.isStyleLoaded()) return;
+      if (!m || !m.getLayer('layer-satellite')) return;
       m.setLayoutProperty('layer-osm', 'visibility', activeStyleMode === 'osm' ? 'visible' : 'none');
       m.setLayoutProperty('layer-satellite', 'visibility', activeStyleMode === 'satellite' ? 'visible' : 'none');
       m.setLayoutProperty('layer-satellite-labels', 'visibility', activeStyleMode === 'satellite' ? 'visible' : 'none');

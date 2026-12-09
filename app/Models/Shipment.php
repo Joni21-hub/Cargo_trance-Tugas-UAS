@@ -122,12 +122,23 @@ class Shipment extends Model
             return 30;
         }
 
+        $hasActiveBlocking = $this->relationLoaded('exceptions')
+            ? $this->exceptions->whereIn('status', ['OPEN', 'INVESTIGATING', 'UNDER_INVESTIGATION'])->isNotEmpty()
+            : $this->activeExceptions()->exists();
+
+        if (!$hasActiveBlocking && $this->destination_location_id && (int) $this->current_location_id === (int) $this->destination_location_id) {
+            return 100;
+        }
+
         $dep = $this->expected_departure;
         $arr = $this->expected_arrival;
         if ($dep && $arr && $arr->gt($dep)) {
             $totalHours = max(1, $dep->diffInHours($arr));
             $elapsedHours = max(0, $dep->diffInHours(now(), false));
             $pct = (int) round(($elapsedHours / $totalHours) * 100);
+            if ($pct >= 100 && !$hasActiveBlocking) {
+                return 100;
+            }
             return max(25, min(95, $pct));
         }
 
